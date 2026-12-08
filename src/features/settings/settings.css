@@ -99,3 +99,30 @@
   border: 1px solid var(--line);
   background: rgba(3, 12, 14, 0.45);
 }
+
+.activity-log {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.activity-log__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--s-3);
+  align-items: start;
+}
+
+.activity-log__item + .activity-log__item {
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--line);
+}
+
+.activity-log__icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  color: var(--lantern);
+  background: rgba(255, 205, 122, 0.12);
+}

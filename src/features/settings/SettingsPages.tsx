@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/design-system/PageHeader'
 import { env } from '@/config/env'
 import { useAuth, type AuraRole } from '@/features/auth/auth-context'
 import { fmtTime, PRACTICE_TIME_ZONE } from '@/lib/formatting/time'
+import { ActivityLog } from './ActivityLog'
 import { MfaSettings } from './MfaSettings'
 import { ResetDemoData } from './ResetDemoData'
 import './settings.css'
@@ -111,6 +112,9 @@ export function SettingsPage({ role }: { role: AuraRole }) {
             </p>
           ))}
         </Card>
+
+        {/* Sessions run on the demo store only, so the log of their resets is shown only there. */}
+        {env.demoMode && role === 'therapist' ? <ActivityLog /> : null}
 
         {env.demoMode ? (
           <Card as="section" title="Demo data" aria-label="Demo data">

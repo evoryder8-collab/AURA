@@ -6,13 +6,18 @@ import { Input, Select, Textarea } from '@/components/design-system/FormField'
 import { ScoreScale } from '@/components/ui/ScoreScale'
 import { Segmented } from '@/components/ui/Segmented'
 import {
+  MAX_OVERRUN_MINUTES,
   ROM_METHOD_LABEL,
   ROM_MOVEMENTS,
   areaLabel,
   bonusCreditId,
   bonusSummary,
+  finishCorrectionProblem,
+  finishSummary,
+  leftRunning,
   maxBonusMinutes,
   type BonusCredit,
+  type FinishCorrectionProblem,
   type NoteVisibility,
   type RomMethod,
   type RomMovement,
@@ -22,10 +27,27 @@ import { getAppointment, getClient, getTherapist, sessionPointsFor } from '@/dat
 import { useDemoStore } from '@/data/demo/store'
 import { useAuth } from '@/features/auth/auth-context'
 import { bonusSentence, latestBonusCredit } from '@/features/client-home/bonusSentence'
-import { fmtTime, minutesLabel } from '@/lib/formatting/time'
+import { addDays, clockTime, zonedParts, zonedTimeToUtc } from '@/features/visits/slots'
+import { fmtDay, fmtTime, minutesLabel, PRACTICE_TIME_ZONE, spanLabel } from '@/lib/formatting/time'
 import { canRunSession } from './sessionAccess'
 import './session.css'
 import './finish.css'
+
+const CORRECTION_PROBLEM: Record<FinishCorrectionProblem, string> = {
+  before_start: 'Enter a time after the session started.',
+  in_future: 'That time has not come yet. Enter when the session ended.',
+  too_long: `A session can run at most ${MAX_OVERRUN_MINUTES / 60} hours past its booking. Enter when it really ended.`,
+}
+
+/** The instant of a clock time on the day the session started, or the next day when it ran past midnight. */
+function endInstant(startedAt: string, time: string): string | null {
+  const [hours, mins] = time.split(':').map(Number)
+  if (hours === undefined || mins === undefined || !Number.isInteger(hours) || !Number.isInteger(mins)) return null
+  const start = zonedParts(startedAt, PRACTICE_TIME_ZONE)
+  const minutes = hours * 60 + mins
+  const day = minutes > start.minutes ? start.dayKey : addDays(start.dayKey, 1)
+  return new Date(zonedTimeToUtc(day, minutes, PRACTICE_TIME_ZONE)).toISOString()
+}
 
 export function FinishSessionPage() {
   const { appointmentId } = useParams()
@@ -53,6 +75,16 @@ export function FinishSessionPage() {
   const [note, setNote] = useState('')
   const [visibility, setVisibility] = useState<NoteVisibility>('private')
   const [saved, setSaved] = useState<string[]>([])
+  const session = appointment?.session
+  const abandoned = Boolean(summary && leftRunning(summary))
+  // A timer left running most likely ended with the booking; a timer stopped a little late starts from its stop.
+  const [endTime, setEndTime] = useState(() => {
+    if (!session || !summary) return ''
+    const start = zonedParts(session.startedAt, PRACTICE_TIME_ZONE).minutes
+    return clockTime(abandoned ? (start + summary.bookedMinutes) % 1440 : zonedParts(session.finishedAt ?? session.startedAt, PRACTICE_TIME_ZONE).minutes)
+  })
+  const [endError, setEndError] = useState('')
+  const [endSaved, setEndSaved] = useState('')
 
   if (!canRunSession(appointment, auth.demoTherapistId)) {
     return (
@@ -80,6 +112,35 @@ export function FinishSessionPage() {
   const shown = latestBonusCredit(ledger)
   const shownTherapist = getTherapist(state, shown?.therapistId)
   const preview = shown && shownTherapist ? bonusSentence(shown, ledger, shownTherapist, Date.now()) : ''
+
+  const correctEnd = () => {
+    const startedAt = appointment.session?.startedAt
+    const end = startedAt ? endInstant(startedAt, endTime) : null
+    const problem = startedAt && end ? finishCorrectionProblem(startedAt, end, appointment.durationMinutes, Date.now()) : 'before_start'
+    setEndSaved('')
+    if (!startedAt || !end || problem) return setEndError(CORRECTION_PROBLEM[problem ?? 'before_start'])
+    state.correctSessionFinish(appointment.id, end, auth.demoTherapistId ?? appointment.therapistId)
+    const corrected = finishSummary(startedAt, end, appointment.durationMinutes)
+    setMinutes(suggestBonusCareMinutes(corrected.actualMinutes, corrected.bookedMinutes).suggestedConfirmationMinutes)
+    setEndError('')
+    setEndSaved(`End time set to ${fmtTime(end)}: ${minutesLabel(corrected.actualMinutes)} in all. Recorded in the activity log.`)
+  }
+  const endForm = (
+    <div className="finish__end">
+      <label className="field">
+        <span className="field__label">Session ended at</span>
+        <Input type="time" className="input num" value={endTime} onChange={(event) => setEndTime(event.target.value)} />
+      </label>
+      <Button variant="secondary" onClick={correctEnd}>
+        Set end time
+      </Button>
+      {endError ? (
+        <p className="form-error" role="alert">
+          {endError}
+        </p>
+      ) : null}
+    </div>
+  )
 
   const saveMeasures = () => {
     const done: string[] = []
@@ -111,8 +172,10 @@ export function FinishSessionPage() {
       </Link>
       <header>
         <p className="eyebrow">
-          {client?.displayName} · {fmtTime(appointment.session?.startedAt ?? appointment.startsAt)}–
-          {fmtTime(appointment.session?.finishedAt ?? Date.now())}
+          {client?.displayName} ·{' '}
+          {abandoned
+            ? `started ${fmtDay(appointment.session?.startedAt ?? appointment.startsAt)} at ${fmtTime(appointment.session?.startedAt ?? appointment.startsAt)}`
+            : `${fmtTime(appointment.session?.startedAt ?? appointment.startsAt)}–${fmtTime(appointment.session?.finishedAt ?? Date.now())}`}
         </p>
         <h1 className="title-lg">Session time</h1>
       </header>
@@ -123,17 +186,60 @@ export function FinishSessionPage() {
           <strong className="num">{summary.bookedMinutes}</strong>
           <span>minutes</span>
         </div>
-        <div>
-          <span className="eyebrow">Actual</span>
-          <strong className="num">{summary.actualMinutes}</strong>
-          <span>minutes</span>
-        </div>
-        <div className="is-extra">
-          <span className="eyebrow">Extra</span>
-          <strong className="num">{summary.extraMinutes}</strong>
-          <span>minutes</span>
-        </div>
+        {abandoned ? (
+          // Not session time: shown as how long the timer ran, with no extra minutes until it is corrected.
+          <>
+            <div>
+              <span className="eyebrow">Timer ran</span>
+              <strong className="num">{spanLabel(summary.actualMinutes).split(/\s/)[0]}</strong>
+              <span>{spanLabel(summary.actualMinutes).split(/\s/)[1]}</span>
+            </div>
+            <div className="is-extra">
+              <span className="eyebrow">Extra</span>
+              <strong className="num" aria-label="not set">
+                –
+              </strong>
+              <span>set the end time</span>
+            </div>
+          </>
+        ) : (
+          <>
+            <div>
+              <span className="eyebrow">Actual</span>
+              <strong className="num">{summary.actualMinutes}</strong>
+              <span>minutes</span>
+            </div>
+            <div className="is-extra">
+              <span className="eyebrow">Extra</span>
+              <strong className="num">{summary.extraMinutes}</strong>
+              <span>minutes</span>
+            </div>
+          </>
+        )}
       </section>
+
+      {confirmed ? null : abandoned ? (
+        <section className="card card--concern finish__correct" aria-labelledby="correct-title">
+          <h2 id="correct-title" className="title-md">
+            This timer was left running
+          </h2>
+          <p>
+            It ran for {spanLabel(summary.actualMinutes)} and was stopped on {fmtDay(session?.finishedAt ?? Date.now())} at{' '}
+            {fmtTime(session?.finishedAt ?? Date.now())}. Set when the session really ended. {client?.preferredName} sees no session time
+            or extra care from this visit until you do, and the correction is recorded in the activity log.
+          </p>
+          {endForm}
+        </section>
+      ) : (
+        <details className="finish__correct">
+          <summary>Stopped the timer late? Correct the end time</summary>
+          <p className="small muted">The corrected time replaces the timer’s, and the correction is recorded in the activity log.</p>
+          {endForm}
+        </details>
+      )}
+      <p role="status" className="finish__saved">
+        {endSaved}
+      </p>
 
       <section className="finish__bonus card card--gold" aria-labelledby="bonus-title">
         <h2 id="bonus-title" className="title-md">
@@ -143,6 +249,8 @@ export function FinishSessionPage() {
           <p className="finish__confirmed" role="status">
             <Check size={18} aria-hidden="true" /> {minutesLabel(confirmed.minutes)} confirmed for {client?.preferredName}. This visit counts once.
           </p>
+        ) : abandoned ? (
+          <p className="muted">Set when the session really ended, above, before confirming extra care.</p>
         ) : (
           <>
             <p className="muted">Confirm the extra time you gave, or adjust it.</p>
@@ -177,7 +285,7 @@ export function FinishSessionPage() {
             </Button>
           </>
         )}
-        {preview ? (
+        {preview && !abandoned ? (
           <div className="finish__preview">
             <span className="eyebrow">{confirmed ? `${client?.preferredName} sees` : `${client?.preferredName} will see`}</span>
             <p>{preview}</p>

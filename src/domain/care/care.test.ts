@@ -9,7 +9,9 @@ import {
   choosableSides,
   confirmBonusCredit,
   figureViews,
+  finishCorrectionProblem,
   finishSummary,
+  leftRunning,
   hiddenAreas,
   maxBonusMinutes,
   painEntriesFromSelections,
@@ -206,6 +208,32 @@ describe('bonus care ledger', () => {
   it('leaves therapists who gave no extra care out of the breakdown', () => {
     const credits = confirmBonusCredit([], { ...base, actualMinutes: 90, appointmentId: 'x', therapistId: 'wassana', minutes: 0 })
     expect(bonusSummary(credits, 'client-1')).toMatchObject({ lifetimeMinutes: 0, byTherapist: [] })
+  })
+})
+
+describe('a timer left running', () => {
+  const started = '2026-11-23T09:00:00.000Z'
+  const at = (minutes: number) => new Date(Date.parse(started) + minutes * 60_000).toISOString()
+  const now = Date.parse(at(8 * 24 * 60))
+
+  it('counts a session as left running only past its booking plus four hours', () => {
+    expect(leftRunning({ bookedMinutes: 90, actualMinutes: 330 })).toBe(false)
+    expect(leftRunning({ bookedMinutes: 90, actualMinutes: 331 })).toBe(true)
+  })
+
+  it('never credits Bonus Care from a timer left running', () => {
+    const forgotten = { appointmentId: 'a1', clientId: 'c1', therapistId: 't1', visitDate: started, confirmedAt: at(10_080), bookedMinutes: 90, actualMinutes: 10_080 }
+    expect(() => confirmBonusCredit([], { ...forgotten, minutes: 240 })).toThrow(/left running/)
+    expect(() => confirmBonusCredit([], { ...forgotten, minutes: 0 })).toThrow(/left running/)
+  })
+
+  it('accepts a corrected end after the start, not ahead of now, and of a plausible length', () => {
+    expect(finishCorrectionProblem(started, at(102), 90, now)).toBeNull()
+    expect(finishCorrectionProblem(started, at(330), 90, now)).toBeNull()
+    expect(finishCorrectionProblem(started, at(0), 90, now)).toBe('before_start')
+    expect(finishCorrectionProblem(started, at(-5), 90, now)).toBe('before_start')
+    expect(finishCorrectionProblem(started, at(331), 90, now)).toBe('too_long')
+    expect(finishCorrectionProblem(started, at(102), 90, Date.parse(at(60)))).toBe('in_future')
   })
 })
 

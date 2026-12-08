@@ -4,7 +4,9 @@ import { createJSONStorage, persist, type StateStorage } from 'zustand/middlewar
 import {
   areaKey,
   confirmBonusCredit,
+  finishCorrectionProblem,
   finishSummary,
+  leftRunning,
   painEntriesFromSelections,
   type AreaKey,
   type DoctorReport,
@@ -100,6 +102,10 @@ type DemoActions = {
   advanceSessionClock: (appointmentId: string, minutes: number) => void
   finishSession: (appointmentId: string, finishedAt?: string) => void
   resumeSession: (appointmentId: string) => void
+  /** Discards a started session's timer (a training run, a false start) and records who did it. */
+  resetSession: (appointmentId: string, therapistId: string) => void
+  /** Sets when a finished session really ended (a timer stopped late or left running) and records who did it. */
+  correctSessionFinish: (appointmentId: string, finishedAt: string, therapistId: string) => void
   confirmBonus: (appointmentId: string, minutes: number) => void
   recordStiffness: (appointmentId: string, area: AreaKey, stiffness: number) => void
   recordRom: (input: Omit<RomMeasurement, 'id' | 'recordedAt' | 'clientId' | 'therapistId'> & { appointmentId: string }) => void
@@ -175,7 +181,8 @@ export const useDemoStore = create<DemoStore>()(
         hydrated: false,
         // Only the first load saves; loading another tab's save again has nothing new to save.
         setHydrated: (hydrated) => (get().hydrated === hydrated ? undefined : set({ hydrated })),
-        resetDemo: () => set({ ...createDemoState() }),
+        // The activity log is append-only: restoring the demo story does not erase it.
+        resetDemo: () => set((state) => ({ ...createDemoState(), auditEvents: state.auditEvents })),
 
         addClient: (input) => {
           const id = createId('demo-client')
@@ -363,10 +370,67 @@ export const useDemoStore = create<DemoStore>()(
             item.session && item.status !== 'completed' ? { ...item, session: { startedAt: item.session.startedAt } } : item,
           ),
 
+        // Block bodies: persist's set returns its save promise, which callers (and React's act) must not be handed.
+        resetSession: (appointmentId, therapistId) => {
+          // One update: the timer never disappears without its line in the activity log.
+          set((state) => {
+            const appointment = state.appointments.find((item) => item.id === appointmentId)
+            // Once extra care is confirmed the visit is on the client's record and can no longer be reset.
+            if (!appointment?.session || appointment.status === 'completed') return state
+            const { session, ...withoutSession } = appointment
+            const at = nowIso()
+            const until = session.finishedAt ?? at
+            return {
+              appointments: state.appointments.map((item) => (item.id === appointmentId ? withoutSession : item)),
+              auditEvents: [
+                ...state.auditEvents,
+                {
+                  id: createId('audit'),
+                  at,
+                  actorId: therapistId,
+                  action: 'session.timer_reset',
+                  appointmentId,
+                  startedAt: session.startedAt,
+                  elapsedMinutes: until < session.startedAt ? 0 : finishSummary(session.startedAt, until, appointment.durationMinutes).actualMinutes,
+                },
+              ],
+            }
+          })
+        },
+
+        correctSessionFinish: (appointmentId, finishedAt, therapistId) => {
+          set((state) => {
+            const appointment = state.appointments.find((item) => item.id === appointmentId)
+            const session = appointment?.session
+            // Once extra care is confirmed the time is on the client's record and stays as confirmed.
+            if (!appointment || !session?.summary || appointment.status === 'completed') return state
+            if (finishCorrectionProblem(session.startedAt, finishedAt, appointment.durationMinutes, Date.now())) return state
+            const summary = finishSummary(session.startedAt, finishedAt, appointment.durationMinutes)
+            return {
+              appointments: state.appointments.map((item) =>
+                item.id === appointmentId ? { ...item, session: { ...session, finishedAt, summary } } : item,
+              ),
+              auditEvents: [
+                ...state.auditEvents,
+                {
+                  id: createId('audit'),
+                  at: nowIso(),
+                  actorId: therapistId,
+                  action: 'session.finish_corrected',
+                  appointmentId,
+                  recordedMinutes: session.summary.actualMinutes,
+                  correctedMinutes: summary.actualMinutes,
+                },
+              ],
+            }
+          })
+        },
+
         confirmBonus: (appointmentId, minutes) => {
           const appointment = findAppointment(appointmentId)
           const summary = appointment?.session?.summary
-          if (!appointment || !summary) return
+          // A timer left running is corrected first; none of it is credited or shown to the client.
+          if (!appointment || !summary || leftRunning(summary)) return
           set((state) => ({
             bonusCredits: confirmBonusCredit(state.bonusCredits, {
               appointmentId,
@@ -588,6 +652,7 @@ export const useDemoStore = create<DemoStore>()(
         bonusCredits: state.bonusCredits,
         notes: state.notes,
         reports: state.reports,
+        auditEvents: state.auditEvents,
         photos: state.photos,
       }),
       merge: loadRecord,

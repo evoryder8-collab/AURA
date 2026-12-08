@@ -68,6 +68,14 @@ export function greeting(now: number | Date = Date.now()) {
 
 export const minutesLabel = (minutes: number) => `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`
 
+/** A long stretch in the largest sensible unit: "95 minutes", "9 hours", "7 days". */
+export function spanLabel(minutes: number) {
+  if (minutes < 120) return minutesLabel(minutes)
+  const hours = Math.round(minutes / 60)
+  if (hours < 48) return `${hours} hours`
+  return `${Math.round(hours / 24)} days`
+}
+
 /** For use inside a sentence: "today", "yesterday", "tomorrow" or "on Sat 14 Nov". */
 export function dayPhrase(value: string | number | Date, now: string | number | Date = Date.now()) {
   const day = relativeDay(value, now)

@@ -31,6 +31,7 @@ The published demo runs on the local store in `src/data/demo/store.ts` (IndexedD
 | `followUps` | Next-day response −2…+2 with the client's optional note (kept even when no score is given) | `follow_up_responses` |
 | `bonusCredits` | One confirmed Bonus Care credit per visit (`bonus-<appointmentId>`) | `session_records` with a unique appointment constraint |
 | `notes` | Therapist notes, `private` or written for a doctor's `report` | `session_private_notes` / `appointment_private_notes`, plus a report-note type |
+| `auditEvents` | Append-only activity log: `session.timer_reset` (therapist, visit, when the timer had started, minutes on it) and `session.finish_corrected` (therapist, visit, minutes the timer recorded, minutes after correction); identifiers and counts only | `audit_events`, written through `record_audit_event` with new therapist actions |
 | `reports` | Doctor report draft; from sending onwards, the content frozen for the client (photos by id only); client consent for recipient + purpose + photos | `handoff_exports`, `handoff_export_approvals`, `consents` |
 | `photos` | Downscaled JPEG kept only in this browser | `progress_photos` in private storage |
 

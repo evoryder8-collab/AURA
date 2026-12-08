@@ -440,6 +440,7 @@ export function createDemoState(now: Date = new Date()): DemoState {
     bonusCredits,
     notes,
     reports: [],
+    auditEvents: [],
     photos: [],
   }
 }

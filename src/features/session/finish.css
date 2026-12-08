@@ -112,3 +112,35 @@
   color: var(--aqua);
   font-size: 14px;
 }
+
+/* Correcting when the session really ended: a warning card after a timer left running, a quiet disclosure otherwise. */
+.finish__correct {
+  display: grid;
+  gap: var(--s-3);
+}
+
+details.finish__correct > summary {
+  min-height: var(--touch);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--aqua);
+  font-weight: 650;
+}
+
+.finish__end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--s-3);
+}
+
+.finish__end .field {
+  flex: 1 1 150px;
+  max-width: 220px;
+  min-width: 0;
+}
+
+.finish__end .form-error {
+  flex-basis: 100%;
+}

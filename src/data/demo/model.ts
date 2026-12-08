@@ -109,6 +109,31 @@ export type ReportSnapshot = Omit<ReportInputs, 'content' | 'photos'> & {
   readonly photoIds: readonly string[]
 }
 
+/**
+ * One line of the practice activity log. Like the backend's append-only `audit_events`, it holds
+ * identifiers and counts only (never a name, note or score), and nothing in the app edits or removes one.
+ */
+export type DemoAuditEvent = {
+  id: string
+  at: string
+  /** The therapist who did it. */
+  actorId: string
+  appointmentId: string
+} & (
+  | {
+      action: 'session.timer_reset'
+      /** When the discarded timer had been started, and the minutes it showed when it was reset. */
+      startedAt: string
+      elapsedMinutes: number
+    }
+  | {
+      action: 'session.finish_corrected'
+      /** The session length the timer recorded, and the length after the end time was corrected. */
+      recordedMinutes: number
+      correctedMinutes: number
+    }
+)
+
 /** A report plus, from the moment it is sent to the client, the content it was sent with. */
 export type DemoReport = DoctorReport & { readonly snapshot?: ReportSnapshot }
 
@@ -126,5 +151,6 @@ export type DemoState = {
   bonusCredits: BonusCredit[]
   notes: TherapistNote[]
   reports: DemoReport[]
+  auditEvents: DemoAuditEvent[]
   photos: DemoPhoto[]
 }

@@ -1,4 +1,4 @@
-import { ArrowLeft, FlipVertical2, Play, RotateCcw, RotateCw, Square, TimerReset } from 'lucide-react'
+import { ArrowLeft, FlipVertical2, Play, RotateCcw, RotateCw, Square, TimerOff, TimerReset } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/design-system/Button'
@@ -7,6 +7,7 @@ import { env } from '@/config/env'
 import {
   areaLabel,
   finishSummary,
+  leftRunning,
   rotateTable,
   sessionClock,
   type SessionPainPoint,
@@ -17,7 +18,7 @@ import { useDemoStore } from '@/data/demo/store'
 import { useAuth } from '@/features/auth/auth-context'
 import { BodyStage, type BodyMarker } from '@/features/body/BodyStage'
 import type { FigureFace } from '@/features/body/anchors'
-import { fmtTime, minutesLabel, relativeDay, relativeWhen, whenPhrase } from '@/lib/formatting/time'
+import { fmtDay, fmtTime, minutesLabel, relativeDay, relativeWhen, spanLabel, whenPhrase } from '@/lib/formatting/time'
 import { canRunSession } from './sessionAccess'
 import { useWakeLock } from './useWakeLock'
 import './session.css'
@@ -77,6 +78,7 @@ export function SessionModePage() {
   const [rotation, setRotation] = useState<TableRotation>(() => readOrientation() ?? defaultOrientation())
   const [face, setFace] = useState<FigureFace>('front')
   const [confirmFinish, setConfirmFinish] = useState(false)
+  const [confirmReset, setConfirmReset] = useState(false)
   const startedAt = appointment?.session?.startedAt
   const finishedAt = appointment?.session?.finishedAt
   const running = Boolean(startedAt && !finishedAt)
@@ -113,7 +115,6 @@ export function SessionModePage() {
   }
 
   const clock = startedAt ? sessionClock(startedAt, appointment.durationMinutes, now) : null
-  const display = clock?.display ?? `${appointment.durationMinutes}:00`
   const extra = clock?.phase === 'extra'
   const markers: BodyMarker[] = points.map((point) => ({
     area: point.area,
@@ -129,6 +130,9 @@ export function SessionModePage() {
     startedAt && now >= new Date(startedAt).getTime()
       ? finishSummary(startedAt, new Date(now).toISOString(), appointment.durationMinutes)
       : null
+  const abandoned = Boolean(summarySoFar && leftRunning(summarySoFar))
+  // A timer nobody stopped shows how long it has run ("7 days"), not thousands of extra minutes.
+  const display = abandoned && summarySoFar ? spanLabel(summarySoFar.actualMinutes) : (clock?.display ?? `${appointment.durationMinutes}:00`)
 
   return (
     <main id="main-content" className={`session${extra ? ' is-extra' : ''}${running ? ' is-running' : ''}`}>
@@ -168,14 +172,20 @@ export function SessionModePage() {
       <aside className="session__side">
         <div className="session__clock" aria-live="off">
           <p className="session__clock-label">
-            {extra ? 'Extra care' : running ? 'Remaining' : `${appointment.durationMinutes}-minute booking`}
+            {abandoned ? 'Timer left running' : extra ? 'Extra care' : running ? 'Remaining' : `${appointment.durationMinutes}-minute booking`}
           </p>
-          <p className="session__time num" role="timer" aria-label={extra ? `Extra care ${display}` : `${display} remaining`}>
+          <p
+            className="session__time num"
+            role="timer"
+            aria-label={abandoned ? `Timer left running for ${display}` : extra ? `Extra care ${display}` : `${display} remaining`}
+          >
             {display}
           </p>
           {running && startedAt ? (
             <p className="session__clock-meta">
-              Started {fmtTime(startedAt)} · ends {fmtTime(new Date(startedAt).getTime() + appointment.durationMinutes * 60_000)}
+              {abandoned
+                ? `Started ${fmtDay(startedAt)} at ${fmtTime(startedAt)}`
+                : `Started ${fmtTime(startedAt)} · ends ${fmtTime(new Date(startedAt).getTime() + appointment.durationMinutes * 60_000)}`}
             </p>
           ) : null}
         </div>
@@ -201,9 +211,14 @@ export function SessionModePage() {
               Start session
             </Button>
           ) : (
-            <Button size="lg" fullWidth variant="secondary" icon={<Square size={18} />} onClick={() => setConfirmFinish(true)}>
-              Finish
-            </Button>
+            <div className="session__actions">
+              <Button size="lg" fullWidth variant="secondary" icon={<Square size={18} />} onClick={() => setConfirmFinish(true)}>
+                Finish
+              </Button>
+              <Button size="lg" variant="ghost" icon={<TimerOff size={18} />} aria-label="Reset timer" onClick={() => setConfirmReset(true)}>
+                Reset
+              </Button>
+            </div>
           )}
 
           {env.demoMode && running ? (
@@ -226,10 +241,12 @@ export function SessionModePage() {
         open={confirmFinish}
         onOpenChange={setConfirmFinish}
         title="Finish this session?"
-        description={summarySoFar ? `Booked ${minutesLabel(summarySoFar.bookedMinutes)} · ${minutesLabel(summarySoFar.actualMinutes)} so far` : undefined}
+        description={summarySoFar ? `Booked ${minutesLabel(summarySoFar.bookedMinutes)} · ${spanLabel(summarySoFar.actualMinutes)} so far` : undefined}
       >
         <div className="stack">
-          {summarySoFar && summarySoFar.extraMinutes > 0 ? (
+          {abandoned ? (
+            <p className="lead">This timer was left running. Next you’ll set when the session really ended; none of the extra time counts until you do.</p>
+          ) : summarySoFar && summarySoFar.extraMinutes > 0 ? (
             <p className="lead">That includes {minutesLabel(summarySoFar.extraMinutes)} of extra care. You’ll confirm it next.</p>
           ) : null}
           <Button
@@ -243,6 +260,35 @@ export function SessionModePage() {
             Finish and review time
           </Button>
           <Button variant="ghost" fullWidth onClick={() => setConfirmFinish(false)}>
+            Keep going
+          </Button>
+        </div>
+      </Modal>
+
+      <Modal
+        open={confirmReset}
+        onOpenChange={setConfirmReset}
+        title="Are you sure you want to reset the timer?"
+        description={
+          summarySoFar
+            ? `The clock goes back to ${appointment.durationMinutes}:00 and the ${minutesLabel(summarySoFar.actualMinutes)} on it ${summarySoFar.actualMinutes === 1 ? 'is' : 'are'} discarded.`
+            : undefined
+        }
+      >
+        <div className="stack">
+          <p className="lead">The reset is recorded in the practice activity log with your name and the time.</p>
+          <Button
+            size="lg"
+            fullWidth
+            variant="danger"
+            onClick={() => {
+              state.resetSession(appointment.id, auth.demoTherapistId ?? appointment.therapistId)
+              setConfirmReset(false)
+            }}
+          >
+            Yes, reset the timer
+          </Button>
+          <Button variant="ghost" fullWidth onClick={() => setConfirmReset(false)}>
             Keep going
           </Button>
         </div>

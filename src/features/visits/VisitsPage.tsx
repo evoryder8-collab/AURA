@@ -134,8 +134,10 @@ export function VisitsPage() {
             {past.map((appointment) => {
               const therapist = therapistOf(appointment)
               const summary = appointment.session?.summary
-              // A started session without a summary is still being recorded, so it claims no length either way.
-              const length = summary ? `Lasted ${summary.actualMinutes} min` : appointment.session ? null : 'Not recorded'
+              // The length is shown once the therapist has reviewed it (a timer may have been stopped late or
+              // left running); until then a started session claims no length either way.
+              const length =
+                summary && appointment.status === 'completed' ? `Lasted ${summary.actualMinutes} min` : appointment.session ? null : 'Not recorded'
               const extra = credits.get(appointment.id)?.minutes ?? 0
               const followUp = followUpOpen({ followUps }, appointment, now)
               return (

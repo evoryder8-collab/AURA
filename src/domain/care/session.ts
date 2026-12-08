@@ -66,9 +66,35 @@ export function finishSummary(startedAt: string, finishedAt: string, bookedMinut
   return { bookedMinutes, actualMinutes, extraMinutes: Math.max(0, actualMinutes - bookedMinutes) }
 }
 
+/** The longest a session can run past its booking. Beyond it, the timer was left running, not the session. */
+export const MAX_OVERRUN_MINUTES = 240
+
 /** The most Bonus Care a visit can carry: the time actually given past the booking, at most 240. */
 export function maxBonusMinutes(summary: Pick<FinishSummary, 'bookedMinutes' | 'actualMinutes'>): number {
-  return Math.min(240, Math.max(0, summary.actualMinutes - summary.bookedMinutes))
+  return Math.min(MAX_OVERRUN_MINUTES, Math.max(0, summary.actualMinutes - summary.bookedMinutes))
+}
+
+/**
+ * A timer nobody stopped (a tablet left on overnight or for a week) is not session time. Its
+ * end must be corrected before any minute of it counts or reaches the client.
+ */
+export const leftRunning = (summary: Pick<FinishSummary, 'bookedMinutes' | 'actualMinutes'>) =>
+  summary.actualMinutes > summary.bookedMinutes + MAX_OVERRUN_MINUTES
+
+export type FinishCorrectionProblem = 'before_start' | 'in_future' | 'too_long'
+
+/** Why a corrected end time cannot stand, or null when it can: after the start, not ahead of now, and a plausible length. */
+export function finishCorrectionProblem(
+  startedAt: string,
+  correctedAt: string,
+  bookedMinutes: number,
+  now: number,
+): FinishCorrectionProblem | null {
+  const start = new Date(startedAt).getTime()
+  const end = new Date(correctedAt).getTime()
+  if (!(end > start)) return 'before_start'
+  if (end > now) return 'in_future'
+  return leftRunning(finishSummary(startedAt, correctedAt, bookedMinutes)) ? 'too_long' : null
 }
 
 export function bonusCreditId(appointmentId: string) {
@@ -85,6 +111,9 @@ export function confirmBonusCredit(
 ): BonusCredit[] {
   const id = bonusCreditId(credit.appointmentId)
   if (credits.some((item) => item.id === id)) return [...credits]
+  if (leftRunning(credit)) {
+    throw new RangeError('This timer was left running. Correct when the session ended before confirming Bonus Care.')
+  }
   const limit = maxBonusMinutes(credit)
   if (!Number.isInteger(credit.minutes) || credit.minutes < 0 || credit.minutes > limit) {
     throw new RangeError(`Bonus Care minutes must be a whole number from 0 to ${limit}, the time given past the booking.`)

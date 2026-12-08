@@ -179,6 +179,13 @@
   gap: var(--s-3);
 }
 
+/* Finish takes the row; Reset sits beside it, so stopping a false start costs no extra height. */
+.session__actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s-2);
+}
+
 .session__orient {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

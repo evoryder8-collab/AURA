@@ -14,7 +14,8 @@ export function ResetDemoData() {
     <div className="stack">
       <p className="small muted">
         Everything in this demo is fictional and kept only in this browser. Resetting brings back
-        the starting visits, logs, consent choices and reports, and removes photos you saved.
+        the starting visits, logs, consent choices and reports, and removes photos you saved. The
+        activity log of session timer resets is kept.
       </p>
       <div>
         <Button

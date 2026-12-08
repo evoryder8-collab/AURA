@@ -51,6 +51,10 @@ export const mirrorStorage = {
       return null
     }
   },
+  /** `savedAt` of the mirrored record, read from its first bytes without parsing the whole record. */
+  savedAt(name: string): number {
+    return Number(/"savedAt":(\d+)/.exec(mirrorStorage.read(name)?.slice(0, 200) ?? '')?.[1] ?? 0)
+  },
   write(name: string, value: string) {
     try {
       localStorage.setItem(mirrorKey(name), toMirror(value))

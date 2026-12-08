@@ -392,17 +392,21 @@ describe('persistence', () => {
     })
   })
 
-  it('takes in a record another open tab saved, without saving it back', async () => {
+  it('takes in a record another open tab saved, without saving it back, even when both saved in the same millisecond', async () => {
+    // A clock frozen ahead of every earlier save makes both tabs save in the same millisecond. That tie
+    // used to keep the older copy whenever the shared IndexedDB write had not landed yet (about one run in four).
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 60_000 })
     localStorage.clear()
     vi.resetModules()
     const { useDemoStore: otherTab } = await import('./store')
-    await vi.waitFor(() => expect(otherTab.getState().hydrated).toBe(true))
+    await vi.waitFor(() => expect(otherTab.getState().hydrated).toBe(true), { timeout: 10_000 })
     const setItem = vi.spyOn(Storage.prototype, 'setItem')
     const id = useDemoStore.getState().addNote({ clientId: mira, therapistId: pratana, visibility: 'private', body: 'Prefers a warmer room.' })
     announceSave()
-    await vi.waitFor(() => expect(otherTab.getState().notes.some((note) => note.id === id)).toBe(true))
-    await vi.waitFor(() => expect([useDemoStore, otherTab].every((store) => store.persist.hasHydrated())).toBe(true))
+    await vi.waitFor(() => expect(otherTab.getState().notes.some((note) => note.id === id)).toBe(true), { timeout: 10_000 })
+    await vi.waitFor(() => expect([useDemoStore, otherTab].every((store) => store.persist.hasHydrated())).toBe(true), { timeout: 10_000 })
     expect(setItem.mock.calls.filter(([key]) => key === `${DEMO_STORAGE_KEY}:mirror`)).toHaveLength(1)
     setItem.mockRestore()
+    vi.useRealTimers()
   })
 })

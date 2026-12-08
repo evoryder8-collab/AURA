@@ -123,10 +123,12 @@ type Persisted = Partial<DemoState> & { version?: number; savedAt?: number }
 /**
  * `savedAt` of the newest record this tab has written or loaded. Every write goes past it, so the
  * last write of a multi-step action always wins over the first, and a write after taking in
- * another tab's record wins over that record.
+ * another tab's record wins over that record. It also goes past the shared mirror's record, so a
+ * save in the same millisecond as another tab's is still the newer one.
  */
 let latestSavedAt = 0
-const nextSavedAt = () => (latestSavedAt = Math.max(Date.now(), latestSavedAt + 1))
+const nextSavedAt = () =>
+  (latestSavedAt = Math.max(Date.now(), latestSavedAt + 1, mirrorStorage.savedAt(DEMO_STORAGE_KEY) + 1))
 
 function loadRecord(persisted: unknown, current: DemoStore): DemoStore {
   latestSavedAt = Math.max(latestSavedAt, (persisted as Persisted | undefined)?.savedAt ?? 0)

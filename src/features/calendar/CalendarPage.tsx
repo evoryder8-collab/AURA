@@ -335,6 +335,11 @@ function AppointmentSheet({
               Begin arrival
             </Link>
           ) : null}
+          {timerLeftRunning(appointment, now)?.stopped ? (
+            <Link to={`/therapist/session/${appointment.id}/finish`} className="button button--primary button--lg">
+              Set when the session ended
+            </Link>
+          ) : null}
           {dayOf ? (
             <Link
               to={`/therapist/session/${appointment.id}`}

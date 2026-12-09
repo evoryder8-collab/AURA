@@ -108,6 +108,20 @@ describe('Therapist calendar', () => {
     expect(within(sheet).getByRole('link', { name: 'Open Session Mode' })).toHaveAttribute('href', '/therapist/session/appointment-noa-today')
   })
 
+  it('offers the end-time correction for a forgotten timer that has since been stopped', async () => {
+    const user = userEvent.setup()
+    useDemoStore.getState().startSession('appointment-noa-today', new Date(2026, 10, 23, 9, 0, 0).toISOString())
+    vi.setSystemTime(new Date(2026, 10, 23, 15, 0, 0))
+    useDemoStore.getState().finishSession('appointment-noa-today', new Date(2026, 10, 23, 15, 0, 0).toISOString())
+    show(pratana)
+    await user.click(screen.getByRole('button', { name: /Noa Lindqvist.*Timer left running/ }))
+    const sheet = screen.getByRole('dialog', { name: 'Noa Lindqvist' })
+    expect(within(sheet).getByRole('link', { name: 'Set when the session ended' })).toHaveAttribute(
+      'href',
+      '/therapist/session/appointment-noa-today/finish',
+    )
+  })
+
   it('keeps arrival and Session Mode off visits that are not today', async () => {
     const user = userEvent.setup()
     show(wassana)

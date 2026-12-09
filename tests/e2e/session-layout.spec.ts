@@ -1,5 +1,5 @@
-import { expect, test, type Locator } from '@playwright/test'
-import { IDS, freshDemo, signInAs } from './helpers'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { DAY_SEVEN, IDS, freshDemo, signInAs } from './helpers'
 
 const SIZES = [
   { name: 'small phone', width: 320, height: 568, oneScreen: false },
@@ -90,3 +90,52 @@ test('a visit that cannot be opened says so in the middle of the screen, clear o
   expect(middle).toBeLessThan((844 * 2) / 3)
 })
 
+/** Mira arrives with three pain points: both shoulders, level with each other, and the right calf on the back of the body. */
+async function arriveWithThreePoints(page: Page) {
+  await freshDemo(page)
+  await page.clock.setSystemTime(new Date(DAY_SEVEN.getTime() + 25 * 3_600_000))
+  await signInAs(page, 'therapist', IDS.wassana, '/therapist/arrival/appointment-mira-tomorrow')
+  const card = (name: string) => page.locator('article', { has: page.getByRole('heading', { name }) })
+  await card('Left shoulder').getByRole('button', { name: /Still accurate/ }).click()
+  await page.getByText('Choose from a list instead').click()
+  for (const [area, name, score] of [
+    ['shoulder', 'Right shoulder', '6 out of 10'],
+    ['calf', 'Right calf', '3 out of 10'],
+  ] as const) {
+    await page.getByRole('combobox', { name: 'Area' }).selectOption(area)
+    await page.getByRole('group', { name: 'Side', exact: true }).getByRole('button', { name: 'Right', exact: true }).click()
+    await page.getByRole('button', { name: 'Add', exact: true }).click()
+    await card(name).getByRole('radio', { name: score }).click()
+  }
+  await page.getByRole('button', { name: 'I’m ready' }).click()
+  await page.evaluate(() => localStorage.setItem('aura-table-orientation-v1', '0'))
+  await page.getByRole('button', { name: 'Open Session Mode' }).click()
+}
+
+const POINTS = ['Left shoulder', 'Right shoulder', 'Right calf']
+
+for (const size of [
+  { name: 'small phone', width: 320, height: 568 },
+  { name: 'phone', width: 390, height: 844 },
+  { name: 'large phone', width: 430, height: 932 },
+  { name: 'tablet upright', width: 820, height: 1180 },
+  { name: 'tablet on its side', width: 1180, height: 820 },
+]) {
+  test(`several pain points are all named, and no name covers a point or another name · ${size.name}`, async ({ page }) => {
+    await page.setViewportSize({ width: size.width, height: size.height })
+    await arriveWithThreePoints(page)
+    const stage = page.getByRole('region', { name: 'Pain points on the body' })
+    const figure = stage.getByRole('figure')
+    await expect(figure.locator('.body-dot')).toHaveCount(POINTS.length, { timeout: 20_000 })
+    for (const name of POINTS) await expect(stage.getByText(name, { exact: true }).first()).toBeVisible()
+    await expect(async () => {
+      const dots = await Promise.all((await figure.locator('.body-dot').all()).map(boxOf))
+      const labels = await Promise.all((await figure.locator('.body-label').all()).map(boxOf))
+      labels.forEach((label, index) => {
+        for (const dot of dots) expect(overlap(label, dot), 'a label covers a pain point').toBe(0)
+        for (const other of labels.slice(index + 1)) expect(overlap(label, other), 'two labels overlap').toBe(0)
+      })
+    }).toPass({ timeout: 10_000 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
+  })
+}

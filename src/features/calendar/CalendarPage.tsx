@@ -1,4 +1,4 @@
-import { Check, CheckCheck, ChevronLeft, ChevronRight, CirclePlay, Clock3, Plus, UserCheck, type LucideIcon } from 'lucide-react'
+import { Check, CheckCheck, ChevronLeft, ChevronRight, CirclePlay, Clock3, Plus, TimerOff, UserCheck, type LucideIcon } from 'lucide-react'
 import { useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge } from '@/components/design-system/Badge'
@@ -7,6 +7,7 @@ import { Modal } from '@/components/design-system/Modal'
 import { PageHeader } from '@/components/design-system/PageHeader'
 import { Spinner } from '@/components/design-system/Spinner'
 import type { DemoAppointment } from '@/data/demo/model'
+import { timerLeftRunning } from '@/data/demo/selectors'
 import { useDemoStore } from '@/data/demo/store'
 import { appointmentsForTherapist, getDemoTherapist } from '@/data/demo/team'
 import { useAuth } from '@/features/auth/auth-context'
@@ -35,7 +36,8 @@ function useWide() {
 type Cue = { label: string; icon: LucideIcon; tone: 'live' | 'done' | 'arrived' | 'pending' | 'confirmed' }
 
 /** One small status cue per visit: an icon shape plus its word, never colour alone. */
-function statusCue(appointment: DemoAppointment): Cue {
+function statusCue(appointment: DemoAppointment, now: number): Cue {
+  if (timerLeftRunning(appointment, now)) return { label: 'Timer left running', icon: TimerOff, tone: 'pending' }
   if (appointment.session?.startedAt && !appointment.session.finishedAt) return { label: 'In session', icon: CirclePlay, tone: 'live' }
   if (appointment.status === 'completed' || appointment.session?.finishedAt) return { label: 'Finished', icon: CheckCheck, tone: 'done' }
   if (appointment.arrival) return { label: 'Checked in', icon: UserCheck, tone: 'arrived' }
@@ -193,7 +195,7 @@ function WeekGrid({ days, byDay, today, now, clientOf, onOpen, workingDays }: Vi
                 <ul className="week__visits">
                   {list.map((appointment) => {
                     const start = zonedParts(appointment.startsAt, tz).minutes
-                    const cue = statusCue(appointment)
+                    const cue = statusCue(appointment, now)
                     const Icon = cue.icon
                     return (
                       <li
@@ -246,7 +248,7 @@ function Agenda({ days, byDay, today, now, clientOf, onOpen, workingDays }: View
             {list.length ? (
               <ul className="agenda__list">
                 {list.map((appointment) => {
-                  const cue = statusCue(appointment)
+                  const cue = statusCue(appointment, now)
                   const Icon = cue.icon
                   return (
                     <li key={appointment.id}>
@@ -293,7 +295,8 @@ function AppointmentSheet({
   today: string
   onClose: () => void
 }) {
-  const cue = statusCue(appointment)
+  const now = useNow()
+  const cue = statusCue(appointment, now)
   const Icon = cue.icon
   const finished = appointment.status === 'completed' || Boolean(appointment.session?.finishedAt)
   const started = Boolean(appointment.session?.startedAt)

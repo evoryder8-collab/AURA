@@ -90,6 +90,24 @@ describe('Therapist calendar', () => {
     )
   })
 
+  it('says a timer nobody stopped was left running, instead of calling the visit in session', async () => {
+    const user = userEvent.setup()
+    useDemoStore.getState().startSession('appointment-noa-today', new Date(2026, 10, 23, 9, 0, 0).toISOString())
+    vi.setSystemTime(new Date(2026, 10, 23, 10, 0, 0))
+    const { unmount } = show(pratana)
+    expect(screen.getByRole('button', { name: /Noa Lindqvist.*In session/ })).toBeInTheDocument()
+    unmount()
+
+    // 90 minutes were booked; more than four hours past that, nobody is still on the table.
+    vi.setSystemTime(new Date(2026, 10, 23, 15, 0, 0))
+    show(pratana)
+    expect(screen.queryByText('In session')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Noa Lindqvist.*Timer left running/ }))
+    const sheet = screen.getByRole('dialog', { name: 'Noa Lindqvist' })
+    expect(within(sheet).getByText('Timer left running')).toBeInTheDocument()
+    expect(within(sheet).getByRole('link', { name: 'Open Session Mode' })).toHaveAttribute('href', '/therapist/session/appointment-noa-today')
+  })
+
   it('keeps arrival and Session Mode off visits that are not today', async () => {
     const user = userEvent.setup()
     show(wassana)

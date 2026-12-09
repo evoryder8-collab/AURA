@@ -1,6 +1,8 @@
 import {
   bonusSummary,
   classifyVisits,
+  finishSummary,
+  leftRunning,
   sessionPainPoints,
   updatesBetween,
   visitMeasures,
@@ -42,6 +44,20 @@ export function isUpcoming(appointment: DemoAppointment, now: number) {
   if (!ACTIVE.has(appointment.status)) return false
   if (appointment.session) return !appointment.session.finishedAt
   return time(appointment.startsAt) + appointment.durationMinutes * 60_000 > now
+}
+
+/**
+ * A session timer nobody stopped: far past its booked length, and either still running or stopped but not yet corrected.
+ * Null for every other visit, an ordinary overrun included.
+ */
+export function timerLeftRunning(appointment: DemoAppointment, now: number) {
+  const session = appointment.session
+  if (!session || appointment.status === 'completed') return null
+  const until = session.finishedAt ?? new Date(now).toISOString()
+  // A device clock behind the recorded start is not a forgotten timer.
+  if (time(until) < time(session.startedAt)) return null
+  const summary = session.summary ?? finishSummary(session.startedAt, until, appointment.durationMinutes)
+  return leftRunning(summary) ? { minutes: summary.actualMinutes, startedAt: session.startedAt, stopped: Boolean(session.finishedAt) } : null
 }
 
 /** A visit still ahead of the client: booked, its session not yet started, and its booked time not over. */

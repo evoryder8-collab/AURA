@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight, ClipboardCheck, FileText, History, MessageCircleHeart, Timer } from 'lucide-react'
+import { AlertTriangle, ArrowRight, ArrowUpRight, ClipboardCheck, FileText, History, MessageCircleHeart, Timer } from 'lucide-react'
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { PainChip } from '@/components/ui/PainChip'
@@ -20,6 +20,7 @@ import {
   previousVisit,
   sessionPointsFor,
   therapistAppointments,
+  timerLeftRunning,
 } from '@/data/demo/selectors'
 import { useDemoStore } from '@/data/demo/store'
 import { useAuth } from '@/features/auth/auth-context'
@@ -27,7 +28,7 @@ import { BodyStage, type BodyMarker } from '@/features/body/BodyStage'
 import { BodyThumb } from '@/features/body/BodyThumb'
 import { anchorFor } from '@/features/body/anchors'
 import { holdsTime } from '@/features/visits/slots'
-import { dayKey, dayPhrase, daysBetween, fmtDay, fmtLongDay, fmtTime, greeting, relativeDay, relativeWhen } from '@/lib/formatting/time'
+import { dayKey, dayPhrase, daysBetween, fmtDay, fmtLongDay, fmtTime, greeting, relativeDay, relativeWhen, spanLabel } from '@/lib/formatting/time'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { useNow } from '@/lib/useNow'
 import './today.css'
@@ -54,11 +55,17 @@ export function TodayPage() {
   const therapist = getTherapist(state, therapistId)
   const now = useNow()
   const appointments = useMemo(() => therapistAppointments(state, therapistId), [state, therapistId])
-  const upcoming = appointments.filter((item) => isUpcoming(item, now))
+  // A timer nobody stopped is not the session she is in: it gets its own notice, and the day carries on around it.
+  const leftRunning = appointments.flatMap((item) => {
+    const timer = timerLeftRunning(item, now)
+    return timer ? [{ item, timer }] : []
+  })
+  const settled = (item: DemoAppointment) => !leftRunning.some((entry) => entry.item === item)
+  const upcoming = appointments.filter((item) => isUpcoming(item, now) && settled(item))
   const next = upcoming[0]
   // The same visits as today's Calendar column: every one still holding time, finished or not.
   const todayCount = appointments.filter((item) => holdsTime(item) && dayKey(item.startsAt) === dayKey(now)).length
-  const wrapUps = appointments.filter((item) => item.session?.finishedAt && item.status !== 'completed')
+  const wrapUps = appointments.filter((item) => item.session?.finishedAt && item.status !== 'completed' && settled(item))
 
   return (
     <div className="page today">
@@ -78,6 +85,23 @@ export function TodayPage() {
           ) : null}
         </p>
       </header>
+
+      {leftRunning.map(({ item, timer }) => (
+        <Link
+          key={item.id}
+          to={`/therapist/session/${item.id}${timer.stopped ? '/finish' : ''}`}
+          className="today__wrap today__wrap--alert rise"
+        >
+          <AlertTriangle size={20} aria-hidden="true" />
+          <span>
+            <strong>{getClient(state, item.clientId)?.preferredName}’s session timer was left running.</strong>{' '}
+            {timer.stopped
+              ? `It ran for ${spanLabel(timer.minutes)}. Set when the session really ended.`
+              : `It has been running for ${spanLabel(timer.minutes)}, since ${fmtDay(timer.startedAt)} at ${fmtTime(timer.startedAt)}. Finish it and set when the session really ended.`}
+          </span>
+          <ArrowRight size={18} aria-hidden="true" />
+        </Link>
+      ))}
 
       {wrapUps.map((item) => (
         <Link key={item.id} to={`/therapist/session/${item.id}/finish`} className="today__wrap rise">

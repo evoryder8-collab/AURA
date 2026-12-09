@@ -54,6 +54,18 @@
   flex: 1;
 }
 
+/* A timer left running: the same notice, louder, and it reads first */
+.today__wrap--alert {
+  border-color: rgba(255, 190, 130, 0.85);
+  background: linear-gradient(90deg, rgba(255, 176, 114, 0.3), rgba(255, 176, 114, 0.1));
+  font-weight: 500;
+}
+
+.today__wrap--alert strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
 .today__grid {
   display: grid;
   gap: var(--s-5);

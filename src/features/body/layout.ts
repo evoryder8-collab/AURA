@@ -2,6 +2,8 @@ export type Point = { readonly x: number; readonly y: number }
 
 /** Breathing room between a measured label and the stage edge, in px. */
 const EDGE = 6
+/** A marker dot's radius plus breathing room: how far a label's edge stays from its own marker, in px. */
+const CLEAR = 16
 
 export type PlacedLabel = {
   readonly id: string
@@ -14,7 +16,9 @@ export type PlacedLabel = {
 /**
  * Places marker labels outside the figure, on whichever side of the body's long axis the
  * marker lies, then spreads labels along that axis so none overlap. Works for any table
- * rotation because it only uses the on-screen head direction.
+ * rotation because it only uses the on-screen head direction. On a stage too narrow to hold a
+ * label beside its marker (a phone), the label sits just past the marker, towards the feet, so
+ * it never hides the point it names.
  */
 export function layoutLabels(input: {
   readonly markers: ReadonlyArray<{ id: string; x: number; y: number }>
@@ -51,7 +55,6 @@ export function layoutLabels(input: {
   const placed: PlacedLabel[] = []
   for (const side of [1, -1] as const) {
     const group = withSide.filter((item) => item.side === side).sort((a, b) => a.along - b.along)
-    const positions = group.map((item) => item.along)
     // The stretch of the axis a label centre may occupy without leaving the stage.
     const horizontal = Math.abs(axis.x) >= Math.abs(axis.y)
     const [low, high] = horizontal
@@ -59,6 +62,19 @@ export function layoutLabels(input: {
       : [(bounds.marginY - center.y) / axis.y, (bounds.height - bounds.marginY - center.y) / axis.y]
     const minAlong = Math.min(low, high)
     const maxAlong = Math.max(low, high)
+    const positions = group.map((item) => {
+      const size = input.sizes?.[item.marker.id]
+      if (!size) return item.along
+      // Across the body, the label centre lands where the stage edge lets it. With the label that close, it would cover its marker.
+      const [span, across, reach, markerAcross] = horizontal
+        ? [bounds.height, center.y + perp.y * offset * side, size.height / 2, item.marker.y]
+        : [bounds.width, center.x + perp.x * offset * side, size.width / 2, item.marker.x]
+      const half = Math.min(span / 2, reach + EDGE)
+      const kept = Math.min(span - half, Math.max(half, across))
+      if (Math.abs(markerAcross - kept) >= reach + CLEAR) return item.along
+      const step = (horizontal ? size.width : size.height) / 2 + CLEAR
+      return item.along - step >= minAlong ? item.along - step : item.along + step
+    })
     for (let pass = 0; pass < 32; pass += 1) {
       for (let index = 1; index < positions.length; index += 1) {
         const previous = positions[index - 1] as number
@@ -92,4 +108,28 @@ export function layoutLabels(input: {
     })
   }
   return placed
+}
+
+/**
+ * Slides a side letter (L or R) along the body to the nearest spot on the stage that no label covers.
+ * Unchanged when nothing covers it, or when there is nowhere clear to go.
+ */
+export function clearOfLabels(
+  point: Point,
+  axis: Point,
+  labels: ReadonlyArray<Point & { readonly width: number; readonly height: number }>,
+  bounds: { readonly width: number; readonly height: number },
+): Point {
+  const covered = (at: Point) =>
+    labels.some((label) => Math.abs(at.x - label.x) < label.width / 2 + CLEAR && Math.abs(at.y - label.y) < label.height / 2 + CLEAR)
+  if (!covered(point)) return point
+  for (let step = 4; step <= Math.max(bounds.width, bounds.height); step += 4) {
+    // Towards the head first: a label with no room beside its marker already sits towards the feet.
+    for (const way of [1, -1]) {
+      const at = { x: point.x + axis.x * step * way, y: point.y + axis.y * step * way }
+      const onStage = at.x >= CLEAR && at.x <= bounds.width - CLEAR && at.y >= CLEAR && at.y <= bounds.height - CLEAR
+      if (onStage && !covered(at)) return at
+    }
+  }
+  return point
 }

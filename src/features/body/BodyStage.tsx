@@ -2,7 +2,7 @@ import { clsx } from 'clsx'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { AreaKey, TableRotation } from '@/domain/care'
 import { anchorFor, anchorVisible, type BodyAnchor, type FigureFace } from './anchors'
-import { layoutLabels, type PlacedLabel, type Point } from './layout'
+import { clearOfLabels, layoutLabels, type PlacedLabel, type Point } from './layout'
 import type { BodyRuntime } from './runtime'
 import { painHex } from './colors'
 import { isBodyViews, projectOnRender, type BodyViews } from './fallback'
@@ -214,12 +214,22 @@ export function BodyStage({
   const sideLabels = useMemo(() => {
     if (!projected || !showSides) return null
     const reach = Math.min(projected.width, projected.height) * (variant === 'compact' ? 0.42 : 0.44)
-    const at = (direction: 1 | -1) => ({
-      x: projected.center.x + projected.leftDirection.x * reach * direction,
-      y: projected.center.y + projected.leftDirection.y * reach * direction,
+    const labels = placed.flatMap((item) => {
+      const size = labelSizes[item.id]
+      return size ? [{ ...item.label, ...size }] : []
     })
+    const at = (direction: 1 | -1) =>
+      clearOfLabels(
+        {
+          x: projected.center.x + projected.leftDirection.x * reach * direction,
+          y: projected.center.y + projected.leftDirection.y * reach * direction,
+        },
+        projected.axis,
+        labels,
+        projected,
+      )
     return { left: at(1), right: at(-1) }
-  }, [projected, showSides, variant])
+  }, [labelSizes, placed, projected, showSides, variant])
 
   return (
     <figure

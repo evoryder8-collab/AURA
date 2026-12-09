@@ -148,94 +148,94 @@ export function SessionModePage() {
         </p>
       </header>
 
+      <div className="session__clock" aria-live="off">
+        <p className="session__clock-label">
+          {abandoned ? 'Timer left running' : extra ? 'Extra care' : running ? 'Remaining' : `${appointment.durationMinutes}-minute booking`}
+        </p>
+        <p
+          className="session__time num"
+          role="timer"
+          aria-label={abandoned ? `Timer left running for ${display}` : extra ? `Extra care ${display}` : `${display} remaining`}
+        >
+          {display}
+        </p>
+        {running && startedAt ? (
+          <p className="session__clock-meta">
+            {abandoned
+              ? `Started ${fmtDay(startedAt)} at ${fmtTime(startedAt)}`
+              : `Started ${fmtTime(startedAt)} · ends ${fmtTime(new Date(startedAt).getTime() + appointment.durationMinutes * 60_000)}`}
+          </p>
+        ) : null}
+      </div>
+
       <section className="session__stage" aria-label="Pain points on the body">
-        <BodyStage
-          face={face}
-          rotation={rotation}
-          markers={markers}
-          variant="session"
-          label={`${client.preferredName} lying ${face === 'front' ? 'face up' : 'face down'}, head towards the head of the table`}
-        />
-        <HeadOfTable rotation={rotation} />
+        <div className="session__figure">
+          <BodyStage
+            face={face}
+            rotation={rotation}
+            markers={markers}
+            variant="session"
+            label={`${client.preferredName} lying ${face === 'front' ? 'face up' : 'face down'}, head towards the head of the table`}
+          />
+          <HeadOfTable rotation={rotation} />
+        </div>
+        {!markers.length ? <p className="session__none">No areas of discomfort reported for today.</p> : null}
         {unconfirmed ? (
           <div className="session__unconfirmed" role="note">
-            <strong>
-              {latestReport ? `Latest report ${whenPhrase(latestReport, now)}` : 'No recent report'}
-            </strong>
-            <span>Not yet confirmed at arrival.</span>
+            <p>
+              <strong>{latestReport ? `Latest report ${whenPhrase(latestReport, now)}` : 'No recent report'}</strong>{' '}
+              <span>Not yet confirmed at arrival.</span>
+            </p>
             <Link to={`/therapist/arrival/${appointment.id}`}>Begin arrival</Link>
           </div>
         ) : null}
-        {!markers.length ? <p className="session__none">No areas of discomfort reported for today.</p> : null}
       </section>
 
-      <aside className="session__side">
-        <div className="session__clock" aria-live="off">
-          <p className="session__clock-label">
-            {abandoned ? 'Timer left running' : extra ? 'Extra care' : running ? 'Remaining' : `${appointment.durationMinutes}-minute booking`}
-          </p>
-          <p
-            className="session__time num"
-            role="timer"
-            aria-label={abandoned ? `Timer left running for ${display}` : extra ? `Extra care ${display}` : `${display} remaining`}
-          >
-            {display}
-          </p>
-          {running && startedAt ? (
-            <p className="session__clock-meta">
-              {abandoned
-                ? `Started ${fmtDay(startedAt)} at ${fmtTime(startedAt)}`
-                : `Started ${fmtTime(startedAt)} · ends ${fmtTime(new Date(startedAt).getTime() + appointment.durationMinutes * 60_000)}`}
-            </p>
-          ) : null}
+      <div className="session__controls">
+        <div className="session__orient" role="group" aria-label="Table orientation">
+          <button type="button" className="session__tool" onClick={() => turnTable(-1)}>
+            <RotateCcw size={22} aria-hidden="true" />
+            <span>Turn left</span>
+          </button>
+          <button type="button" className="session__tool session__tool--flip" onClick={() => setFace((value) => (value === 'front' ? 'back' : 'front'))} aria-label={`${face === 'front' ? 'Face up' : 'Face down'}. Flip to ${face === 'front' ? 'face down' : 'face up'}`}>
+            <FlipVertical2 size={22} aria-hidden="true" />
+            <span>{face === 'front' ? 'Face up' : 'Face down'}</span>
+          </button>
+          <button type="button" className="session__tool" onClick={() => turnTable(1)}>
+            <RotateCw size={22} aria-hidden="true" />
+            <span>Turn right</span>
+          </button>
         </div>
 
-        <div className="session__controls">
-          <div className="session__orient" role="group" aria-label="Table orientation">
-            <button type="button" className="session__tool" onClick={() => turnTable(-1)}>
-              <RotateCcw size={22} aria-hidden="true" />
-              <span>Turn left</span>
+        {!startedAt ? (
+          <Button size="lg" fullWidth icon={<Play size={20} />} onClick={() => state.startSession(appointment.id)}>
+            Start session
+          </Button>
+        ) : (
+          <div className="session__actions">
+            <Button size="lg" fullWidth variant="secondary" icon={<Square size={18} />} onClick={() => setConfirmFinish(true)}>
+              Finish
+            </Button>
+            <Button size="lg" variant="ghost" icon={<TimerOff size={18} />} aria-label="Reset timer" onClick={() => setConfirmReset(true)}>
+              Reset
+            </Button>
+          </div>
+        )}
+
+        {env.demoMode && running ? (
+          <div className="session__testclock" role="group" aria-label="Test clock for the synthetic demo">
+            <span>
+              <TimerReset size={15} aria-hidden="true" /> Demo test clock
+            </span>
+            <button type="button" onClick={() => state.advanceSessionClock(appointment.id, 1)}>
+              +1 min
             </button>
-            <button type="button" className="session__tool session__tool--flip" onClick={() => setFace((value) => (value === 'front' ? 'back' : 'front'))} aria-label={`${face === 'front' ? 'Face up' : 'Face down'}. Flip to ${face === 'front' ? 'face down' : 'face up'}`}>
-              <FlipVertical2 size={22} aria-hidden="true" />
-              <span>{face === 'front' ? 'Face up' : 'Face down'}</span>
-            </button>
-            <button type="button" className="session__tool" onClick={() => turnTable(1)}>
-              <RotateCw size={22} aria-hidden="true" />
-              <span>Turn right</span>
+            <button type="button" onClick={() => state.advanceSessionClock(appointment.id, 10)}>
+              +10 min
             </button>
           </div>
-
-          {!startedAt ? (
-            <Button size="lg" fullWidth icon={<Play size={20} />} onClick={() => state.startSession(appointment.id)}>
-              Start session
-            </Button>
-          ) : (
-            <div className="session__actions">
-              <Button size="lg" fullWidth variant="secondary" icon={<Square size={18} />} onClick={() => setConfirmFinish(true)}>
-                Finish
-              </Button>
-              <Button size="lg" variant="ghost" icon={<TimerOff size={18} />} aria-label="Reset timer" onClick={() => setConfirmReset(true)}>
-                Reset
-              </Button>
-            </div>
-          )}
-
-          {env.demoMode && running ? (
-            <div className="session__testclock" role="group" aria-label="Test clock for the synthetic demo">
-              <span>
-                <TimerReset size={15} aria-hidden="true" /> Demo test clock
-              </span>
-              <button type="button" onClick={() => state.advanceSessionClock(appointment.id, 1)}>
-                +1 min
-              </button>
-              <button type="button" onClick={() => state.advanceSessionClock(appointment.id, 10)}>
-                +10 min
-              </button>
-            </div>
-          ) : null}
-        </div>
-      </aside>
+        ) : null}
+      </div>
 
       <Modal
         open={confirmFinish}

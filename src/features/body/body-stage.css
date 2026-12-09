@@ -255,14 +255,25 @@
   margin: -5px 0 0 -5px;
 }
 
-@media (max-width: 420px) {
+/* Session Mode on a phone, read at arm's length: a smaller label gives the body its room back */
+@media (max-width: 480px) {
+  .body-stage--session .body-label {
+    gap: 8px;
+    padding: 5px 12px 5px 5px;
+    border-radius: 14px;
+  }
   .body-stage--session .body-label b {
-    min-width: 44px;
-    height: 44px;
-    font-size: 26px;
+    min-width: 36px;
+    height: 36px;
+    font-size: 21px;
+    border-radius: 11px;
   }
   .body-stage--session .body-label__text {
-    font-size: 16px;
+    font-size: 14.5px;
+  }
+  .body-stage--session .body-label__text small,
+  .body-stage--session .body-label__text em {
+    font-size: 12px;
   }
 }
 

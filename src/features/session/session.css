@@ -137,6 +137,60 @@
   font-weight: 700;
 }
 
+/* Several pain points on a phone: one row each under the body, matched to the scored points on it */
+.session__points {
+  display: grid;
+  gap: 6px;
+  margin: 0 12px 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.session__points li {
+  --pain: #f3a35f;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.session__points b {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--pain);
+  color: #10161a;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.session__points .is-hidden-side b {
+  background: transparent;
+  color: var(--pain);
+  box-shadow: inset 0 0 0 2px var(--pain);
+}
+
+.session__points em {
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--lantern);
+}
+
+.session__points small {
+  margin-left: auto;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-dim);
+}
+
 .session__none {
   margin: 0 14px 14px;
   text-align: center;

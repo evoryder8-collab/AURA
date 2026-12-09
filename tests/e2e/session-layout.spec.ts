@@ -128,6 +128,11 @@ for (const size of [
     const figure = stage.getByRole('figure')
     await expect(figure.locator('.body-dot')).toHaveCount(POINTS.length, { timeout: 20_000 })
     for (const name of POINTS) await expect(stage.getByText(name, { exact: true }).first()).toBeVisible()
+    if (size.width <= 480) {
+      // No room for labels beside the body: each point carries its score, and the names are listed under it.
+      await expect(figure.locator('.body-dot', { hasText: '6' })).toHaveCount(1)
+      await expect(stage.getByRole('listitem', { includeHidden: true }).filter({ hasText: 'Right calf' })).toContainText('on the back')
+    }
     await expect(async () => {
       const dots = await Promise.all((await figure.locator('.body-dot').all()).map(boxOf))
       const labels = await Promise.all((await figure.locator('.body-label').all()).map(boxOf))
@@ -139,3 +144,19 @@ for (const size of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
   })
 }
+
+test('Session Mode opens at the top on a short phone, however far the previous screen was scrolled', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await freshDemo(page)
+  await signInAs(page, 'therapist', IDS.pratana, '/therapist/today')
+  await expect(page.getByRole('link', { name: 'Begin arrival' })).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0, 400))
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100)
+  // The same in-app move a link makes: the route changes and the page is not reloaded.
+  await page.evaluate(() => {
+    location.hash = '#/therapist/session/appointment-noa-today'
+  })
+  await expect(page.getByRole('button', { name: 'Start session' })).toBeAttached()
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+})
+

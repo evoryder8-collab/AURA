@@ -1,5 +1,5 @@
 import { ArrowLeft, FlipVertical2, Play, RotateCcw, RotateCw, Square, TimerOff, TimerReset } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/design-system/Button'
 import { Modal } from '@/components/design-system/Modal'
@@ -17,8 +17,10 @@ import { getAppointment, getClient, sessionPointsFor } from '@/data/demo/selecto
 import { useDemoStore } from '@/data/demo/store'
 import { useAuth } from '@/features/auth/auth-context'
 import { BodyStage, type BodyMarker } from '@/features/body/BodyStage'
-import type { FigureFace } from '@/features/body/anchors'
+import { anchorFor, anchorVisible, type FigureFace } from '@/features/body/anchors'
+import { painHex } from '@/features/body/colors'
 import { fmtDay, fmtTime, minutesLabel, relativeDay, relativeWhen, spanLabel, whenPhrase } from '@/lib/formatting/time'
+import { useMediaQuery } from '@/lib/useMediaQuery'
 import { canRunSession } from './sessionAccess'
 import { useWakeLock } from './useWakeLock'
 import './session.css'
@@ -83,7 +85,13 @@ export function SessionModePage() {
   const finishedAt = appointment?.session?.finishedAt
   const running = Boolean(startedAt && !finishedAt)
   const now = useNow(true)
+  // A phone held either way: the body's frame is too small for more than one label beside it.
+  const phone = useMediaQuery('(max-width: 480px), (max-height: 480px)')
   useWakeLock(running)
+  // A short phone scrolls this screen; it opens at the top whatever the previous screen's scroll was.
+  useLayoutEffect(() => {
+    if (document.scrollingElement) document.scrollingElement.scrollTop = 0
+  }, [])
 
   /** Remembered on this device only once the therapist has chosen it. */
   const turnTable = (direction: 1 | -1) =>
@@ -123,6 +131,8 @@ export function SessionModePage() {
     detail: markerDetail(point, now),
     tone: point.status === 'unconfirmed' ? 'muted' : 'default',
   }))
+  // A phone has room for one label beside the body. Several are listed under it, and each point carries its score.
+  const listed = phone && markers.length > 1
   const unconfirmed = !appointment.arrival
   const latestReport = points.reduce<string | null>((latest, point) => (latest && latest > point.observedAt ? latest : point.observedAt), null)
   // A device clock behind the recorded start (clock skew, another device) must never break the screen.
@@ -175,11 +185,33 @@ export function SessionModePage() {
             rotation={rotation}
             markers={markers}
             variant="session"
+            callouts={!listed}
             label={`${client.preferredName} lying ${face === 'front' ? 'face up' : 'face down'}, head towards the head of the table`}
           />
           <HeadOfTable rotation={rotation} />
         </div>
         {!markers.length ? <p className="session__none">No areas of discomfort reported for today.</p> : null}
+        {listed ? (
+          // Sighted reading only: the figure's own description already names every point for screen readers.
+          <ul className="session__points" aria-hidden="true">
+            {markers.map((marker) => {
+              const anchor = anchorFor(marker.area)
+              const hidden = anchor ? !anchorVisible(anchor, face) : false
+              return (
+                <li
+                  key={marker.area}
+                  className={hidden ? 'is-hidden-side' : undefined}
+                  style={{ '--pain': painHex(marker.pain) } as CSSProperties}
+                >
+                  <b className="num">{marker.scoreLabel ?? marker.pain}</b>
+                  <span>{marker.label}</span>
+                  {hidden ? <em>{face === 'front' ? 'on the back' : 'on the front'}</em> : null}
+                  {marker.detail ? <small>{marker.detail}</small> : null}
+                </li>
+              )
+            })}
+          </ul>
+        ) : null}
         {unconfirmed ? (
           <div className="session__unconfirmed" role="note">
             <p>

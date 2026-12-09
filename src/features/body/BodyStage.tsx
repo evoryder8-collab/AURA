@@ -33,6 +33,8 @@ type Props = {
   /** Accessible description of what the figure shows. */
   label: string
   showSides?: boolean
+  /** False when the labels are shown elsewhere (a list under the figure): each point then carries its score instead. */
+  callouts?: boolean
   className?: string
 }
 
@@ -51,6 +53,7 @@ export function BodyStage({
   onPick,
   label,
   showSides = true,
+  callouts = true,
   className,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
@@ -260,7 +263,7 @@ export function BodyStage({
         </div>
       ) : null}
 
-      {projected ? (
+      {projected && callouts ? (
         <svg className="body-stage__leaders" width={projected.width} height={projected.height} aria-hidden="true">
           {placed.map((item) => (
             <line
@@ -280,11 +283,18 @@ export function BodyStage({
           <span
             key={`dot-${item.id}`}
             data-area={item.id}
-            className={clsx('body-dot', !item.visible && 'is-hidden-side', item.data.tone && `is-${item.data.tone}`)}
+            className={clsx(
+              'body-dot',
+              !callouts && 'body-dot--score num',
+              !item.visible && 'is-hidden-side',
+              item.data.tone && `is-${item.data.tone}`,
+            )}
             style={{ left: item.marker.x, top: item.marker.y, '--pain': painHex(item.data.pain) } as CSSProperties}
-          />
+          >
+            {callouts ? null : (item.data.scoreLabel ?? item.data.pain)}
+          </span>
         ))}
-        {placed.map((item) => (
+        {(callouts ? placed : []).map((item) => (
           <span
             key={`label-${item.id}`}
             data-area={item.id}

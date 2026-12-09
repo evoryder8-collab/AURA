@@ -223,6 +223,28 @@
   margin: -10px 0 0 -10px;
 }
 
+/* Labels listed elsewhere: the point itself carries its score */
+.body-stage .body-dot--score {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  color: #10161a;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.body-stage .body-dot--score.is-hidden-side {
+  background: rgba(8, 21, 26, 0.82);
+  color: var(--pain);
+}
+
+.body-stage .body-dot--score.is-muted {
+  opacity: 0.85;
+}
+
 .body-stage--session .body-stage__sides span {
   font-size: 18px;
 }

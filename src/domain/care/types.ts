@@ -10,6 +10,9 @@ export const OBSERVATION_SOURCE_LABEL: Record<ObservationSource, string> = {
   follow_up: 'Next-day follow-up',
 }
 
+/** Which body the body map shows. Recorded on the client and never inferred from a name. */
+export type BodyFigure = 'female' | 'male'
+
 export type Actor = { readonly role: 'client' | 'therapist'; readonly id: string }
 
 export type PainEntry = {

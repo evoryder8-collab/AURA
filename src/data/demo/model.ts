@@ -1,5 +1,6 @@
 import type {
   ArrivalConfirmation,
+  BodyFigure,
   BonusCredit,
   CareObservation,
   DoctorReport,
@@ -57,6 +58,7 @@ export type DemoClient = {
   preferredName: string
   displayName: string
   dateOfBirth: string
+  figure: BodyFigure
   username: string
   email: string
   phone: string

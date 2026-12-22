@@ -2,6 +2,7 @@ import { addMinutes } from 'date-fns'
 import {
   painEntriesFromSelections,
   type ArrivalConfirmation,
+  type BodyFigure,
   type BonusCredit,
   type CareObservation,
   type FollowUpResponse,
@@ -132,6 +133,7 @@ function client(
   preferredName: string,
   surname: string,
   dateOfBirth: string,
+  figure: BodyFigure,
   therapistIds: string[],
   createdAt: string,
 ): DemoClient {
@@ -140,6 +142,7 @@ function client(
     preferredName,
     displayName: `${preferredName} ${surname}`,
     dateOfBirth,
+    figure,
     username: preferredName.toLocaleLowerCase(),
     email: `${preferredName.toLocaleLowerCase()}@aura-demo.invalid`,
     phone: '+00 000 000 0000',
@@ -187,9 +190,9 @@ export function createDemoState(now: Date = new Date()): DemoState {
   const at = practiceClock(now)
   const created = iso(at(-60, 9 * 60))
   const clients = [
-    client(DEMO_CLIENT_IDS.mira, 'Mira', 'Ellison', '1992-04-12', [DEMO_THERAPIST_IDS.amara, DEMO_THERAPIST_IDS.sora], created),
-    client(DEMO_CLIENT_IDS.noa, 'Noa', 'Lindqvist', '1987-09-23', [DEMO_THERAPIST_IDS.amara], created),
-    client(DEMO_CLIENT_IDS.sage, 'Sage', 'Okafor', '1979-01-30', [DEMO_THERAPIST_IDS.sora], created),
+    client(DEMO_CLIENT_IDS.mira, 'Mira', 'Ellison', '1992-04-12', 'female', [DEMO_THERAPIST_IDS.amara, DEMO_THERAPIST_IDS.sora], created),
+    client(DEMO_CLIENT_IDS.noa, 'Noa', 'Lindqvist', '1987-09-23', 'female', [DEMO_THERAPIST_IDS.amara], created),
+    client(DEMO_CLIENT_IDS.sage, 'Sage', 'Okafor', '1979-01-30', 'male', [DEMO_THERAPIST_IDS.sora], created),
   ]
 
   const P = DEMO_THERAPIST_IDS.amara

@@ -9,6 +9,7 @@ import {
   leftRunning,
   painEntriesFromSelections,
   type AreaKey,
+  type BodyFigure,
   type DoctorReport,
   type NoteVisibility,
   type ObservationSource,
@@ -77,7 +78,8 @@ type DemoActions = {
   hydrated: boolean
   setHydrated: (value: boolean) => void
   resetDemo: () => void
-  addClient: (input: { preferredName: string; email: string; phone: string; therapistId?: string }) => string
+  /** Without a recorded `figure` the female body shows until someone chooses on the profile. */
+  addClient: (input: { preferredName: string; figure?: BodyFigure; email: string; phone: string; therapistId?: string }) => string
   addAppointment: (appointment: NewAppointment) => string
   updateAppointment: (id: string, patch: Partial<DemoAppointment>) => void
   cancelAppointment: (id: string) => void
@@ -117,6 +119,7 @@ type DemoActions = {
   requestReportConsent: (id: string) => void
   consentToReport: (id: string, clientId: string) => void
   withdrawReport: (id: string) => void
+  setFigure: (clientId: string, figure: BodyFigure) => void
   updateConsent: (clientId: string, key: keyof ConsentState, value: boolean) => void
   addPhoto: (input: { clientId: string; view: 'front' | 'side' | 'back'; dataUrl: string }) => string
   removePhoto: (id: string) => void
@@ -196,6 +199,7 @@ export const useDemoStore = create<DemoStore>()(
                 preferredName: input.preferredName,
                 displayName: input.preferredName,
                 dateOfBirth: '1990-01-01',
+                figure: input.figure ?? 'female',
                 username: input.preferredName.toLocaleLowerCase(),
                 email: input.email || `${id}@aura-demo.invalid`,
                 phone: input.phone || '+00 000 000 0000',
@@ -615,6 +619,9 @@ export const useDemoStore = create<DemoStore>()(
               return { ...rest, status: 'withdrawn' }
             }),
           })),
+
+        setFigure: (clientId, figure) =>
+          set((state) => ({ clients: state.clients.map((client) => (client.id === clientId ? { ...client, figure } : client)) })),
 
         updateConsent: (clientId, key, value) =>
           set((state) => ({

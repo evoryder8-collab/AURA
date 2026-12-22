@@ -52,7 +52,7 @@ const freeSlots = (state: DemoState, therapistId: string, now: number, durationM
 }
 
 describe('the demo week, whenever it is opened', () => {
-  it('is a believable, bookable practice at every hour of 22 different days', () => {
+  it('is a believable, bookable practice at sixteen moments on each of 22 different days', () => {
     const problems: string[] = []
     const note = (now: number, what: string) => problems.push(`${new Date(now).toISOString()} ${what}`)
     for (const [index, now] of OPENINGS.entries()) {

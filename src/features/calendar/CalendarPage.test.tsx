@@ -138,7 +138,11 @@ describe('Therapist calendar', () => {
     const sheet = screen.getByRole('dialog', { name: 'New appointment' })
     const clientChoice = within(sheet).getByRole('combobox', { name: 'Client' })
     const options = within(clientChoice).getAllByRole('option').map((option) => option.textContent)
-    expect(options).toEqual(['Choose a client', 'Mira Ellison', 'Noa Lindqvist'])
+    const { clients, therapists } = useDemoStore.getState()
+    const hers = therapists.find((item) => item.id === DEMO_THERAPIST_IDS.amara)?.assignedClientIds ?? []
+    expect(options).toEqual(['Choose a client', ...clients.filter((client) => hers.includes(client.id)).map((client) => client.displayName)])
+    // Sage sees Wassana only.
+    expect(options).not.toContain('Sage Okafor')
 
     // Nothing is booked without a client.
     await user.click(within(sheet).getByRole('button', { name: 'Book appointment' }))

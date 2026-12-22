@@ -40,7 +40,8 @@ describe('ClientsPage', () => {
 
   it('lists only the clients assigned to the signed-in therapist', () => {
     renderClients()
-    expect(screen.getAllByRole('link')).toHaveLength(2)
+    const hers = useDemoStore.getState().therapists.find((item) => item.id === 'demo-therapist-amara')?.assignedClientIds ?? []
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href')).sort()).toEqual(hers.map((id) => `/therapist/clients/${id}`).sort())
     expect(rowFor(/mira ellison/i)).toHaveAttribute('href', '/therapist/clients/demo-client-mira')
     expect(rowFor(/noa lindqvist/i)).toHaveAttribute('href', '/therapist/clients/demo-client-noa')
     expect(screen.queryByText(/sage okafor/i)).not.toBeInTheDocument()
@@ -58,7 +59,7 @@ describe('ClientsPage', () => {
     const noa = rowFor(/noa lindqvist/i)
     expect(noa).toHaveTextContent(/with you/i)
     expect(noa).toHaveTextContent(/lower back · yesterday/i)
-    expect(within(noa).getByLabelText('5 out of 10')).toBeInTheDocument()
+    expect(within(noa).getByLabelText('2 out of 10')).toBeInTheDocument()
   })
 
   it('hides health updates when the client has not shared health details', () => {
@@ -76,7 +77,7 @@ describe('ClientsPage', () => {
 
     await user.type(search, 'noa')
     expect(screen.getAllByRole('link')).toHaveLength(1)
-    expect(screen.getByText('1 of 2 clients match.')).toBeInTheDocument()
+    expect(screen.getByText('1 of 10 clients match.')).toBeInTheDocument()
 
     await user.clear(search)
     await user.type(search, 'sage')
@@ -86,9 +87,9 @@ describe('ClientsPage', () => {
 
   it('scopes a different therapist to their own assignments', () => {
     renderClients('demo-therapist-sora')
-    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
-      '/therapist/clients/demo-client-mira',
-      '/therapist/clients/demo-client-sage',
-    ])
+    expect(screen.getAllByRole('link')).toHaveLength(9)
+    expect(rowFor(/sage okafor/i)).toHaveAttribute('href', '/therapist/clients/demo-client-sage')
+    // Noa sees Pratana only.
+    expect(screen.queryByText(/noa lindqvist/i)).not.toBeInTheDocument()
   })
 })

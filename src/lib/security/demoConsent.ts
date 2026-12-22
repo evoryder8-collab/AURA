@@ -1,5 +1,5 @@
 import type { DemoClient } from '@/data/demo/model'
-import type { ConsentRecord, ConsentType } from '@/domain/rules'
+import { evaluateConsentGuard, type ConsentRecord, type ConsentType } from '@/domain/rules'
 
 const mapping: Record<keyof DemoClient['consents'], ConsentType> = {
   healthData: 'health_data',
@@ -20,3 +20,15 @@ export function demoConsentRecords(client: DemoClient): ConsentRecord[] {
     revokedAt: null,
   }))
 }
+
+/** Whether an assigned therapist may see what this client recorded, by the same guard as every other health read. */
+export const healthDataShared = (client: DemoClient): boolean =>
+  evaluateConsentGuard({
+    action: 'read_health_data',
+    actorRole: 'therapist',
+    actorClientId: null,
+    targetClientId: client.id,
+    therapistCanAccessClient: true,
+    consents: demoConsentRecords(client),
+    freshAuthenticationAt: null,
+  }).allowed

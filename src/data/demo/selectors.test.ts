@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest'
+import { attentionText, changePhrase } from '@/domain/care'
+import { zonedTimeToUtc } from '@/features/visits/slots'
+import { PRACTICE_TIME_ZONE } from '@/lib/formatting/time'
+import { createDemoState, DEMO_CLIENT_IDS, DEMO_THERAPIST_IDS } from './fixtures'
+import type { DemoState } from './model'
+import { clientSummary, practiceOverview } from './selectors'
+
+const { mira, noa, sage, theo, elias, lena, amina, jonas } = DEMO_CLIENT_IDS
+const now = zonedTimeToUtc('2026-11-23', 8 * 60 + 30, PRACTICE_TIME_ZONE)
+const state = createDemoState(new Date(now))
+const summary = (clientId: string, from: DemoState = state) => {
+  const found = clientSummary(from, clientId, now)
+  if (!found) throw new Error(`No summary for ${clientId}`)
+  return found
+}
+
+describe('clientSummary', () => {
+  it('tells each story in one line', () => {
+    const line = (clientId: string) => {
+      const { areaLabel, trend, attention } = summary(clientId)
+      return [areaLabel, trend && changePhrase(trend), attention && attentionText(attention)]
+    }
+    expect({ noa: line(noa), theo: line(theo), amina: line(amina), sage: line(sage), mira: line(mira), elias: line(elias), lena: line(lena), jonas: line(jonas) }).toMatchInlineSnapshot(`
+      {
+        "amina": [
+          "Ankles and feet",
+          "Down from 6 to 2",
+          null,
+        ],
+        "elias": [
+          "Right calf",
+          "Down from 6 to 3",
+          "No entries for 10 days, with a visit coming up",
+        ],
+        "jonas": [
+          null,
+          null,
+          null,
+        ],
+        "lena": [
+          "Right shoulder blade",
+          "Up from 4 to 6",
+          "Right shoulder blade recorded at 6, 3 points higher since the last visit",
+        ],
+        "mira": [
+          "Left shoulder",
+          "About the same",
+          "Left shoulder recorded at 5 or higher at each of the last 6 visits. Consider review.",
+        ],
+        "noa": [
+          "Lower back",
+          "Down from 7 to 2",
+          null,
+        ],
+        "sage": [
+          "Right hip",
+          "Down from 5 to 3",
+          null,
+        ],
+        "theo": [
+          "Neck",
+          "Down from 5 to 1",
+          null,
+        ],
+      }
+    `)
+  })
+
+  it('counts completed visits, finds the next one with any therapist and the last recorded entry', () => {
+    const { visitCount, nextVisit, lastRecordedAt } = summary(mira)
+    expect(visitCount).toBe(6)
+    expect(nextVisit).toMatchObject({ id: 'appointment-mira-tomorrow', therapistId: DEMO_THERAPIST_IDS.sora })
+    const latest = state.observations.filter((item) => item.clientId === mira).map((item) => item.observedAt).sort().at(-1) ?? ''
+    expect((lastRecordedAt ?? '') >= latest).toBe(true)
+  })
+
+  it('returns null for someone unknown, and leaves everything recorded out while health details are private', () => {
+    expect(clientSummary(state, 'nobody', now)).toBeNull()
+    const hidden = { ...state, clients: state.clients.map((client) => (client.id === lena ? { ...client, consents: { ...client.consents, healthData: false } } : client)) }
+    expect(summary(lena, hidden)).toMatchObject({ healthShared: false, area: null, areaLabel: null, trend: null, lastRecordedAt: null, attention: null })
+    expect(summary(lena, hidden).nextVisit).not.toBeNull()
+  })
+
+  it('never carries the words of a note, private or not', () => {
+    const everything = JSON.stringify(state.clients.map((client) => summary(client.id)))
+    expect(state.notes.some((note) => note.visibility === 'private')).toBe(true)
+    for (const { body } of state.notes) expect(everything).not.toContain(body)
+    for (const { note } of state.observations) if (note) expect(everything).not.toContain(note)
+  })
+
+  it('names one side when only one side was recorded', () => {
+    const observations = state.observations.map((item) => ({ ...item, entries: item.entries.filter((entry) => entry.side === 'left') }))
+    expect(summary(amina, { ...state, observations })).toMatchObject({ area: 'foot:left', areaLabel: 'Left ankle and foot' })
+  })
+})
+
+describe('practiceOverview', () => {
+  it('puts reasons first in their fixed order, then whoever comes next, and counts by direction', () => {
+    const { clients, counts } = practiceOverview(state, DEMO_THERAPIST_IDS.amara, now)
+    const hers = state.therapists.find((item) => item.id === DEMO_THERAPIST_IDS.amara)?.assignedClientIds ?? []
+    expect(clients.map((item) => item.client.id).sort()).toEqual([...hers].sort())
+    const withReason = clients.filter((item) => item.attention)
+    expect(clients.slice(0, withReason.length)).toEqual(withReason)
+    expect(withReason.map((item) => item.attention?.kind)).toEqual(['higher_since_visit', 'worse_next_day', 'high_at_each_visit'])
+    // Then the day's order: Noa comes first today.
+    expect(clients[withReason.length]?.client.id).toBe(noa)
+    expect(counts.better + counts.same + counts.higher + counts.noComparison).toBe(clients.length)
+    // Jonas has nothing to compare yet.
+    expect(counts.noComparison).toBe(1)
+  })
+
+  it('shows a therapist only assigned clients', () => {
+    const ids = practiceOverview(state, DEMO_THERAPIST_IDS.sora, now).clients.map((item) => item.client.id)
+    expect(ids).not.toContain(noa)
+    expect(practiceOverview(state, 'nobody', now)).toEqual({ clients: [], counts: { better: 0, same: 0, higher: 0, noComparison: 0 } })
+  })
+})

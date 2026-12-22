@@ -143,7 +143,12 @@ Pure TypeScript, no React or Supabase:
 
 ## The body (`src/features/body`)
 
-A Blender-refined, openly licensed anatomical model (`public/models/aura-body.glb`, credits in `public/models/CREDITS.md`, rebuild scripts in `scripts/body/`) is rendered with three.js through an orthographic camera, so the live figure and the print renders (`public/body/front.png`, `back.png`, `views.json`) share one projection. Ray-cast surface anchors (`anchors.json`) place markers; labels are HTML for legibility and screen readers. Without WebGL the stage falls back to the print renders with identical anchor projection.
+Two figures, female and male, are shown according to the client's recorded `figure`. Each is an openly licensed sculpt refined in Blender (`public/models/body-<figure>.glb`, credits in `public/models/CREDITS.md`, rebuild scripts in `scripts/body/`); only the needed one is downloaded and its geometry and textures are shared by every stage on screen.
+
+- `runtime.ts` draws a stage. All stages share one WebGL renderer (`gpu.ts`) that is copied onto each stage's own canvas, and draw on demand. `skin.ts` is the shader: skin, cloth and hair under one fixed light rig.
+- `heat.ts` eases the pain areas. They glow in the surface itself, up to twelve at once, each kept to its own limb and its own side of the body; changing `markers` is enough to animate a body through time.
+- `projection.ts` is the one projection from the model to the stage. The live figure, its picture, the labels and the printed report all use it, with ray-cast surface anchors (`anchors-<figure>.json`) and the frames in `public/body/<figure>/views.json`.
+- Labels are HTML for legibility and screen readers. While the model loads, without WebGL, or after the graphics context is lost, the stage shows the figure's picture with the same labels.
 
 ## Data access
 

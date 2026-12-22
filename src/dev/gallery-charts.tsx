@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Button } from '@/components/design-system/Button'
 import { Card } from '@/components/design-system/Card'
 import {
   CometTracks,
@@ -9,23 +8,27 @@ import {
   LevelBars,
   MinutesGift,
   MovementArc,
+  ReplayButton,
   ResponseStrip,
   Spark,
 } from '@/components/charts'
 import { At, Section } from './gallery-frame'
-import { DAY, GIFT, JOURNEYS, MOVES, NOW, RESPONSES, ROWS, STIFFNESS } from './gallery-data'
+import { DAY, GIFT, JOURNEYS, MOVES, NOW, RESPONSES, ROWS, STIFFNESS, STORY } from './gallery-data'
 
 export function Journeys() {
   const [playing, setPlaying] = useState(false)
-  const main = JOURNEYS.down!
   return (
     <Section id="journey" title="JourneyCurve">
       <At hero id="journey-wide">
-        <h3 className="title-xl">Pain is down from 7 to 2</h3>
-        <JourneyCurve label="Left shoulder pain" {...main} now={NOW} playing={playing} onPlayEnd={() => setPlaying(false)} />
-        <Button variant="secondary" onClick={() => setPlaying((value) => !value)}>
-          {playing ? 'Stop' : 'Play it again'}
-        </Button>
+        <div className="row row--between">
+          <h3 className="title-xl">{STORY.title}</h3>
+          <ReplayButton playing={playing} onToggle={() => setPlaying((value) => !value)} />
+        </div>
+        <JourneyCurve label="Lower back pain" entries={STORY.entries} visits={STORY.visits} now={NOW} playing={playing} onPlayEnd={() => setPlaying(false)} />
+      </At>
+      <At width={288} id="journey-story">
+        <h3 className="title-md">{STORY.title}</h3>
+        <JourneyCurve label="Lower back pain" entries={STORY.entries} visits={STORY.visits} now={NOW} />
       </At>
       {Object.entries(JOURNEYS).map(([key, { title, ...data }]) => (
         <At key={key} width={288} id={`journey-${key}`}>
@@ -47,6 +50,9 @@ export function SmallCharts() {
   return (
     <>
       <Section id="comet" title="CometTracks">
+        <At id="comet-story" width={288}>
+          <CometTracks label="Then and now" rows={STORY.rows} />
+        </At>
         <At id="comet-wide">
           <CometTracks label="First and latest" rows={ROWS} />
         </At>

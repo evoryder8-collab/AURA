@@ -5,6 +5,11 @@ import type { JourneyEntry, JourneyVisit } from '@/components/charts/journey-lay
 import type { LevelPoint } from '@/components/charts/LevelBars'
 import type { ResponseVisit } from '@/components/charts/ResponseStrip'
 
+import { areaSeries, changeAmount, changePhrase, easeTrend, movementPhrase, movementTrend, painTrend, stiffnessTrend, type ThenNow } from '@/domain/care'
+import { createDemoState } from '@/data/demo/fixtures'
+import { DEMO_CLIENT_IDS } from '@/data/demo/people'
+import { clientObservations, getTherapist } from '@/data/demo/selectors'
+
 /** Fictional data for the gallery, realistic and awkward. Days are counted back from a fixed moment. */
 export const NOW = Date.parse('2026-12-22T12:00:00Z')
 const day = (ago: number, hour = 9) => NOW - ago * 86_400_000 + (hour - 13) * 3_600_000
@@ -80,6 +85,42 @@ export const MOVES = [
   { movement: 'shoulder_flexion', side: 'left', label: 'Lifting the left arm forward', latest: 85, typical: 180, caption: 'Measured once' },
   { movement: 'shoulder_external_rotation', side: 'right', label: 'Turning the right arm out', first: 30, latest: 62, typical: 90, caption: '32 degrees more than at first' },
   { movement: 'shoulder_external_rotation', side: 'left', label: 'Turning the left arm out', first: 70, latest: 45, typical: 90, caption: '25 degrees less than at first' },
-  { movement: 'trunk_flexion', side: 'none', label: 'Bending forward', first: 38, latest: 72, typical: 80, caption: '34 degrees more than at first' },
-  { movement: 'trunk_flexion', side: 'none', label: 'Bending forward, stiff', first: 30, latest: 15, typical: 80, caption: '15 degrees less than at first' },
+  { movement: 'trunk_flexion', side: 'centre', label: 'Bending forward', first: 38, latest: 55, typical: 60, caption: '17 degrees more than at first' },
+  { movement: 'trunk_flexion', side: 'centre', label: 'Bending forward, stiff', first: 30, latest: 15, typical: 60, caption: '15 degrees less than at first' },
 ] as const
+
+/** The demo client whose story every chart tells, read from the demo data the way a screen reads it. */
+export const STORY = (() => {
+  const state = createDemoState(new Date(NOW))
+  const mine = <T extends { clientId: string }>(items: readonly T[]) => items.filter((item) => item.clientId === DEMO_CLIENT_IDS.noa)
+  const points = areaSeries(clientObservations(state, DEMO_CLIENT_IDS.noa), [], 'lower_back:centre')
+  const pain = painTrend(points)
+  const bend = { movement: 'trunk_flexion', side: 'centre' } as const
+  const row = (id: string, label: string, trend: ThenNow | null, place: (value: number) => number, tone: CometRow['tone'] = 'measure'): CometRow[] =>
+    trend
+      ? [{
+          id,
+          label,
+          tone,
+          first: { place: place(trend.first.value), text: String(trend.first.degrees ? `${trend.first.degrees}°` : trend.first.value) },
+          latest: { place: place(trend.latest.value), text: String(trend.latest.degrees ? `${trend.latest.degrees}°` : trend.latest.value) },
+          change: changeAmount(trend),
+        }]
+      : []
+  return {
+    title: pain ? changePhrase(pain) : '',
+    entries: points.map((point): JourneyEntry => ({ id: point.observationId, at: Date.parse(point.observedAt), value: point.pain, note: Boolean(point.note) })),
+    visits: mine(state.appointments)
+      .filter((item) => item.status === 'completed')
+      .map((item): JourneyVisit => {
+        const who = getTherapist(state, item.therapistId)
+        return { id: item.id, at: Date.parse(item.startsAt), name: who?.displayName ?? 'Your therapist', portrait: who?.portrait }
+      }),
+    rows: [
+      ...row('pain', 'Lower back pain', pain, (value) => 1 - value / 10, 'pain'),
+      ...row('stiffness', 'Stiffness', stiffnessTrend(mine(state.stiffness)), (value) => 1 - value / 10),
+      ...row('bend', movementPhrase(bend), movementTrend(mine(state.rom).filter((item) => item.movement === bend.movement)), (value) => Math.min(1, value / 100)),
+      ...row('ease', mine(state.goals)[0]?.wording ?? 'Goal', easeTrend(mine(state.goalScores)), (value) => value / 10),
+    ],
+  }
+})()

@@ -16,7 +16,7 @@ import { clientsAssignedToTherapist, therapistsForClient } from '@/data/demo/tea
 import { areaLabel, updatesBetween, type PainEntry } from '@/domain/care'
 import { evaluateConsentGuard } from '@/domain/rules'
 import { useAuth } from '@/features/auth/auth-context'
-import { fmtTime, relativeDay } from '@/lib/formatting/time'
+import { dayPhrase, fmtTime, relativeDay } from '@/lib/formatting/time'
 import { demoConsentRecords } from '@/lib/security/demoConsent'
 import './clients-list.css'
 
@@ -173,7 +173,7 @@ export function ClientsPage() {
                     ) : (
                       <span className="muted">
                         {lastVisit
-                          ? `No updates since ${relativeDay(lastVisit.startsAt, now)}`
+                          ? `No updates since the visit ${dayPhrase(lastVisit.startsAt, now)}`
                           : 'No updates yet'}
                       </span>
                     )}

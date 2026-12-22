@@ -62,6 +62,12 @@ describe('ClientsPage', () => {
     expect(within(noa).getByLabelText('2 out of 10')).toBeInTheDocument()
   })
 
+  it('says in one sentence when nothing was recorded since a visit, and when there was no visit yet', () => {
+    renderClients()
+    expect(rowFor(/ida solheimer/i)).toHaveTextContent(/No updates since the visit (today|yesterday|on \w{3} \d{1,2} \w+)/)
+    expect(rowFor(/jonas winterfeld/i)).toHaveTextContent('No updates yet')
+  })
+
   it('hides health updates when the client has not shared health details', () => {
     useDemoStore.getState().updateConsent('demo-client-noa', 'healthData', false)
     renderClients()

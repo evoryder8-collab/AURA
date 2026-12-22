@@ -25,7 +25,7 @@ export function AppStatus() {
     <>
       {!env.isProduction && (
         <div className="test-build" role="status">
-          TEST BUILD — SYNTHETIC DATA ONLY
+          Demo with fictional data
         </div>
       )}
       {!online && (

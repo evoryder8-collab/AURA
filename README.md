@@ -2,7 +2,7 @@
 
 AURA connects what a massage client feels between appointments, what their therapist needs to know before they arrive, what happens at the table, and what deserves professional review afterwards. It serves independent massage therapists, small practices with several therapists, and their clients, in one React application with a therapist portal and a client portal.
 
-> **Synthetic-data test build:** this repository is not approved for real client or health data. Outside an explicitly approved production configuration, the interface displays `TEST BUILD — SYNTHETIC DATA ONLY` and uses clearly fictional records.
+> **Synthetic-data test build:** this repository is not approved for real client or health data. Outside an explicitly approved production configuration, the interface displays `Demo with fictional data` and uses clearly fictional records.
 
 Published demo: [https://evoryder8-collab.github.io/AURA/](https://evoryder8-collab.github.io/AURA/)
 

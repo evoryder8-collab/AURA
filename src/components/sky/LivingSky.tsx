@@ -86,7 +86,7 @@ export function LivingSky({ calm = false }: { calm?: boolean }) {
     <div className="sky" aria-hidden="true">
       <span className="sky__light sky__light--aqua" />
       <span className="sky__light sky__light--violet" />
-      <span className="sky__light sky__light--sunset" />
+      <span className="sky__light sky__light--dusk" />
       <canvas ref={canvasRef} className={`sky__aurora${live ? ' is-live' : ''}`} />
       <span className="sky__grain" />
     </div>

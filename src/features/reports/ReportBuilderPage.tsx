@@ -136,7 +136,7 @@ function Builder({ client, therapistId, saved }: { client: DemoClient; therapist
   const { saveReport, requestReportConsent, addNote } = state
   const navigate = useNavigate()
   const location = useLocation()
-  const body = useBodyAssets()
+  const body = useBodyAssets(client.figure)
   const id = useId()
   const errorsRef = useRef<HTMLDivElement>(null)
   const [now] = useState(() => new Date())

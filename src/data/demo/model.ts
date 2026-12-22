@@ -106,7 +106,7 @@ export type DemoPhoto = {
  * the report that is shared. Photographs are kept by id only: deleting one, or turning
  * photography off, still removes it.
  */
-export type ReportSnapshot = Omit<ReportInputs, 'content' | 'photos'> & {
+export type ReportSnapshot = Omit<ReportInputs, 'content' | 'figure' | 'photos'> & {
   readonly content: Omit<ReportInputs['content'], 'report'>
   readonly photoIds: readonly string[]
 }

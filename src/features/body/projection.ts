@@ -1,9 +1,16 @@
-import { anatomicalLeftScreenDirection, type AreaKey, type TableRotation } from '@/domain/care'
+import { anatomicalLeftScreenDirection, type AreaKey, type BodyFigure, type TableRotation } from '@/domain/care'
 import { anchorFor, anchorVisible, type FigureFace } from './anchors'
 import type { Point } from './layout'
 
 export type ViewFrame = { left: number; right: number; bottom: number; top: number }
-export type BodyViews = { width: number; height: number; front: ViewFrame; back: ViewFrame }
+export type BodyViews = {
+  width: number
+  height: number
+  front: ViewFrame
+  back: ViewFrame
+  /** The figure's own width and height in metres, without the picture's margins. */
+  size: { width: number; height: number }
+}
 
 const LEFT: Record<'right' | 'down' | 'left' | 'up', Point> = {
   right: { x: 1, y: 0 },
@@ -12,52 +19,79 @@ const LEFT: Record<'right' | 'down' | 'left' | 'up', Point> = {
   up: { x: 0, y: -1 },
 }
 
+const numbers = (item: unknown, keys: readonly string[]) =>
+  typeof item === 'object' && item !== null && keys.every((key) => Number.isFinite((item as Record<string, unknown>)[key]))
+
 export function isBodyViews(value: unknown): value is BodyViews {
-  const frame = (item: unknown) =>
-    typeof item === 'object' && item !== null && ['left', 'right', 'bottom', 'top'].every((key) => typeof (item as Record<string, unknown>)[key] === 'number')
-  const record = value as Record<string, unknown> | null
-  return Boolean(record && typeof record.width === 'number' && typeof record.height === 'number' && frame(record.front) && frame(record.back))
+  if (!numbers(value, ['width', 'height'])) return false
+  const { front, back, size } = value as Record<string, unknown>
+  const frame = ['left', 'right', 'bottom', 'top']
+  return numbers(front, frame) && numbers(back, frame) && numbers(size, ['width', 'height'])
+}
+
+/** On-screen direction of the client's left, for the side letters. */
+export const leftOnScreen = (face: FigureFace, rotation: TableRotation) =>
+  LEFT[anatomicalLeftScreenDirection(face === 'front' ? 'face_up' : 'face_down', rotation)]
+
+/** Pixels kept free on the stage: past the head, past the feet, and beside the hands. */
+export type Room = { readonly head: number; readonly foot: number; readonly side: number }
+
+type Size = { readonly width: number; readonly height: number }
+
+/** Where the whole figure stands on a stage, for the live figure and its picture alike: pixels per metre and its middle. */
+export function placeFigure(size: Size, stage: Size, rotation: TableRotation, room: Room) {
+  const lying = rotation === 90 || rotation === 270
+  const [along, across] = lying ? [stage.width, stage.height] : [stage.height, stage.width]
+  const scale = Math.max(1, Math.min((along - room.head - room.foot) / size.height, (across - 2 * room.side) / size.width))
+  const angle = (rotation * Math.PI) / 180
+  const axis = { x: Math.sin(angle), y: -Math.cos(angle) }
+  const shift = (room.foot - room.head) / 2
+  return { scale, axis, centre: { x: stage.width / 2 + axis.x * shift, y: stage.height / 2 + axis.y * shift } }
 }
 
 /**
- * Projects anchors onto the print renders exactly as the 3D figure does: the same frame
- * for each face, then a quarter-turn rotation for the table orientation.
+ * Where a figure's areas, and its still picture, stand on a stage. The live figure uses the same scale, so labels
+ * and the picture shown before WebGL is ready (or without it) match it exactly.
  */
-export function projectOnRender(input: {
+export function projectFigure(input: {
+  figure: BodyFigure
   views: BodyViews
   face: FigureFace
   rotation: TableRotation
   width: number
   height: number
+  room: Room
   areas: readonly AreaKey[]
 }) {
-  const { views, face, rotation, width, height } = input
+  const { figure, views, face, rotation, width, height } = input
   const frame = views[face]
-  const turned = rotation === 90 || rotation === 270
-  const scale = Math.min(width / (turned ? views.height : views.width), height / (turned ? views.width : views.height)) * 0.92
+  const { scale, axis, centre } = placeFigure(views.size, input, rotation, input.room)
+  const mirror = Math.sign(frame.right - frame.left)
   const angle = (rotation * Math.PI) / 180
-  const centre = { x: width / 2, y: height / 2 }
-  const place = (u: number, v: number): Point => {
-    const dx = (u - views.width / 2) * scale
-    const dy = (v - views.height / 2) * scale
-    return { x: centre.x + dx * Math.cos(angle) - dy * Math.sin(angle), y: centre.y + dx * Math.sin(angle) + dy * Math.cos(angle) }
-  }
-  const markers = input.areas.flatMap((area) => {
-    const anchor = anchorFor(area)
-    if (!anchor) return []
-    const [x, y] = anchor.position
-    const u = ((x - frame.left) / (frame.right - frame.left)) * views.width
-    const v = ((frame.top - y) / (frame.top - frame.bottom)) * views.height
-    return [{ area, ...place(u, v), visible: anchorVisible(anchor, face) }]
+  // Metres right of and below the figure's middle, as seen, then turned with the table.
+  const place = (right: number, below: number): Point => ({
+    x: centre.x + (right * Math.cos(angle) - below * Math.sin(angle)) * scale,
+    y: centre.y + (right * Math.sin(angle) + below * Math.cos(angle)) * scale,
   })
-  const head = { x: Math.sin(angle), y: -Math.cos(angle) }
+  const middle = views.size.height / 2
+  const markers = input.areas.flatMap((area) => {
+    const anchor = anchorFor(figure, area)
+    if (!anchor) return []
+    return [{ area, ...place(anchor.position[0] * mirror, middle - anchor.position[1]), visible: anchorVisible(anchor, face) }]
+  })
+  const picture = place(((frame.left + frame.right) / 2) * mirror, middle - (frame.top + frame.bottom) / 2)
   return {
     markers,
     center: centre,
-    axis: head,
+    axis,
     width,
     height,
-    leftDirection: LEFT[anatomicalLeftScreenDirection(face === 'front' ? 'face_up' : 'face_down', rotation)],
-    image: { width: views.width * scale, height: views.height * scale, angle: rotation },
+    leftDirection: leftOnScreen(face, rotation),
+    image: {
+      ...picture,
+      width: Math.abs(frame.right - frame.left) * scale,
+      height: (frame.top - frame.bottom) * scale,
+      angle: rotation,
+    },
   }
 }

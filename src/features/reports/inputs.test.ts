@@ -77,6 +77,16 @@ describe('a report sent to the client is frozen', () => {
     expect(consented.consent).toMatch(/^Mira Ellison agreed on /)
   })
 
+  it('shows the client’s own figure, also in a report sent before figures were recorded', () => {
+    const id = save()
+    store().requestReportConsent(id)
+    expect(saved(id).snapshot).toBeDefined()
+    expect(saved(id).snapshot).not.toHaveProperty('figure')
+    expect(view(id).figure).toBe('female')
+    store().setFigure(MIRA, 'male')
+    expect(view(id).figure).toBe('male')
+  })
+
   it('needs the client’s agreement again after an edit, on content built afresh', () => {
     const id = save()
     store().requestReportConsent(id)

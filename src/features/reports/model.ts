@@ -6,6 +6,7 @@ import {
   isGap,
   type AreaKey,
   type AreaPoint,
+  type BodyFigure,
   type DoctorReport,
   type ObservationSource,
   type ReportContent,
@@ -139,6 +140,8 @@ export type ReportPhoto = { readonly id: string; readonly capturedAt: string; re
 export type ReportInputs = {
   readonly content: ReportContent
   readonly client: { readonly name: string; readonly dateOfBirth?: string }
+  /** Which body the client's map shows. Read from the client's record each time, never frozen with a sent report. */
+  readonly figure: BodyFigure
   readonly preparedBy: { readonly name: string; readonly title: string }
   readonly therapistNames: Readonly<Record<string, string>>
   readonly visits: readonly ReportVisit[]
@@ -204,6 +207,7 @@ export type ReportView = {
   readonly range: { readonly from: string; readonly to: string }
   readonly clientName: string
   readonly clientBorn: string | null
+  readonly figure: BodyFigure
   readonly preparedBy: string
   readonly preparedByTitle: string
   readonly preparedOn: string
@@ -480,6 +484,7 @@ export function buildReportView(inputs: ReportInputs): ReportView {
     range: { from, to },
     clientName: inputs.client.name,
     clientBorn: inputs.client.dateOfBirth ? fmtLong(`${inputs.client.dateOfBirth}T12:00:00Z`) : null,
+    figure: inputs.figure,
     preparedBy: inputs.preparedBy.name,
     preparedByTitle: inputs.preparedBy.title,
     preparedOn: fmtLong(report.updatedAt),

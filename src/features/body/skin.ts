@@ -1,0 +1,203 @@
+import { Color, GLSL3, Matrix3, ShaderMaterial, Vector3, Vector4 } from 'three'
+import { MAX_SPOTS } from './heat'
+import type { BodyModel } from './model'
+
+/**
+ * The figure's own shader: satin porcelain skin, ink cloth and dark hair under one fixed studio rig, with
+ * pain glowing inside the surface. Lighting is analytic (soft key, fill, aqua and violet rims, two softbox
+ * reflections), so it costs no environment map and looks the same on every device. Light directions are in
+ * the figure's upright frame: they follow the table turn and stay put when the figure turns over.
+ */
+
+const VERTEX = /* glsl */ `
+in vec4 tangent;
+in vec4 body;
+uniform mat3 uTurn;
+out vec3 vPos;
+out vec3 vNormalR;
+out vec3 vTangentR;
+out vec3 vBitangentR;
+out vec3 vSurface;
+out vec2 vMap;
+out vec3 vBody;
+void main() {
+  vPos = position;
+  vMap = uv;
+  vBody = body.xyz;
+  vSurface = normal;
+  vNormalR = uTurn * normal;
+  vTangentR = uTurn * tangent.xyz;
+  vBitangentR = cross(vNormalR, vTangentR) * tangent.w;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`
+
+const FRAGMENT = /* glsl */ `
+precision highp float;
+in vec3 vPos;
+in vec3 vNormalR;
+in vec3 vTangentR;
+in vec3 vBitangentR;
+in vec3 vSurface;
+in vec2 vMap;
+in vec3 vBody;
+uniform sampler2D uNormalMap;
+uniform sampler2D uDataMap;
+uniform int uCount;
+uniform vec4 uSpot[${MAX_SPOTS}];       // centre, radius
+uniform vec4 uSpotNormal[${MAX_SPOTS}]; // outward normal, intensity
+uniform vec4 uSpotLimb[${MAX_SPOTS}];   // arm, leg, selected, muted
+uniform vec3 uSpotColor[${MAX_SPOTS}];
+uniform float uBreath;
+uniform vec4 uRipple;                   // centre, progress 0..1 (negative: none)
+uniform vec4 uHover;                    // centre, strength
+uniform vec3 uHoverNormal;
+out vec4 outColor;
+
+const vec3 SKIN = vec3(0.560, 0.348, 0.240);
+const vec3 CLOTH = vec3(0.026, 0.040, 0.092);
+const vec3 HAIR = vec3(0.036, 0.022, 0.018);
+
+const vec3 KEY = normalize(vec3(-0.64, 0.66, 0.44));
+const vec3 FILL = normalize(vec3(0.55, 0.05, 0.80));
+const vec3 RIM_COOL = normalize(vec3(0.92, 0.28, -0.40));
+const vec3 RIM_WARM = normalize(vec3(-0.92, 0.12, -0.46));
+
+// Light bleeds past the terminator, red furthest: the cheap half of subsurface scattering.
+vec3 wrapped(float nl, vec3 wrap) {
+  vec3 d = clamp((nl + wrap) / (1.0 + wrap), 0.0, 1.0);
+  return d * d * (3.0 - 2.0 * d) * 0.45 + d * 0.55;
+}
+
+float gloss(vec3 n, vec3 l, float rough) {
+  vec3 h = normalize(l + vec3(0.0, 0.0, 1.0));
+  float a = rough * rough;
+  float nh = max(dot(n, h), 0.0);
+  float d = nh * nh * (a * a - 1.0) + 1.0;
+  float vh = max(h.z, 0.0);
+  return a * a / (3.14159 * d * d) * (0.04 + 0.96 * pow(1.0 - vh, 5.0)) * max(dot(n, l), 0.0) * 0.25 / max(vh * vh, 0.1);
+}
+
+// A tall softbox seen in the reflection, blurred by the roughness.
+float softbox(vec3 r, float azimuth, float width, float blur) {
+  float x = atan(r.x, r.z) - azimuth;
+  return smoothstep(width + blur, max(width - blur, 0.0), abs(x)) * smoothstep(-0.95, -0.1, r.y) * smoothstep(1.0, 0.55, r.y);
+}
+
+// Straight through the mid tones, then a soft shoulder towards white.
+vec3 film(vec3 c) {
+  c = max(c, 0.0);
+  vec3 over = max(c - 0.55, 0.0);
+  return min(c, 0.55) + 0.45 * over / (over + 0.45);
+}
+
+void main() {
+  vec3 map = texture(uNormalMap, vMap).xyz * 2.0 - 1.0;
+  vec3 n = normalize(mat3(normalize(vTangentR), normalize(vBitangentR), normalize(vNormalR)) * map);
+  vec3 data = texture(uDataMap, vMap).rgb;
+  float cloth = step(0.5, vBody.z);
+  float hair = data.g * (1.0 - cloth);
+  float skin = (1.0 - cloth) * (1.0 - hair);
+  float ao = data.r;
+
+  vec3 base = mix(mix(SKIN, HAIR, hair), CLOTH, cloth);
+  vec3 wrap = mix(vec3(0.12), vec3(0.30, 0.13, 0.07), skin);
+
+  // Occlusion tinted by the skin it bounces off; direct light also fades in the deepest folds.
+  vec3 open = pow(vec3(ao), mix(vec3(1.0), vec3(1.05, 1.45, 1.65), skin));
+  float reach = smoothstep(0.05, 0.85, ao);
+
+  vec3 light = wrapped(dot(n, KEY), wrap) * vec3(1.00, 0.89, 0.76) * 1.58 * mix(0.3, 1.0, reach);
+  light += wrapped(dot(n, FILL), wrap) * vec3(0.55, 0.62, 0.82) * 0.20 * reach;
+  light += mix(vec3(0.050, 0.040, 0.060), vec3(0.125, 0.130, 0.180), n.y * 0.5 + 0.5) * open;
+  vec3 color = base * light * open;
+
+  float turned = 1.0 - clamp(n.z, 0.0, 1.0);
+  float edge = pow(turned, 2.6);
+  vec3 rimCool = vec3(0.22, 0.86, 0.80) * (wrapped(dot(n, RIM_COOL), vec3(0.15)) * 1.00 + edge * smoothstep(-0.2, 0.9, n.x) * 0.50);
+  vec3 rimWarm = vec3(0.74, 0.50, 0.98) * (wrapped(dot(n, RIM_WARM), vec3(0.12)) * 0.60 + edge * smoothstep(-0.2, 0.9, -n.x) * 0.34);
+  color += (rimCool + rimWarm) * mix(mix(base, vec3(0.30), 0.40), vec3(0.075), cloth) * mix(0.2, 1.0, reach);
+
+  // Satin skin and hair catch two tall softboxes; the knit is matte and only lifts where it turns away.
+  float bare = 1.0 - cloth;
+  vec3 r = reflect(vec3(0.0, 0.0, -1.0), n);
+  float shine = mix(0.034, 0.070, hair);
+  float fresnel = shine + (1.0 - shine) * pow(turned, 5.0) * 0.45;
+  vec3 mirror = vec3(1.00, 0.90, 0.80) * softbox(r, -1.05, 0.34, 0.70) * 1.35
+              + vec3(0.62, 0.86, 1.00) * softbox(r, 1.45, 0.20, 0.55) * 0.80;
+  color += mirror * fresnel * reach * bare;
+  color += vec3(1.00, 0.91, 0.82) * gloss(n, KEY, mix(0.50, 0.42, hair)) * 0.46 * reach * bare;
+  color += cloth * vec3(0.10, 0.15, 0.30) * pow(turned, 1.8) * 0.34 * reach;
+  color *= 1.0 - 0.30 * cloth * data.b;
+
+  // Pain: every area is a soft pool on its own side of its own limb, glowing from inside the surface. A higher
+  // score has a fuller, brighter heart, so it reads as hotter and not only as wider.
+  vec3 tint = vec3(0.0);
+  float heat = 0.0;
+  float heart = 0.0;
+  for (int i = 0; i < ${MAX_SPOTS}; i++) {
+    if (i >= uCount) break;
+    vec3 away = vPos - uSpot[i].xyz;
+    float radius = uSpot[i].w * (1.0 + uBreath * (0.035 + 0.05 * uSpotLimb[i].z));
+    float d2 = dot(away, away) / (radius * radius);
+    if (d2 > 8.0) continue;
+    float facing = smoothstep(-0.25, 0.45, dot(normalize(vSurface), uSpotNormal[i].xyz));
+    vec2 limb = abs(vBody.xy - uSpotLimb[i].xy);
+    float same = 1.0 - smoothstep(0.55, 0.92, max(limb.x, limb.y));
+    float power = uSpotNormal[i].w * (1.0 + uBreath * 0.10);
+    float w = exp(-d2 * 0.88) * smoothstep(8.0, 2.0, d2) * facing * same;
+    vec3 hue = mix(uSpotColor[i], vec3(dot(uSpotColor[i], vec3(0.3, 0.5, 0.2))), 0.45 * uSpotLimb[i].w);
+    tint += hue * w * power;
+    heat += w * power;
+    heart += w * exp(-d2 * 1.9) * power * power * (0.85 + 0.45 * uSpotLimb[i].z) * (1.0 - 0.6 * uSpotLimb[i].w);
+  }
+  // The film curve would pull the glow towards yellow, so the glow is laid over the finished surface.
+  color = film(color);
+  if (heat > 0.001) {
+    vec3 hue = tint / heat;
+    float cover = 1.0 - exp(-heat * 1.9);
+    // The surface keeps its form under the glow, on skin and on dark cloth alike.
+    float form = 0.70 + 0.30 * smoothstep(0.0, 1.0, dot(light, vec3(0.3, 0.45, 0.25)));
+    vec3 deep = pow(hue, vec3(1.45));
+    vec3 ember = mix(deep * 0.72, mix(deep, hue, 0.35), smoothstep(0.15, 0.85, cover));
+    ember = mix(ember, hue * 0.55 + vec3(0.45, 0.37, 0.31), min(heart * 0.42, 0.62));
+    color = mix(color, ember * form, cover * 0.93);
+  }
+
+  if (uHover.w > 0.001) {
+    vec3 away = vPos - uHover.xyz;
+    float h = exp(-dot(away, away) / 0.0042) * smoothstep(-0.2, 0.4, dot(normalize(vSurface), uHoverNormal)) * uHover.w;
+    color += (color * 0.55 + vec3(0.085, 0.075, 0.060)) * h;
+  }
+  if (uRipple.w >= 0.0) {
+    float d = distance(vPos, uRipple.xyz);
+    float t = uRipple.w;
+    float front = 0.012 + 0.105 * (1.0 - pow(1.0 - t, 2.2));
+    float wave = exp(-pow((d - front) / (0.010 + 0.022 * t), 2.0)) * 0.55 + exp(-d * d / (front * front * 0.6)) * 0.45;
+    color += vec3(1.0, 0.86, 0.66) * wave * pow(1.0 - t, 1.5) * 0.42;
+  }
+
+  color = min(color, 1.0);
+  color = mix(color * 12.92, 1.055 * pow(max(color, 1e-5), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, color));
+  // A half-step of noise hides 8-bit banding in the slow gradients.
+  color += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+  outColor = vec4(color, 1.0);
+}`
+
+export function createSkin(model: BodyModel) {
+  const uniforms = {
+    uNormalMap: { value: model.normalMap },
+    uDataMap: { value: model.dataMap },
+    uTurn: { value: new Matrix3() },
+    uCount: { value: 0 },
+    uSpot: { value: Array.from({ length: MAX_SPOTS }, () => new Vector4()) },
+    uSpotNormal: { value: Array.from({ length: MAX_SPOTS }, () => new Vector4()) },
+    uSpotLimb: { value: Array.from({ length: MAX_SPOTS }, () => new Vector4()) },
+    uSpotColor: { value: Array.from({ length: MAX_SPOTS }, () => new Color()) },
+    uBreath: { value: 0 },
+    uRipple: { value: new Vector4(0, 0, 0, -1) },
+    uHover: { value: new Vector4(0, 0, 0, 0) },
+    uHoverNormal: { value: new Vector3(0, 0, 1) },
+  }
+  const material = new ShaderMaterial({ glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms })
+  return { material, uniforms }
+}

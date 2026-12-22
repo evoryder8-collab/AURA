@@ -21,7 +21,7 @@ import {
   type ChosenSide,
   type RegionId,
 } from '@/domain/care'
-import { clientAppointments, clientObservations, getTherapist, nextAppointment } from '@/data/demo/selectors'
+import { clientAppointments, clientObservations, getClient, getTherapist, nextAppointment } from '@/data/demo/selectors'
 import { useDemoStore } from '@/data/demo/store'
 import { useAuth } from '@/features/auth/auth-context'
 import { BodyStage, type BodyMarker } from '@/features/body/BodyStage'
@@ -200,6 +200,7 @@ export function LogHowIFeelPage() {
 
       <section className="log__figure" aria-label="Body">
         <BodyStage
+          figure={getClient(state, clientId)?.figure ?? 'female'}
           face={face}
           variant="picker"
           markers={markers}

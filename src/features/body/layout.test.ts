@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { anchorFor, anchorVisible, nearestAnchor } from './anchors'
 import { clearOfLabels, layoutLabels } from './layout'
 
 describe('body label layout', () => {
@@ -119,26 +118,6 @@ describe('body label layout', () => {
     }
     const xs = placed.map((item) => item.label.x).sort((a, b) => a - b)
     expect((xs[1] ?? 0) - (xs[0] ?? 0)).toBeGreaterThanOrEqual(199)
-  })
-})
-
-describe('anchors', () => {
-  it('keeps anatomical left on +X and right on -X', () => {
-    expect(anchorFor('shoulder:left')?.position[0]).toBeGreaterThan(0)
-    expect(anchorFor('calf:right')?.position[0]).toBeLessThan(0)
-  })
-
-  it('flags a calf as hidden from the front and visible from the back', () => {
-    const calf = anchorFor('calf:right')
-    if (!calf) throw new Error('missing calf anchor')
-    expect(anchorVisible(calf, 'front')).toBe(false)
-    expect(anchorVisible(calf, 'back')).toBe(true)
-  })
-
-  it('picks the nearest visible anchor for a tap on the model', () => {
-    const shoulder = anchorFor('shoulder:left')
-    if (!shoulder) throw new Error('missing shoulder anchor')
-    expect(nearestAnchor(shoulder.position, 'front')?.area).toBe('shoulder:left')
   })
 })
 

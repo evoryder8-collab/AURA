@@ -1,42 +1,36 @@
 import { clsx } from 'clsx'
-import { useEffect, useState, type CSSProperties } from 'react'
-import type { AreaKey } from '@/domain/care'
+import type { CSSProperties } from 'react'
+import type { AreaKey, BodyFigure } from '@/domain/care'
 import { anchorFor, anchorVisible, type FigureFace } from './anchors'
 import { painHex } from './colors'
-import type { BodyViews } from './fallback'
-import { loadBodyViews } from './views'
+import { bodyPicture, useBodyViews } from './views'
 import './body-thumb.css'
 
 /**
- * A small, still preview of the same anatomical model: the print render plus a numbered dot per area.
+ * A small, still preview of the client's figure: the app-lit picture plus a glowing, numbered point per area.
  * Cheap enough for lists and phones; Session Mode uses the live figure.
  */
 export function BodyThumb({
+  figure,
   face,
   markers,
   label,
   className,
 }: {
+  /** The client's recorded figure. */
+  figure: BodyFigure
   face: FigureFace
   markers: ReadonlyArray<{ area: AreaKey; pain: number }>
   label: string
   className?: string
 }) {
-  const [views, setViews] = useState<BodyViews | null>(null)
-  useEffect(() => {
-    let active = true
-    void loadBodyViews().then((value) => active && setViews(value))
-    return () => {
-      active = false
-    }
-  }, [])
-  const frame = views?.[face]
+  const frame = useBodyViews(figure)?.[face]
   return (
-    <figure className={clsx('body-thumb', className)} aria-label={label}>
-      <img src={`${import.meta.env.BASE_URL}body/${face}-thumb.webp`} alt="" draggable={false} />
+    <figure className={clsx('body-thumb', className)} data-figure={figure} aria-label={label}>
+      <img src={bodyPicture(figure, `${face}.webp`)} alt="" draggable={false} />
       {frame
         ? markers.map((marker) => {
-            const anchor = anchorFor(marker.area)
+            const anchor = anchorFor(figure, marker.area)
             if (!anchor) return null
             const [x, y] = anchor.position
             const left = ((x - frame.left) / (frame.right - frame.left)) * 100

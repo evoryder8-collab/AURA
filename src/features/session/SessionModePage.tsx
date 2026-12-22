@@ -181,6 +181,7 @@ export function SessionModePage() {
       <section className="session__stage" aria-label="Pain points on the body">
         <div className="session__figure">
           <BodyStage
+            figure={client.figure}
             face={face}
             rotation={rotation}
             markers={markers}
@@ -195,7 +196,7 @@ export function SessionModePage() {
           // Sighted reading only: the figure's own description already names every point for screen readers.
           <ul className="session__points" aria-hidden="true">
             {markers.map((marker) => {
-              const anchor = anchorFor(marker.area)
+              const anchor = anchorFor(client.figure, marker.area)
               const hidden = anchor ? !anchorVisible(anchor, face) : false
               return (
                 <li

@@ -92,7 +92,7 @@ Use fake timers only at the test boundary. Session elapsed behavior must still b
 The acceptance journeys run in Playwright on a controlled clock (`page.clock`), against the real WebGL figure:
 
 - `tests/e2e/story-pratana.spec.ts` — Mira books a 90-minute visit with Pratana, checks in, the session counts down from `90:00`, crosses zero into `+00:0x` extra care, survives a reload, finishes at 102 minutes, and 12 minutes are credited to Pratana exactly once; Mira's home then reads "Pratana gave you 12 extra minutes today, bringing her total to 47 minutes across your visits."
-- `tests/e2e/story-wassana.spec.ts` — on day seven Mira logs left shoulder 7/10 with a note; Wassana's Today shows the dated update; on day eight arrival confirms the shoulder (kept as one chart point) and adds right calf 3/10; Session Mode shows both with correct sides, including after a face-up/face-down flip (marker positions are measured on screen).
+- `tests/e2e/story-wassana.spec.ts` — on day seven Mira logs left shoulder 7/10 with a note; Wassana's client list and Mira's page show the dated update; on day eight it leads Wassana's Today, and arrival confirms the shoulder (kept as one chart point) and adds right calf 3/10; Session Mode shows both with correct sides, including after a face-up/face-down flip (marker positions are measured on screen).
 - `tests/e2e/report.spec.ts` — the doctor report: private and report notes, client consent, PDF download.
 - `tests/e2e/entrance.spec.ts` and `tests/e2e/responsive.spec.ts` — both role buttons visible at 320px, name/age reveal, credentials, and no horizontal scroll at 320, 390, tablet landscape and laptop widths.
 
@@ -197,11 +197,13 @@ PDF layout needs visual review at representative content lengths. Check branded 
 
 ## Synthetic fixtures
 
-Fixtures (`src/data/demo/fixtures.ts`) are generated relative to the moment the demo first loads so the story always reads correctly:
+Fixtures are generated relative to the moment the demo first loads so the story always reads correctly. `people.ts` holds the people, `story.ts` what happened to them, and `fixtures.ts` places it all by the booking rules. `fixtures.test.ts` opens the demo at hundreds of moments (every time of day, Sundays, month and year ends, both daylight-saving changes) and checks the rules, the free times, that Noa is next and that nothing is dated ahead. Add a visit to `story.ts` and that test says whether the week still holds. The main stories:
 
 - Mira Ellison: six visits over six weeks with both Pratana and Wassana, left shoulder steady at 5–6/10, at-home entries between visits, one visit that only confirmed an earlier home entry, a missed next-day follow-up (an honest gap of more than a week), goniometer neck rotation and shoulder abduction, a functional goal in her words, 35 Bonus Care minutes from Pratana and 10 from Wassana, two private notes and one note written for a doctor; a visit with Wassana tomorrow at 10:00.
-- Noa Lindqvist: lower back, an at-home update yesterday, a 90-minute visit with Pratana at the next half hour.
-- Sage Okafor: right hip with Wassana, a visit later in the week.
+- Noa Lindqvist: lower back from 7 to 2 over eight visits and about two home entries a week, one flare-up, forward bend 28° to 55°, stiffness 8 to 3, her goal 2 to 8; an at-home update yesterday at 18:20 and a 90-minute visit with Pratana from the half hour after next.
+- Sage Okafor: right hip with Wassana, a modest change, a visit later in the week.
+- Theo, Elias, Lena, Amina and Jonas each show one thing: a goal reached, a quiet record before a visit, a higher report since the last visit, both sides together, and empty states. Seven regulars with short records fill the calendar.
+- Feature tests that need a week they can count use `seedDemo()` in `src/features/visits/testing.ts`, which keeps one booking each for Noa, Mira and Sage.
 
 Do not use names, emails, phone numbers, dates of birth, photos, or narratives copied from real people.
 

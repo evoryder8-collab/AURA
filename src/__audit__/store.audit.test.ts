@@ -7,7 +7,7 @@ import { createDemoState, DEMO_CLIENT_IDS, DEMO_THERAPIST_IDS } from '@/data/dem
 import { newerRecord } from '@/data/demo/mirror'
 import type { DemoAppointment, DemoPhoto } from '@/data/demo/model'
 import { getAppointment, isUpcoming, sessionPointsFor, therapistAppointments } from '@/data/demo/selectors'
-import { DEMO_STORAGE_KEY, mergePersistedDemoState, useDemoStore } from '@/data/demo/store'
+import { DEMO_STORAGE_KEY, mergePersistedDemoState, STATE_VERSION, useDemoStore } from '@/data/demo/store'
 import { ArrivalPage } from '@/features/arrival/ArrivalPage'
 import { LogHowIFeelPage } from '@/features/check-in/LogHowIFeelPage'
 import { dayKey } from '@/lib/formatting/time'
@@ -112,7 +112,7 @@ describe('audit: persistence', () => {
     const today = new Date(2026, 10, 24, 9, 0, 0)
     vi.setSystemTime(today)
     const current = { ...useDemoStore.getState(), ...createDemoState(today) }
-    const merged = mergePersistedDemoState({ ...saved, version: 2, savedAt: anchoredAt.getTime() }, current)
+    const merged = mergePersistedDemoState({ ...saved, version: STATE_VERSION, savedAt: anchoredAt.getTime() }, current)
 
     expect(merged.observations.find((item) => item.id === 'obs-user-entry')?.observedAt).toBe(anchoredAt.toISOString())
     const noaToday = merged.appointments.find((item) => item.id === 'appointment-noa-today')

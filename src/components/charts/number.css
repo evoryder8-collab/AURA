@@ -1,0 +1,14 @@
+.anumber {
+  display: inline-grid;
+  font-variant-numeric: tabular-nums;
+}
+
+.anumber__room,
+.anumber__live {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+}
+
+.anumber__room {
+  visibility: hidden;
+}

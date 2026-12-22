@@ -1,0 +1,171 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AnimatedNumber, CometTracks, DayRibbon, IndexArc, JourneyCurve, LevelBars, MinutesGift, MovementArc, ResponseStrip, Spark } from '.'
+import { useReveal } from './motion'
+
+const DAY = 86_400_000
+const START = Date.parse('2026-11-02T09:00:00Z')
+const ENTRIES = [7, 5, 2].map((value, index) => ({ id: `e${index}`, at: START + index * 3 * DAY, value, source: 'logged at home' }))
+
+describe('JourneyCurve', () => {
+  const slider = () => screen.getByRole('slider', { name: 'Left shoulder pain' })
+
+  it('speaks the latest entry at rest and steps through the others with the keyboard', () => {
+    const onCursor = vi.fn()
+    render(<JourneyCurve label="Left shoulder pain" entries={ENTRIES} onCursor={onCursor} />)
+    expect(slider()).toHaveAttribute('aria-valuetext', expect.stringContaining('2 out of 10, mild'))
+
+    fireEvent.keyDown(slider(), { key: 'ArrowLeft' })
+    expect(slider()).toHaveAttribute('aria-valuetext', expect.stringContaining('5 out of 10'))
+    expect(onCursor).toHaveBeenLastCalledWith(ENTRIES[1]!.at)
+
+    fireEvent.keyDown(slider(), { key: 'Home' })
+    expect(slider()).toHaveAttribute('aria-valuenow', '1')
+    fireEvent.keyDown(slider(), { key: 'ArrowLeft' })
+    expect(slider()).toHaveAttribute('aria-valuenow', '1')
+    fireEvent.keyDown(slider(), { key: 'End' })
+    expect(slider()).toHaveAttribute('aria-valuenow', '3')
+
+    fireEvent.keyDown(slider(), { key: 'Escape' })
+    expect(onCursor).toHaveBeenLastCalledWith(null)
+  })
+
+  it('follows a cursor it is given', () => {
+    const { rerender } = render(<JourneyCurve label="Left shoulder pain" entries={ENTRIES} cursor={ENTRIES[0]!.at} />)
+    expect(slider()).toHaveAttribute('aria-valuetext', expect.stringContaining('7 out of 10'))
+    rerender(<JourneyCurve label="Left shoulder pain" entries={ENTRIES} cursor={ENTRIES[1]!.at} />)
+    expect(slider()).toHaveAttribute('aria-valuetext', expect.stringContaining('5 out of 10'))
+  })
+
+  it('describes the whole period, visits and silences included', () => {
+    render(
+      <JourneyCurve
+        label="Left shoulder pain"
+        entries={[...ENTRIES, { id: 'late', at: START + 40 * DAY, value: 3 }]}
+        visits={[{ id: 'v', at: START, name: 'Ada Fictional' }]}
+      />,
+    )
+    const about = document.getElementById(slider().getAttribute('aria-describedby') ?? '')
+    expect(about).toHaveTextContent('4 entries')
+    expect(about).toHaveTextContent('1 visit: Mon 2 Nov with Ada Fictional')
+    expect(about).toHaveTextContent('No entries between Sun 8 Nov and Sat 12 Dec')
+  })
+
+  it('says when there is nothing yet', () => {
+    render(<JourneyCurve label="Left shoulder pain" entries={[]} />)
+    expect(screen.getByText('No entries yet')).toBeVisible()
+  })
+})
+
+describe('the entrance', () => {
+  function Probe({ onFrame }: { onFrame: (progress: number) => void }) {
+    const { ref, phase } = useReveal<HTMLDivElement>({ onFrame })
+    return <div ref={ref} data-testid="probe" data-phase={phase} />
+  }
+  let watch = vi.fn()
+  beforeEach(() => {
+    watch = vi.fn()
+    vi.stubGlobal('IntersectionObserver', class { observe = watch; disconnect = vi.fn() })
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('waits until the chart is seen', () => {
+    const onFrame = vi.fn()
+    render(<Probe onFrame={onFrame} />)
+    expect(screen.getByTestId('probe')).toHaveAttribute('data-phase', 'waiting')
+    expect(watch).toHaveBeenCalled()
+    expect(onFrame).toHaveBeenLastCalledWith(0)
+  })
+
+  it('is born finished under reduced motion', () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({ matches: query.includes('reduce') }) as MediaQueryList)
+    const onFrame = vi.fn()
+    render(<Probe onFrame={onFrame} />)
+    expect(screen.getByTestId('probe')).toHaveAttribute('data-phase', 'done')
+    expect(watch).not.toHaveBeenCalled()
+    expect(onFrame).toHaveBeenLastCalledWith(1)
+    vi.mocked(window.matchMedia).mockRestore()
+  })
+
+  it('never reads out a number that is still counting', () => {
+    render(<AnimatedNumber value={45} />)
+    expect(screen.getByText('45', { selector: '.visually-hidden' })).toBeInTheDocument()
+  })
+})
+
+describe('the smaller charts', () => {
+  it('reads one response at a time, silence included', () => {
+    render(
+      <ResponseStrip
+        label="The day after"
+        visits={[
+          { id: 'a', at: START, value: 2, word: 'Much better', who: 'Ada Fictional' },
+          { id: 'b', at: START + 7 * DAY, value: null, word: 'No reply', who: 'Bo Fictional' },
+        ]}
+      />,
+    )
+    const slider = screen.getByRole('slider', { name: 'The day after' })
+    expect(slider).toHaveAttribute('aria-valuetext', expect.stringMatching(/^No reply the day after Mon 9 Nov, with Bo Fictional/))
+    act(() => slider.focus())
+    fireEvent.keyDown(slider, { key: 'ArrowLeft' })
+    expect(slider).toHaveAttribute('aria-valuetext', expect.stringContaining('Much better'))
+    fireEvent.blur(slider)
+    expect(slider).toHaveAttribute('aria-valuetext', expect.stringContaining('No reply'))
+  })
+
+  it('gives levels with their scale', () => {
+    render(<LevelBars label="Stiffness" ends={['Supple', 'Very stiff']} points={[{ id: 'a', at: START, value: 7 }, { id: 'b', at: START + DAY, value: 3 }]} />)
+    expect(screen.getByRole('slider', { name: 'Stiffness' })).toHaveAttribute('aria-valuetext', '3 out of 10, Tue 3 Nov')
+  })
+
+  it('marks the direction of a change and opens its detail', () => {
+    const row = { id: 'turn', label: 'Turning left', change: '8 degrees less', detail: 'First on 10 Nov' }
+    const { container } = render(<CometTracks label="Then and now" rows={[{ ...row, first: { place: 0.7, text: '60°' }, latest: { place: 0.6, text: '52°' } }, { ...row, id: 'once', latest: { place: 0.6, text: '52°' } }]} />)
+    expect([...container.querySelectorAll('li')].map((item) => item.dataset.direction)).toEqual(['worse', 'same'])
+    const button = within(screen.getByRole('list', { name: 'Then and now' })).getAllByRole('button')[0]!
+    expect(button).toHaveTextContent('60° to 52°')
+    fireEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('names the picture of a movement, an index and a small curve', () => {
+    render(
+      <>
+        <MovementArc movement="neck_rotation" side="left" label="Turning left" first={45} latest={68} typical={80} />
+        <IndexArc label="Index" value={64} first={43} />
+        <Spark label="Neck pain" points={ENTRIES} />
+        <Spark label="Empty" points={[]} />
+      </>,
+    )
+    expect(screen.getAllByRole('img').map((image) => image.getAttribute('aria-label'))).toEqual([
+      'Turning left: 68 degrees, first 45 degrees. Typical range reaches 80 degrees.',
+      'Index: 64 out of 100, first 43',
+      'Neck pain: from 7 to 2 out of 10, mild most recently',
+    ])
+  })
+
+  it('lists the day by time with every name in full', () => {
+    const onSelect = vi.fn()
+    render(
+      <DayRibbon
+        label="Today"
+        now={START}
+        onSelect={onSelect}
+        bookings={[
+          { id: 'late', start: START + 4 * 3_600_000, minutes: 30, name: 'Theodora Vandenberghe', state: 'later' },
+          { id: 'early', start: START, minutes: 60, name: 'Mira Fictional', state: 'now' },
+        ]}
+      />,
+    )
+    const buttons = within(screen.getByRole('group', { name: 'Today' })).getAllByRole('button')
+    expect(buttons.map((button) => button.querySelector('strong')?.textContent)).toEqual(['Mira Fictional', 'Theodora Vandenberghe'])
+    fireEvent.click(buttons[1]!)
+    expect(onSelect).toHaveBeenCalledWith('late')
+  })
+
+  it('adds up gifted minutes and leaves out visits without any', () => {
+    render(<MinutesGift parts={[{ id: 'a', name: 'Ada', minutes: 35 }, { id: 'b', name: 'Bo', minutes: 10 }, { id: 'c', name: 'Cy', minutes: 0 }]} />)
+    expect(screen.getByText('45', { selector: '.visually-hidden' })).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+  })
+})

@@ -1,0 +1,132 @@
+.movement {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--s-2);
+  border-radius: 24px;
+}
+
+.movement svg {
+  width: 100%;
+  overflow: visible;
+}
+
+.movement__part--body {
+  fill: #46528f;
+}
+
+.movement__part--limb {
+  fill: #2a8297;
+}
+
+.movement__part .movement__lit {
+  fill: #d6deff;
+  fill-opacity: 0.075;
+}
+
+.movement__part--limb .movement__lit {
+  fill: #e0fff8;
+  fill-opacity: 0.11;
+}
+
+.movement__road,
+.movement__arc,
+.movement__glow {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.movement__road {
+  stroke: rgba(196, 208, 255, 0.14);
+  stroke-width: 7;
+}
+
+.movement__arc {
+  stroke: var(--aqua);
+  stroke-width: 7;
+}
+
+.movement__glow {
+  stroke: var(--aqua);
+  stroke-opacity: 0.16;
+  stroke-width: 19;
+}
+
+.movement__typical {
+  stroke: #eef1ff;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.movement__first {
+  fill: #eef1ff;
+}
+
+.movement__head {
+  fill: #fff;
+}
+
+.movement__halo {
+  fill: var(--aqua);
+  fill-opacity: 0.34;
+}
+
+.movement__facts {
+  display: flex;
+  align-items: center;
+  gap: var(--s-5);
+}
+
+.movement__degrees {
+  font-family: var(--font-display);
+  font-size: 60px;
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+.movement__facts ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15.5px;
+  color: var(--text-soft);
+}
+
+.movement__facts li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+}
+
+.movement__key {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #eef1ff;
+}
+
+.movement__key--typical {
+  width: 3px;
+  height: 16px;
+  margin-inline: 3.5px;
+  border-radius: 2px;
+}
+
+.movement__caption {
+  font-size: 15.5px;
+  color: var(--text-soft);
+}
+
+@container (max-width: 279px) {
+  .movement__facts {
+    gap: var(--s-3);
+  }
+
+  .movement__degrees {
+    font-size: 48px;
+  }
+}

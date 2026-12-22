@@ -1,0 +1,95 @@
+/* Shared by the smaller charts: the reading line above a chart and the words that name its scale. */
+
+:root {
+  /* Sets off gently, travels, settles: for light that moves from the first value to the latest. */
+  --glide: cubic-bezier(0.5, 0, 0.16, 1);
+}
+
+.chart {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  color: var(--text);
+}
+
+.chart__reading {
+  display: grid;
+  gap: 2px;
+  min-height: 68px;
+  align-content: start;
+  margin-bottom: 10px;
+  line-height: 1.25;
+}
+
+.chart__reading strong {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.chart__reading span {
+  font-size: 15px;
+  color: var(--text-dim);
+}
+
+.chart__plot {
+  position: relative;
+  border-radius: 18px;
+  cursor: pointer;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.chart__scale,
+.chart__date {
+  position: absolute;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.chart__scale {
+  right: 0;
+  transform: translateY(-50%);
+}
+
+.chart__face {
+  position: absolute;
+  width: 26px;
+  margin-left: -13px;
+}
+
+.chart__face .portrait {
+  --size: 26px;
+  height: 26px;
+  border-radius: 50%;
+}
+
+.chart__column {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.chart__column[data-active]::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -6px;
+  border-radius: 14px;
+  background: rgba(214, 224, 255, 0.09);
+}
+
+/* High contrast modes drop backgrounds, and these charts are drawn with them: keep our own dark, bright pair. */
+@media (forced-colors: active) {
+  .chart,
+  .comets,
+  .journey,
+  .spark,
+  .movement {
+    forced-color-adjust: none;
+    background: #090c1d;
+  }
+}

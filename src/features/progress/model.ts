@@ -6,6 +6,8 @@ import {
   areaKeyLabel,
   areaSeries,
   isGap,
+  movementLabel,
+  movementPhrase,
   ROM_MOVEMENTS,
   SESSION_RESPONSE_LABEL,
   type Actor,
@@ -16,6 +18,7 @@ import {
   type FollowUpResponse,
   type FunctionalGoal,
   type GoalScore,
+  type MeasuredMovement,
   type ObservationSource,
   type RomMeasurement,
   type RomMethod,
@@ -341,8 +344,7 @@ const METHOD_ORDER: readonly RomMethod[] = ['goniometer', 'visual_estimate']
 
 export type RomGroup = {
   readonly key: string
-  readonly movement: RomMovement
-  readonly side: RomMeasurement['side']
+  readonly measured: MeasuredMovement
   readonly method: RomMethod
   readonly typicalDegrees: number
   readonly points: ReadonlyArray<Measured<RomMeasurement>>
@@ -362,8 +364,7 @@ export function romGroups(items: readonly RomMeasurement[], window: TimeWindow):
       const sample = points[0] as RomMeasurement
       return {
         key,
-        movement: sample.movement,
-        side: sample.side,
+        measured: sample,
         method: sample.method,
         typicalDegrees: ROM_MOVEMENTS[sample.movement].typicalDegrees,
         points: points.sort((a, b) => a.at - b.at),
@@ -371,16 +372,15 @@ export function romGroups(items: readonly RomMeasurement[], window: TimeWindow):
     })
     .sort(
       (a, b) =>
-        MOVEMENT_ORDER.indexOf(a.movement) - MOVEMENT_ORDER.indexOf(b.movement) ||
-        a.side.localeCompare(b.side) ||
+        MOVEMENT_ORDER.indexOf(a.measured.movement) - MOVEMENT_ORDER.indexOf(b.measured.movement) ||
+        a.measured.side.localeCompare(b.measured.side) ||
         METHOD_ORDER.indexOf(a.method) - METHOD_ORDER.indexOf(b.method),
     )
 }
 
-export function romTitle(group: Pick<RomGroup, 'movement' | 'side'>) {
-  const label = ROM_MOVEMENTS[group.movement].label
-  return `${label}, ${group.side}`
-}
+/** Everyday words for the client, the professional term for the therapist. */
+export const romTitle = (group: Pick<RomGroup, 'measured'>, audience: Audience) =>
+  audience === 'client' ? movementPhrase(group.measured) : movementLabel(group.measured)
 
 // ---------- Client goals and the day after ----------
 

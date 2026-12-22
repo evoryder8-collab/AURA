@@ -31,7 +31,8 @@ describe('entrance identity rules', () => {
       portrait: { hero: 'portraits/pratana-hero.webp' },
     })
     const people = demoIdentities('client', therapists, clients)
-    expect(people.map((person) => person.name)).toEqual([
+    expect(people).toHaveLength(clients.length)
+    expect(people.slice(0, 3).map((person) => person.name)).toEqual([
       'Mira Ellison',
       'Noa Lindqvist',
       'Sage Okafor',

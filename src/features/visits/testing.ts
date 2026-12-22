@@ -8,12 +8,14 @@ import { AuthContext, type AuthState } from '@/features/auth/auth-context'
 /** Monday 23 Nov 2026, 08:00 on the test machine's clock; fixtures and slots both follow it. */
 export const TEST_NOW = new Date(2026, 10, 23, 8, 0, 0)
 
+/** One booking each for Noa, Mira and Sage: a quiet week these tests can count, instead of the demo's full one. */
+const QUIET_WEEK = new Set(['appointment-noa-today', 'appointment-mira-tomorrow', 'appointment-sage-later'])
+
 export function seedDemo() {
   const state = createDemoState()
-  // These tests describe a week with one visit per client; the demo's later bookings are left out.
   useDemoStore.setState({
     ...state,
-    appointments: state.appointments.filter((appointment) => !appointment.id.endsWith('-next-week')),
+    appointments: state.appointments.filter((appointment) => appointment.status === 'completed' || QUIET_WEEK.has(appointment.id)),
     hydrated: true,
   })
 }

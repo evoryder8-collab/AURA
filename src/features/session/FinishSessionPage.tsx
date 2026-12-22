@@ -16,8 +16,10 @@ import {
   finishSummary,
   leftRunning,
   maxBonusMinutes,
+  movementLabel,
   type BonusCredit,
   type FinishCorrectionProblem,
+  type MeasuredMovement,
   type NoteVisibility,
   type RomMethod,
   type RomMovement,
@@ -153,8 +155,10 @@ export function FinishSessionPage() {
     }
     const degrees = Number(rom.degrees)
     if (rom.degrees && Number.isFinite(degrees) && degrees >= 0 && degrees <= 200) {
-      state.recordRom({ appointmentId: appointment.id, movement: rom.movement, side: rom.side, degrees, method: rom.method })
-      done.push(`${rom.side === 'left' ? 'Left' : 'Right'} ${ROM_MOVEMENTS[rom.movement].label.toLocaleLowerCase()} ${degrees}°`)
+      const { movement } = rom
+      const measured: MeasuredMovement = movement === 'trunk_flexion' ? { movement, side: 'centre' } : { movement, side: rom.side }
+      state.recordRom({ appointmentId: appointment.id, ...measured, degrees, method: rom.method })
+      done.push(`${movementLabel(measured)} ${degrees}°`)
       setRom((current) => ({ ...current, degrees: '' }))
     }
     if (note.trim() && client && therapist) {
@@ -319,7 +323,9 @@ export function FinishSessionPage() {
               </option>
             ))}
           </Select>
-          <Segmented label="Side measured" value={rom.side} onChange={(side) => setRom((current) => ({ ...current, side }))} options={[{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]} />
+          {rom.movement === 'trunk_flexion' ? null : (
+            <Segmented label="Side measured" value={rom.side} onChange={(side) => setRom((current) => ({ ...current, side }))} options={[{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]} />
+          )}
           <label className="finish__degrees">
             <Input inputMode="numeric" value={rom.degrees} placeholder="e.g. 55" aria-label="Degrees" onChange={(event) => setRom((current) => ({ ...current, degrees: event.target.value.replace(/[^\d]/g, '').slice(0, 3) }))} />
             <span aria-hidden="true">°</span>

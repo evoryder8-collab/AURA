@@ -11,6 +11,7 @@ import {
   type AreaKey,
   type BodyFigure,
   type DoctorReport,
+  type MeasuredMovement,
   type NoteVisibility,
   type ObservationSource,
   type PainSelection,
@@ -24,8 +25,10 @@ import type { ConsentState, DemoAppointment, DemoReport, DemoState } from './mod
 
 const DB_NAME = 'aura-synthetic-demo'
 const STORE_NAME = 'demo-state'
+/** The key keeps its first name, so a record saved by any earlier build is still found and carried over. */
 export const DEMO_STORAGE_KEY = 'aura-demo-state-v2'
-const STATE_VERSION = 2
+/** Raised when the demo story changes; `carryOver` says what an older record keeps. */
+export const STATE_VERSION = 3
 
 const dbPromise =
   typeof indexedDB === 'undefined'
@@ -110,7 +113,7 @@ type DemoActions = {
   correctSessionFinish: (appointmentId: string, finishedAt: string, therapistId: string) => void
   confirmBonus: (appointmentId: string, minutes: number) => void
   recordStiffness: (appointmentId: string, area: AreaKey, stiffness: number) => void
-  recordRom: (input: Omit<RomMeasurement, 'id' | 'recordedAt' | 'clientId' | 'therapistId'> & { appointmentId: string }) => void
+  recordRom: (input: MeasuredMovement & Pick<RomMeasurement, 'degrees' | 'method'> & { appointmentId: string }) => void
   recordFollowUp: (input: { appointmentId: string; response: SessionResponse; selections: PainSelection[]; note?: string }) => void
   addNote: (input: { clientId: string; therapistId: string; visibility: NoteVisibility; body: string; appointmentId?: string }) => string
   updateNote: (id: string, patch: { body?: string; visibility?: NoteVisibility }) => void
@@ -144,11 +147,25 @@ function loadRecord(persisted: unknown, current: DemoStore): DemoStore {
   return mergePersistedDemoState(persisted, current)
 }
 
+/**
+ * A record from an older build gets the new story and keeps what a person made on this device: the
+ * activity log, and for every client who is still in the story their photographs and consent choices.
+ */
+function carryOver(saved: Persisted, current: DemoStore): DemoStore {
+  const consentsOf = (clientId: string) => saved.clients?.find((client) => client.id === clientId)?.consents
+  const known = new Set(current.clients.map((client) => client.id))
+  return {
+    ...current,
+    auditEvents: saved.auditEvents ?? current.auditEvents,
+    photos: (saved.photos ?? []).filter((photo) => known.has(photo.clientId)),
+    clients: current.clients.map((client) => ({ ...client, consents: { ...client.consents, ...consentsOf(client.id) } })),
+  }
+}
+
 export function mergePersistedDemoState(persisted: unknown, current: DemoStore): DemoStore {
   const state = (persisted ?? {}) as Persisted
-  if (state.version !== STATE_VERSION || !Array.isArray(state.clients) || !Array.isArray(state.observations)) {
-    return current
-  }
+  if (!Array.isArray(state.clients) || !Array.isArray(state.observations)) return current
+  if (state.version !== STATE_VERSION) return carryOver(state, current)
   const identities = createDemoTherapists()
   const merged: DemoStore = {
     ...current,
@@ -642,6 +659,8 @@ export const useDemoStore = create<DemoStore>()(
     {
       name: DEMO_STORAGE_KEY,
       version: STATE_VERSION,
+      // The record names its own version; `mergePersistedDemoState` decides what an older one keeps.
+      migrate: (persisted) => persisted,
       storage: createJSONStorage(() => indexedDbStorage),
       partialize: (state): Persisted => ({
         version: STATE_VERSION,

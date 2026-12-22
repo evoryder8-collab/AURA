@@ -129,7 +129,7 @@ describe('ProgressExplorer', () => {
     if (!sample) throw new Error('fixture has no neck rotation')
     useDemoStore.setState({ rom: [...rom, { ...sample, id: 'rom-estimate', degrees: 70, method: 'visual_estimate' }] })
     render(<ProgressExplorer clientId={mira} audience="therapist" />)
-    const groups = screen.getAllByRole('region', { name: 'Neck rotation, left' })
+    const groups = screen.getAllByRole('region', { name: 'Left neck rotation' })
     expect(groups).toHaveLength(2)
     const [goniometer, estimate] = groups as [HTMLElement, HTMLElement]
     expect(within(goniometer).getAllByText('Goniometer').length).toBeGreaterThan(0)
@@ -137,6 +137,14 @@ describe('ProgressExplorer', () => {
     expect(within(estimate).getAllByText('Visual estimate').length).toBeGreaterThan(0)
     expect(within(estimate).queryByText('Goniometer')).not.toBeInTheDocument()
     expect(within(estimate).getByRole('group', { name: /visual estimate/ }).querySelectorAll('[data-point]')).toHaveLength(1)
+  })
+
+  it('names movements in everyday words for the client and by their term for the therapist', () => {
+    const client = render(<ProgressExplorer clientId={DEMO_CLIENT_IDS.noa} audience="client" />)
+    expect(screen.getByRole('region', { name: 'Bending forward' })).toBeInTheDocument()
+    client.unmount()
+    render(<ProgressExplorer clientId={DEMO_CLIENT_IDS.noa} audience="therapist" />)
+    expect(screen.getByRole('region', { name: 'Forward bend' })).toBeInTheDocument()
   })
 
   it('labels the Recovery Index as a prototype and shows the engine’s own explanation', () => {

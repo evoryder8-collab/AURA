@@ -1,4 +1,5 @@
 import {
+  GAP_DAYS,
   OBSERVATION_SOURCE_LABEL,
   ROM_METHOD_LABEL,
   figureViews,
@@ -228,19 +229,24 @@ export type ReportView = {
 }
 
 const RECENT_WORDS = 3
+/** Gaps named one by one; more than this many read as one sentence, as with measurements taken only at visits. */
+const NAMED_GAPS = 2
 
 function gapStatements(points: readonly SeriesPoint[], from: string, to: string, noun: string): string[] {
   if (!points.length) return [`No ${noun} were recorded in this period.`]
   const out: string[] = []
   const first = points[0] as SeriesPoint
   if (isGap(time(from), time(first.at))) out.push(`No ${noun} were recorded before ${fmtDayMonth(first.at)}.`)
+  const between: string[] = []
   for (let index = 1; index < points.length; index += 1) {
     const previous = points[index - 1] as SeriesPoint
     const current = points[index] as SeriesPoint
     if (isGap(time(previous.at), time(current.at))) {
-      out.push(`No ${noun} were recorded between ${fmtDayMonth(previous.at)} and ${fmtDayMonth(current.at)}.`)
+      between.push(`No ${noun} were recorded between ${fmtDayMonth(previous.at)} and ${fmtDayMonth(current.at)}.`)
     }
   }
+  if (between.length > NAMED_GAPS) out.push(`No ${noun} were recorded for more than ${GAP_DAYS} days in a row, ${between.length} times in this period.`)
+  else out.push(...between)
   const last = points.at(-1) as SeriesPoint
   if (isGap(time(last.at), time(to))) out.push(`No ${noun} have been recorded since ${fmtDayMonth(last.at)}.`)
   return out

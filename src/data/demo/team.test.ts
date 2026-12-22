@@ -1,4 +1,4 @@
-import { createDemoState, DEMO_THERAPIST_IDS } from './fixtures'
+import { createDemoState, DEMO_CLIENT_IDS, DEMO_THERAPIST_IDS } from './fixtures'
 import {
   appointmentsForTherapist,
   clientsAssignedToTherapist,
@@ -10,9 +10,10 @@ describe('demo therapist team selectors', () => {
   it('scopes a therapist to assigned clients and their own appointments', () => {
     const state = createDemoState()
 
+    const { mira, sage, elias, lena, amina, clara, marek, yuki, oskar } = DEMO_CLIENT_IDS
     expect(
       clientsAssignedToTherapist(state, DEMO_THERAPIST_IDS.sora).map((client) => client.id),
-    ).toEqual(['demo-client-mira', 'demo-client-sage'])
+    ).toEqual([mira, sage, elias, lena, amina, clara, marek, yuki, oskar])
     expect(
       appointmentsForTherapist(state, DEMO_THERAPIST_IDS.sora).every(
         (appointment) => appointment.therapistId === DEMO_THERAPIST_IDS.sora,

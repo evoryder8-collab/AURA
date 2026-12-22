@@ -24,14 +24,32 @@ Everything below is fictional and stays in your browser (IndexedDB); nothing is 
 | Client | Noa Lindqvist | 39 | `noa` | any 8+ characters |
 | Client | Sage Okafor | 47 | `sage` | any 8+ characters |
 
-Fixtures are generated relative to the moment the demo first loads, on the therapists' working days and inside opening hours in the practice time zone: Mira saw Pratana seven days ago and sees Wassana tomorrow at 10:00 (the next day Wassana works); Noa has a 90-minute session with Pratana from the half hour after next. When you come back on a later day, each of these upcoming bookings that passed on an earlier day with nothing done for it moves to its slot in the current day's story, and any upcoming booking your saved demo predates is added, unless the slot clashes with another visit; past visits and everything you entered or changed stay as they are. Open tabs take in each other's saves. *Me → Reset demo data* restores this state.
+Ages are as of December 2026 and follow the dates of birth in `src/data/demo/people.ts`. Twelve more fictional clients fill the practice; each signs in the same way, with the first name as username:
+
+| Client | Age | Therapist | Story |
+| --- | --- | --- | --- |
+| Noa Lindqvist | 39 | Pratana | Lower back, 7 to 2 over ten weeks and eight visits, with one flare-up in the middle; forward bend 28° to 55° |
+| Mira Ellison | 34 | Both | Left shoulder, 5 or 6 at each of six visits: *consider review* |
+| Sage Okafor | 47 | Wassana | Right hip, a modest change from 5 to 3 |
+| Theo Brandvold | 38 | Pratana | Neck and head after desk work, 5 to 1, goal reached |
+| Elias Vargasson | 31 | Wassana | Runner, right calf, 6 to 3; nothing recorded for over a week before his next visit |
+| Lena Hofmeyr | 42 | Both | Both shoulder blades, up and down, higher since the last visit |
+| Amina Rahimzade | 36 | Wassana | Feet and calves after long shifts, 6 to 2 |
+| Jonas Winterfeld | 28 | Pratana | First visit booked, nothing recorded yet |
+| Ida Solheimer 53, Ruben Castellane 57, Tilda Vosswell 40 | | Pratana | Regulars with short records |
+| Clara Montrose 45, Marek Dvorin 49 | | Both | Regulars; Clara replied *a little worse* after her last visit |
+| Yuki Tanabesh 33, Oskar Nybergh 64 | | Wassana | Regulars with short records |
+
+Fixtures are generated relative to the moment the demo first loads (`src/data/demo/story.ts` holds the stories, `fixtures.ts` places them), on the therapists' working days and inside opening hours in the practice time zone, never overlapping. Noa has a 90-minute session with Pratana from the half hour after next, or first thing on the next working day; three more visits follow that day, and one is already finished once the time of day allows it. Mira sees Wassana tomorrow at 10:00 (the next day Wassana works). Both weeks ahead keep free times to book.
+
+When you come back on a later day, the upcoming bookings that passed on an earlier day with nothing done for them come round again: the walkthrough's bookings (Noa, Mira and Sage) take their slot in the current day's story, and the ones that fill the week return at the same weekday and time two weeks on, each at the next opening if the slot is taken. Past visits and everything you entered or changed stay as they are. A demo saved before the story last changed gets the new one and keeps the activity log, and the saved photos and consent choices of clients who are still in it. Open tabs take in each other's saves. *Me → Reset demo data* restores this state.
 
 ## A five-minute walkthrough
 
 1. **Entrance.** Choose *I'm a therapist*, type `Pratana Halstrick` and `35`, Continue, *That's me*, *Fill demo sign-in*, Sign in.
 2. **Today.** Noa's 90-minute visit is next, with her at-home update from yesterday and a small body preview. *Begin arrival* hands the screen to the client; *Open Session Mode* shows the table display. Turn the figure to match the head of your table (remembered on this device), flip face up/face down, start the session. The synthetic test clock (+1/+10 min) lets you cross zero into *Extra care* without waiting. *Finish* shows booked, actual and extra minutes; confirm the Bonus Care minutes. A timer started by mistake or for training can be put back with *Reset*, which asks first and writes who reset it, for which visit and when to *Settings → Activity log*. A timer nobody stopped (more than four hours past its booking) is never treated as session time: Session Mode shows "Timer left running", and *Finish* asks when the session really ended before any extra care can be confirmed; a timer stopped a little late can be corrected the same way. Corrections are logged too, and the client sees a visit's length only after this review. Until it is corrected, a timer left running is the first notice on its therapist's *Today*, is named on the *Calendar* instead of "In session", and leads *Settings → Activity log* for every therapist.
 3. **Client.** Sign out, choose *I'm a client*, `Mira Ellison`, `34`. Tap *Log how I feel* (centre of the bottom bar), tap the left shoulder on the body or choose it from the list, score it, add a sentence, Save: it tells you Wassana will see it before tomorrow's visit. Visits books a therapist; Progress answers "How has my left shoulder felt over the last 6 visits?"; Me holds consent, photos and reports.
-4. **Wassana.** Sign in as `Wassana Schlaepfer`, `55`. Today leads with Mira's dated update. *Begin arrival* → "Still accurate" on the shoulder, add *Right calf* 3/10 → Session Mode shows both, the calf marked "on the back" until you flip. On a phone there is room for one label beside the body, so several points are listed under it instead and each point on the body carries its score.
+4. **Wassana.** Sign in as `Wassana Schlaepfer`, `55`. *Clients → Mira Ellison* shows the dated update ahead of tomorrow's visit. On that day it leads Wassana's *Today*. *Begin arrival* → "Still accurate" on the shoulder, add *Right calf* 3/10 → Session Mode shows both, the calf marked "on the back" until you flip. On a phone there is room for one label beside the body, so several points are listed under it instead and each point on the body carries its score.
 5. **Report.** Mira's profile → Notes (private vs for a doctor) → *Prepare report for a doctor* → *Ask Mira to review* → *Mira is here* → she agrees → *Download PDF*.
 
 ## Core principles
@@ -83,7 +101,7 @@ To reset local demo state, use the in-application reset action. `npm run seed:de
 
 ### Demo portraits and the body model
 
-Therapist portraits live in `public/portraits/` as a transparent `*-hero.webp` (reveal) and a head-and-shoulders `*-avatar.webp` (lists, bookings, signed-in rail), referenced from `portrait` in `src/data/demo/fixtures.ts`; people without one get a monogram. Connected client portraits are never looked up before authentication.
+Therapist portraits live in `public/portraits/` as a transparent `*-hero.webp` (reveal) and a head-and-shoulders `*-avatar.webp` (lists, bookings, signed-in rail), referenced from `portrait` in `src/data/demo/people.ts`; people without one get a monogram. Connected client portraits are never looked up before authentication.
 
 The anatomical body is built from CC0 MakeHuman data by `scripts/body/` in Blender (see its README and `public/models/CREDITS.md`). It produces `public/models/aura-body.glb`, the print renders `public/body/front.png` and `back.png` with their exact frames in `views.json`, and the surface anchors in `src/features/body/anchors.json`.
 

@@ -14,8 +14,10 @@ import {
   REPORT_SECTIONS,
   areaKeyLabel,
   areaPoints,
+  areaSeries,
   figureViews,
   hiddenAreas,
+  painTrend,
   recordedAreas,
   reportNoteChoices,
   type AreaKey,
@@ -184,10 +186,13 @@ function Builder({ client, therapistId, saved }: { client: DemoClient; therapist
     }
     const range = presetRange('visits', visitStarts, now)
     const label = mostReported ? lowerFirst(areaKeyLabel(mostReported)) : 'reported'
+    // Starting words for the therapist to edit: pain that has come down is not called persistent.
+    const eased = mostReported && painTrend(areaSeries(observations, [], mostReported))?.polarity === 'better'
+    const pain = `${eased ? '' : 'persistent '}${label} pain`
     const note = noteChoices[0]
     return {
       recipient: 'Family doctor',
-      purpose: `a review of the persistent ${label} pain`,
+      purpose: `a review of the ${pain}`,
       preset: 'visits',
       fromDay: practiceDay(range.dateFrom),
       toDay: practiceDay(range.dateTo),
@@ -199,7 +204,7 @@ function Builder({ client, therapistId, saved }: { client: DemoClient; therapist
       noteChoice: note?.id ?? 'new',
       newNote: '',
       noteText: note?.body ?? '',
-      recommendation: `I recommend discussing the persistent ${label} pain with your doctor.`,
+      recommendation: `I recommend discussing the ${pain} with your doctor.`,
     }
   })
   const [showErrors, setShowErrors] = useState(false)

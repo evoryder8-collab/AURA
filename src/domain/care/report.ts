@@ -10,7 +10,7 @@ import type {
   RomMeasurement,
   TherapistNote,
 } from './types'
-import { ROM_MOVEMENTS } from './types'
+import { ROM_MOVEMENTS, movementLabel } from './types'
 
 /** Front, back, or both — whatever guarantees every selected area is visible. */
 export function figureViews(areas: readonly AreaKey[], view: ReportFigureView): Array<'front' | 'back'> {
@@ -112,7 +112,7 @@ export function buildReportContent(input: {
     const first = points[0] as RomMeasurement
     return {
       key,
-      label: `${first.side === 'left' ? 'Left' : 'Right'} ${ROM_MOVEMENTS[first.movement].label.toLocaleLowerCase()}`,
+      label: movementLabel(first),
       typicalDegrees: ROM_MOVEMENTS[first.movement].typicalDegrees,
       method: first.method,
       side: first.side,

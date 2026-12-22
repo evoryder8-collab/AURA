@@ -372,6 +372,7 @@ describe('CHECKED: behaviour that holds', () => {
     renderHome(noa)
     expect(screen.queryByRole('link', { name: /How do you feel after your visit/ })).toBeNull()
     const card = screen.getByRole('list', { name: 'Free extra care by therapist' })
-    expect(card).toHaveTextContent('+12 minutes')
+    // Noa's 23 minutes so far and the 5 just confirmed.
+    expect(card).toHaveTextContent('+28 minutes')
   })
 })

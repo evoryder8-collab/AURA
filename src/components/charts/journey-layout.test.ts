@@ -52,6 +52,24 @@ describe('layoutJourney', () => {
     sorted.slice(1).forEach((date, index) => expect(date.left).toBeGreaterThanOrEqual(sorted[index]!.left + sorted[index]!.width))
   })
 
+  it('keeps the first score, the latest score and the words for silence apart', () => {
+    const cases: Array<Array<[number, number]>> = [[[0, 7], [3, 6], [35, 2]], [[0, 9], [20, 8], [21, 2]], [[0, 5], [2, 5]], [[0, 1], [10, 10]], [[0, 10], [5, 0]]]
+    for (const values of cases) {
+      for (const width of [240, 340, 1000]) {
+        for (const to of [undefined, START + 50 * DAY]) {
+          const { figure, opening, gaps } = layout(values, { width, to })
+          const boxes = [figure!, ...gaps.map((gap) => ({ left: gap.x - gap.width / 2, right: gap.x + gap.width / 2, top: gap.y - 10, bottom: gap.y + 10 }))]
+          if (opening) boxes.push({ left: opening.left, right: opening.left + 40, top: opening.top, bottom: opening.top + 38 })
+          const clash = boxes.some((a, index) => boxes.slice(index + 1).some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom))
+          expect({ values, width, to, clash }).toEqual({ values, width, to, clash: false })
+          expect(figure!.left).toBeGreaterThanOrEqual(0)
+          expect(figure!.right).toBeLessThanOrEqual(width)
+          expect(figure!.top).toBeGreaterThanOrEqual(0)
+        }
+      }
+    }
+  })
+
   it('has nothing to place without entries', () => {
     const empty = layout([])
     expect(empty.points).toEqual([])

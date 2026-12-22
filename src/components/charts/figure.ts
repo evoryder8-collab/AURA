@@ -1,10 +1,10 @@
+import type { RomMovement } from '@/domain/care'
+
 /**
  * The small person in MovementArc, built from numbers so it can really move: every limb is a
  * tapered tube along a line of joints, and the trunk bends along its own spine. Shapes only; the
  * light and colour are given by the component.
  */
-
-export type Movement = 'neck_rotation' | 'shoulder_flexion' | 'shoulder_abduction' | 'shoulder_external_rotation' | 'trunk_flexion'
 
 type Joint = readonly [x: number, y: number, radius: number]
 type Spot = readonly [x: number, y: number]
@@ -109,7 +109,7 @@ export type Scene = {
 export const FRAME = 0.95
 
 /** Everything is drawn for the side that opens to the right of the picture; the component mirrors it for the other. */
-export function pose(movement: Movement, degrees: number): Scene {
+export function pose(movement: RomMovement, degrees: number): Scene {
   switch (movement) {
     case 'shoulder_abduction':
       return front(degrees)

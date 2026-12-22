@@ -74,8 +74,31 @@ export function traceCurve(points: readonly Point[], step = 4): Sample[] {
   return samples
 }
 
+/**
+ * Rounds the bends of a traced curve over `reach` pixels, so a drop into a flat run has no corner.
+ * It averages what is there, which can never leave the recorded range, and both ends stay put.
+ */
+export function soften(samples: readonly Sample[], reach: number): Sample[] {
+  const first = samples[0]
+  const last = samples.at(-1)
+  if (!first || !last) return []
+  const soft: Sample[] = []
+  for (const { x } of samples) {
+    const half = Math.min(reach, x - first.x, last.x - x)
+    let sum = 0
+    for (let tap = -4; tap <= 4; tap += 1) sum += along(samples, 'x', x + (half * tap) / 5).y * (5 - Math.abs(tap))
+    const y = sum / 25
+    const before = soft.at(-1)
+    soft.push({ x, y, length: before ? before.length + Math.hypot(x - before.x, y - before.y) : 0 })
+  }
+  return soft
+}
+
+/** The samples as an SVG path; a single one gives an empty path. */
+export const samplePath = (samples: readonly Sample[]) => (samples.length < 2 ? '' : `M${samples.map(({ x, y }) => `${f(x)} ${f(y)}`).join('L')}`)
+
 /** The place on a traced curve where `key` (x or length) reaches `value`, held at both ends. */
-export function along(samples: readonly Sample[], key: 'x' | 'length', value: number): Point {
+export function along(samples: readonly Sample[], key: 'x' | 'length', value: number): Sample {
   const first = samples[0] ?? { x: 0, y: 0, length: 0 }
   const last = samples.at(-1) ?? first
   if (value <= first[key]) return first
@@ -90,5 +113,5 @@ export function along(samples: readonly Sample[], key: 'x' | 'length', value: nu
   const a = samples[low] as Sample
   const b = samples[high] as Sample
   const t = (value - a[key]) / Math.max(1e-6, b[key] - a[key])
-  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, length: a.length + (b.length - a.length) * t }
 }

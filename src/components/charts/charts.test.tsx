@@ -51,6 +51,12 @@ describe('JourneyCurve', () => {
     expect(about).toHaveTextContent('No entries between Sun 8 Nov and Sat 12 Dec')
   })
 
+  it('shows a single entry as itself, without a plot to scrub', () => {
+    render(<JourneyCurve label="Left shoulder pain" entries={ENTRIES.slice(0, 1)} />)
+    expect(screen.getByRole('img', { name: 'Left shoulder pain, one entry: 7 out of 10, strong, Mon 2 Nov, logged at home' })).toBeVisible()
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
+  })
+
   it('says when there is nothing yet', () => {
     render(<JourneyCurve label="Left shoulder pain" entries={[]} />)
     expect(screen.getByText('No entries yet')).toBeVisible()

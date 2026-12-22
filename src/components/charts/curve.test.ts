@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { along, monotonePath, traceCurve } from './curve'
+import { along, monotonePath, soften, traceCurve } from './curve'
 
 const curve = (values: number[]) => values.map((y, index) => ({ x: index * 40, y }))
 
@@ -27,5 +27,17 @@ describe('the monotone curve', () => {
   it('draws no line for a single entry, which is shown as a dot', () => {
     expect(monotonePath(curve([40]))).toBe('')
     expect(traceCurve(curve([40]))).toHaveLength(1)
+  })
+
+  it('rounds a drop into a flat run without leaving the recorded range or moving its ends', () => {
+    const points = [{ x: 0, y: 10 }, { x: 8, y: 30 }, { x: 60, y: 30 }, { x: 100, y: 80 }]
+    const sharp = traceCurve(points, 3)
+    const soft = soften(sharp, 7)
+    expect(soft[0]).toMatchObject({ x: 0, y: 10 })
+    expect(soft.at(-1)).toMatchObject({ x: 100, y: 80 })
+    soft.slice(1).forEach((sample, index) => expect(sample.y).toBeGreaterThanOrEqual(soft[index]!.y - 0.001))
+    const angle = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.atan2(b.y - a.y, b.x - a.x)
+    const sharpest = (line: typeof soft) => Math.max(...line.slice(2).map((next, index) => Math.abs(angle(line[index + 1]!, next) - angle(line[index]!, line[index + 1]!))))
+    expect(sharpest(soft)).toBeLessThan(sharpest(sharp))
   })
 })

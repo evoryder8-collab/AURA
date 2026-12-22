@@ -1,12 +1,11 @@
 import { clsx } from 'clsx'
 import { memo, useId, useState } from 'react'
-import { FRAME, layer, pose, type Movement, type Shape } from './figure'
+import type { AnatomicalSide, RomMovement } from '@/domain/care'
+import { FRAME, layer, pose, type Shape } from './figure'
 import { easeBody, useReveal } from './motion'
 import './charts.css'
 import './number.css'
 import './movement.css'
-
-export type { Movement } from './figure'
 
 const DEFAULT_SIDE = { neck_rotation: 'right', shoulder_external_rotation: 'right', shoulder_flexion: 'right', shoulder_abduction: 'left', trunk_flexion: 'right' } as const
 
@@ -16,7 +15,7 @@ const DEFAULT_SIDE = { neck_rotation: 'right', shoulder_external_rotation: 'righ
  */
 export function MovementArc({
   movement,
-  side = 'none',
+  side = 'centre',
   label,
   latest,
   first,
@@ -24,9 +23,9 @@ export function MovementArc({
   caption,
   className,
 }: {
-  movement: Movement
+  movement: RomMovement
   /** The person's own left or right. Seen from the front, their left is on the right of the picture. */
-  side?: 'left' | 'right' | 'none'
+  side?: AnatomicalSide
   /** "Turning the head to the left". */
   label: string
   latest: number
@@ -48,7 +47,7 @@ export function MovementArc({
   const scene = pose(movement, angle)
   const [left, top, wide] = scene.box
   const high = wide * FRAME
-  const mirrored = side !== 'none' && side !== DEFAULT_SIDE[movement]
+  const mirrored = side !== 'centre' && side !== DEFAULT_SIDE[movement]
   const point = (degrees: number, radius: number) => {
     const turned = ((scene.zero + scene.turn * degrees) * Math.PI) / 180
     return [scene.pivot[0] + Math.sin(turned) * radius, scene.pivot[1] - Math.cos(turned) * radius] as const

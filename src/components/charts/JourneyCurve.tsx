@@ -4,6 +4,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, 
 import { painRamp, painWord } from '@/components/ui/pain'
 import { Portrait } from '@/components/ui/Portrait'
 import { fmtDay } from '@/lib/formatting/time'
+import { JourneyFirst } from './JourneyFirst'
 import { layoutJourney, type JourneyEntry, type JourneyLayout, type JourneyVisit } from './journey-layout'
 import { easeTravel, prefersReducedMotion, usePlayback, useReveal, useWidth } from './motion'
 import { scrubberProps } from './scrub'
@@ -78,20 +79,21 @@ export function JourneyCurve({
   const number = useRef<HTMLSpanElement>(null)
   const word = useRef<HTMLSpanElement>(null)
 
-  /** Moves the light to x, y and everything that follows it, straight on the elements: no React work per frame. */
-  const paint = (x: number, y: number | null, done: boolean) => {
+  /** Moves the light, `distance` along the curve or over a gap, and all that follows it, straight on the elements: no React work per frame. */
+  const paint = (x: number, distance: number | null, done: boolean) => {
     const element = root.current
     if (!element) return
+    const y = distance === null ? null : layout.travelled(distance).y
     element.style.setProperty('--head', `${done ? width : x}px`)
     for (const lit of element.querySelectorAll<HTMLElement | SVGElement>('[data-x]')) lit.toggleAttribute('data-lit', done || Number(lit.dataset.x) <= x + 1)
     const value = y === null ? null : ((box.bottom - y) / (box.bottom - box.top)) * 10
     if (travel.current) {
       travel.current.style.opacity = y === null || done ? '0' : '1'
-      if (y !== null) {
+      if (distance !== null) {
         travel.current.style.color = painRamp(value ?? 0)
         ;[...travel.current.children].forEach((child, step) => {
-          const behind = step === 0 ? { x, y } : trail(x, y, (step - 1) * 3.5)
-          ;(child as HTMLElement).style.transform = `translate(${behind.x}px, ${behind.y}px)`
+          const spark = layout.travelled(distance, Math.max(0, step - 1) * 3.5)
+          ;(child as HTMLElement).style.transform = `translate(${spark.x}px, ${spark.y}px)`
         })
       }
     }
@@ -103,10 +105,6 @@ export function JourneyCurve({
       readout.current.style.transform = `translateY(${done ? 0 : (y ?? last.y) - last.y}px)`
     }
   }
-  const trail = (x: number, y: number, distance: number) => {
-    const back = layout.curveAt(x - distance)
-    return back === null ? { x, y } : { x: x - distance, y: back }
-  }
 
   const drawKey = `${points.map((point) => `${point.id}:${point.value}`).join()}|${layout.start}|${layout.end}`
   const { ref, phase, progress } = useReveal<HTMLDivElement>({
@@ -116,37 +114,46 @@ export function JourneyCurve({
     onFrame: (p) => draw(p),
   })
   const draw = (p: number) => {
-    const place = layout.travelled(layout.length * p)
-    paint(p <= 0 ? -1 : place.x, place.y, p >= 1)
+    const distance = layout.length * p
+    paint(p <= 0 ? -1 : layout.travelled(distance).x, distance, p >= 1)
   }
   // A resize or new data re-places the light where the entrance had got to.
   useLayoutEffect(() => {
     if (!playing) draw(progress.current)
   })
 
-  const played = useRef(-1)
+  const card = useRef<HTMLDivElement>(null)
+  const beam = useRef<HTMLSpanElement>(null)
+  /** Holds the reading and its beam over an x, without leaving the plot. */
+  const hold = (x: number) => {
+    if (!card.current || !beam.current) return
+    const across = card.current.offsetWidth
+    const edge = wide ? box.right + 16 : width // clear of the level words beside a wide plot
+    card.current.style.transform = `translateX(${Math.max(0, Math.min(edge - across, x - across / 2))}px)`
+    beam.current.style.transform = `translateX(${x}px)`
+  }
+
+  const played = useRef(0)
   usePlayback(
     playing && points.length > 0,
-    prefersReducedMotion() ? points.length * 700 : playMs,
+    points.length < 2 ? 0 : prefersReducedMotion() ? Math.min(9000, points.length * 700) : playMs,
     (t) => {
       let x = (first?.x ?? 0) + ((last?.x ?? 0) - (first?.x ?? 0)) * t
       if (prefersReducedMotion()) x = points[Math.min(points.length - 1, Math.floor(t * points.length))]?.x ?? x
-      paint(x, layout.curveAt(x), t >= 1)
-      if (played.current !== x) moveTo(t >= 1 && last ? last.at : layout.timeAt(x))
       played.current = x
+      paint(x, layout.distanceAt(x), t >= 1)
+      hold(x)
+      moveTo(t >= 1 && last ? last.at : layout.timeAt(x))
     },
     () => {
       moveTo(null)
       onPlayEnd?.()
     },
   )
-
-  const card = useRef<HTMLDivElement>(null)
+  // The reading rides with the light during playback and stands over its entry otherwise.
   useLayoutEffect(() => {
-    if (!card.current || !active) return
-    const half = card.current.offsetWidth / 2
-    card.current.style.left = `${Math.max(0, Math.min(width - half * 2, active.x - half))}px`
-  }, [active, width])
+    if (active) hold(playing ? played.current : active.x)
+  })
 
   const scrub = (event: PointerEvent<HTMLElement>) => {
     if (points.length === 0 || playing) return
@@ -160,16 +167,15 @@ export function JourneyCurve({
     const entry = points[position] as JourneyEntry
     return `${outOf10(entry.value)}, ${painWord(entry.value).toLowerCase()}, ${fmtDay(entry.at)}${entry.source ? `, ${entry.source}` : ''}${entry.note ? ', with a note' : ''}`
   }
+  if (points.length === 1) return <JourneyFirst label={label} entry={first} spoken={describe(0)} className={className} />
+
   const summary = [
-    points.length === 1
-      ? `One entry: ${describe(0)}.`
-      : `${points.length} entries from ${fmtDay(first.at)} to ${fmtDay(last.at)}. First ${outOf10(first.value)}, latest ${outOf10(last.value)}.`,
+    `${points.length} entries from ${fmtDay(first.at)} to ${fmtDay(last.at)}. First ${outOf10(first.value)}, latest ${outOf10(last.value)}.`,
     layout.faces.length > 0 ? `${layout.faces.length} ${layout.faces.length === 1 ? 'visit' : 'visits'}: ${layout.faces.map((face) => `${fmtDay(face.at)} with ${face.name}`).join(', ')}.` : '',
     runs.slice(1).map((run, position) => `No entries between ${fmtDay(runs[position]?.points.at(-1)?.at ?? 0)} and ${fmtDay(run.points[0]?.at ?? 0)}.`).join(' '),
     layout.trailing ? `No entries since ${fmtDay(last.at)}.` : '',
   ].join(' ')
 
-  const bubble = startBubble(layout)
   const dense = layout.runs.some((run) => run.points.some((point, position) => position > 0 && point.x - (run.points[position - 1]?.x ?? 0) < 9)) && points.length > 24
   const lines = { d: runs.map((run) => run.path).join(''), fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
   const core = wide ? 8 : 6.5
@@ -231,7 +237,7 @@ export function JourneyCurve({
           <path d={runs.map((run) => run.area).join('')} fill={`url(#${id}-fill)`} fillOpacity={0.1} />
           <g clipPath={`url(#${id}-below)`} stroke={`url(#${id}-fill)`}>
             {UNDERLIGHT.map((size) => (
-              <path key={size} {...lines} strokeWidth={size * (wide ? 1.25 : 1)} strokeOpacity={0.024} />
+              <path key={size} {...lines} strokeWidth={size * (wide ? 1.25 : 1)} strokeOpacity={0.0135} />
             ))}
           </g>
           <g stroke={ramp}>
@@ -285,15 +291,15 @@ export function JourneyCurve({
         </span>
       ))}
 
-      {points.length > 1 && bubble ? (
-        <span className="journey__start" aria-hidden="true" style={{ left: bubble.left, top: bubble.top, background: painRamp(first.value) }}>
+      {layout.opening ? (
+        <span className="journey__start" aria-hidden="true" style={{ left: layout.opening.left, top: layout.opening.top, background: painRamp(first.value) }}>
           <b>{first.value}</b>
-          {bubble.short ? null : painWord(first.value)}
+          {layout.opening.short ? null : painWord(first.value)}
         </span>
       ) : null}
 
       <span className="journey__latest" aria-hidden="true" data-x={last.x} style={{ left: last.x, top: last.y }} />
-      <div ref={readout} className="journey__readout" aria-hidden="true" style={{ left: last.x + layout.figure.gap, top: last.y }}>
+      <div ref={readout} className="journey__readout" aria-hidden="true" style={{ left: layout.figure?.left, top: layout.figure?.top, width: layout.figure ? layout.figure.right - layout.figure.left : undefined }}>
         <span ref={number} className="journey__score">
           {last.value}
         </span>
@@ -324,8 +330,8 @@ export function JourneyCurve({
 
       {active ? (
         <>
-          <span className="journey__light" aria-hidden="true" style={{ height: box.bottom - 44, transform: `translateX(${active.x}px)` }} />
-          <span className="journey__spot" aria-hidden="true" style={{ transform: `translate(${active.x}px, ${active.y}px)`, color: painRamp(active.value) }} />
+          <span ref={beam} className="journey__light" aria-hidden="true" style={{ height: box.bottom - 44 }} />
+          {playing ? null : <span className="journey__spot" aria-hidden="true" style={{ transform: `translate(${active.x}px, ${active.y}px)`, color: painRamp(active.value) }} />}
           <div ref={card} className="journey__reading" aria-hidden="true">
             <b style={{ background: painRamp(active.value) }}>{active.value}</b>
             <span className="journey__reading-text">
@@ -369,7 +375,7 @@ export function JourneyCurve({
 
 // Many faint strokes instead of a blur filter: the steps are too small to see and it is painted once.
 const GLOW = Array.from({ length: 14 }, (_, index) => 2 + index * 2.3)
-const UNDERLIGHT = Array.from({ length: 18 }, (_, index) => 12 + index * 7.5)
+const UNDERLIGHT = Array.from({ length: 32 }, (_, index) => 12 + index * 4.2)
 const STOPS = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]
 
 const levelOf = (value: number) => (value <= 0 ? 'None' : painWord(value))
@@ -402,16 +408,4 @@ function edgeFade({ runs }: JourneyLayout): CSSProperties {
   })
   const mask = `linear-gradient(90deg, ${stops.join(', ')})`
   return { maskImage: mask, WebkitMaskImage: mask }
-}
-
-/** The first score's bubble stands clear of the curve, and drops its word when the curve climbs past it. */
-function startBubble({ first, box, span }: JourneyLayout) {
-  if (!first) return null
-  const left = Math.max(0, first.x - 20)
-  const place = (width: number) => {
-    const top = (span(first.x - 4, left + width)?.top ?? first.y) - 52
-    return { left, top: Math.max(0, top), far: first.y - top > 78 }
-  }
-  const full = place(112)
-  return full.far || full.top > box.bottom ? { ...place(38), short: true } : { ...full, short: false }
 }

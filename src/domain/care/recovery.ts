@@ -1,5 +1,5 @@
 import { classifyPattern, type PatternObservation, type PatternResult } from '../engine'
-import { sessionPainPoints } from './observations'
+import { sessionPainPoints, type SessionPainPoint } from './observations'
 import { ROM_MOVEMENTS } from './types'
 import type {
   ArrivalConfirmation,
@@ -28,6 +28,25 @@ export type VisitMeasures = {
 const clamp = (value: number) => Math.min(10, Math.max(0, value))
 const round1 = (value: number) => Math.round(value * 10) / 10
 
+/** The scores that stood at each visit, in the order of `visits` (oldest first). */
+export function painAtVisits(input: {
+  readonly visits: readonly VisitRef[]
+  readonly observations: readonly CareObservation[]
+  readonly confirmations: readonly ArrivalConfirmation[]
+}): SessionPainPoint[][] {
+  return input.visits.map((visit, index) => {
+    const previous = input.visits[index - 1]
+    return sessionPainPoints({
+      observations: input.observations,
+      confirmations: input.confirmations,
+      appointmentId: visit.id,
+      appointmentStartsAt: visit.startsAt,
+      arrivalCompleted: visit.arrivalCompleted,
+      ...(previous ? { previousVisitAt: previous.startsAt } : {}),
+    })
+  })
+}
+
 /**
  * One comparable row per completed visit, ready for the deterministic pattern engine.
  * Goal ease follows one goal, the one rated most recently by the last visit, so the
@@ -45,16 +64,9 @@ export function visitMeasures(input: {
   const lastVisitAt = visits.at(-1)?.startsAt ?? ''
   const goalScores = [...input.goalScores].sort((a, b) => a.recordedAt.localeCompare(b.recordedAt))
   const trackedGoal = goalScores.filter((score) => score.recordedAt <= lastVisitAt).at(-1)?.goalId
+  const pain = painAtVisits({ ...input, visits })
   return visits.map((visit, index) => {
-    const previous = visits[index - 1]
-    const points = sessionPainPoints({
-      observations: input.observations,
-      confirmations: input.confirmations,
-      appointmentId: visit.id,
-      appointmentStartsAt: visit.startsAt,
-      arrivalCompleted: visit.arrivalCompleted,
-      ...(previous ? { previousVisitAt: previous.startsAt } : {}),
-    })
+    const points = pain[index] ?? []
     const stiffness = input.stiffness.filter((item) => item.appointmentId === visit.id)
     const rom = input.rom.filter((item) => item.appointmentId === visit.id)
     const goal = goalScores.filter((score) => score.goalId === trackedGoal && score.recordedAt <= visit.startsAt).at(-1)

@@ -65,14 +65,46 @@ export type StiffnessAssessment = {
   readonly stiffness: number
 }
 
-export type RomMovement = 'neck_rotation' | 'shoulder_flexion' | 'shoulder_abduction' | 'shoulder_external_rotation'
+/** Movements measured on one side of the body. */
+export type SidedMovement = 'neck_rotation' | 'shoulder_flexion' | 'shoulder_abduction' | 'shoulder_external_rotation'
+/** Movements of the trunk have no side, so they are recorded as `centre`. */
+export type MidlineMovement = 'trunk_flexion'
+export type RomMovement = SidedMovement | MidlineMovement
 export type RomMethod = 'goniometer' | 'visual_estimate'
+
+/** A movement with the only sides it can be recorded on. */
+export type MeasuredMovement =
+  | { readonly movement: SidedMovement; readonly side: Exclude<AnatomicalSide, 'centre'> }
+  | { readonly movement: MidlineMovement; readonly side: 'centre' }
 
 export const ROM_MOVEMENTS: Record<RomMovement, { label: string; typicalDegrees: number }> = {
   neck_rotation: { label: 'Neck rotation', typicalDegrees: 80 },
   shoulder_flexion: { label: 'Shoulder flexion', typicalDegrees: 180 },
   shoulder_abduction: { label: 'Shoulder abduction', typicalDegrees: 180 },
   shoulder_external_rotation: { label: 'Shoulder external rotation', typicalDegrees: 90 },
+  trunk_flexion: { label: 'Forward bend', typicalDegrees: 60 },
+}
+
+/** The professional term with its side: "Left neck rotation", "Forward bend". */
+export function movementLabel({ movement, side }: MeasuredMovement): string {
+  const { label } = ROM_MOVEMENTS[movement]
+  return side === 'centre' ? label : `${side === 'left' ? 'Left' : 'Right'} ${label.toLocaleLowerCase()}`
+}
+
+/** What a client reads, in everyday words: "Turning your head to the left", "Bending forward". */
+export function movementPhrase({ movement, side }: MeasuredMovement): string {
+  switch (movement) {
+    case 'neck_rotation':
+      return `Turning your head to the ${side}`
+    case 'shoulder_flexion':
+      return `Raising your ${side} arm in front`
+    case 'shoulder_abduction':
+      return `Raising your ${side} arm to the side`
+    case 'shoulder_external_rotation':
+      return `Turning your ${side} arm outwards`
+    case 'trunk_flexion':
+      return 'Bending forward'
+  }
 }
 
 export const ROM_METHOD_LABEL: Record<RomMethod, string> = {
@@ -86,11 +118,9 @@ export type RomMeasurement = {
   readonly appointmentId?: string
   readonly therapistId: string
   readonly recordedAt: string
-  readonly movement: RomMovement
-  readonly side: Exclude<AnatomicalSide, 'centre'>
   readonly degrees: number
   readonly method: RomMethod
-}
+} & MeasuredMovement
 
 export type FunctionalGoal = {
   readonly id: string

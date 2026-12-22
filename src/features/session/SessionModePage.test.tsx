@@ -266,6 +266,23 @@ describe('Finish and Bonus Care', () => {
     })
   })
 
+  it('records a forward bend without asking for a side', async () => {
+    vi.useRealTimers()
+    const user = userEvent.setup()
+    const id = 'appointment-noa-v8'
+    renderPage(<FinishSessionPage />, {
+      path: '/therapist/session/:appointmentId/finish',
+      url: `/therapist/session/${id}/finish`,
+      auth: demoAuth('therapist', pratana),
+    })
+    expect(screen.getByRole('group', { name: 'Side measured' })).toBeInTheDocument()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Movement' }), 'Forward bend')
+    expect(screen.queryByRole('group', { name: 'Side measured' })).not.toBeInTheDocument()
+    await user.type(screen.getByRole('textbox', { name: 'Degrees' }), '57')
+    await user.click(screen.getByRole('button', { name: /^Save/ }))
+    expect(useDemoStore.getState().rom.at(-1)).toMatchObject({ appointmentId: id, movement: 'trunk_flexion', side: 'centre', degrees: 57 })
+  })
+
   it('lets a timer stopped a little late be corrected before confirming, without the left-running warning', () => {
     const id = bookNinety()
     useDemoStore.getState().startSession(id, start.toISOString())

@@ -113,7 +113,7 @@ export function ClientHomePage() {
                 <p className={`visit-hero__shared${sharedRecently ? ' is-shared' : ''}`}>
                   {sharedRecently && newest ? (
                     <>
-                      <Check size={16} aria-hidden="true" /> {therapist.preferredName} will see your update from {whenPhrase(newest.observedAt, now)}.
+                      <Check size={16} aria-hidden="true" /> {therapist.preferredName} will see what you recorded {whenPhrase(newest.observedAt, now)}.
                     </>
                   ) : (
                     <>Log how you feel before you go and {therapist.preferredName} will see it ahead of your visit.</>

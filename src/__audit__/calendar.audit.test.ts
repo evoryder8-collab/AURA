@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDemoState, DEMO_CLIENT_IDS, DEMO_THERAPIST_IDS } from '@/data/demo/fixtures'
-import { mergePersistedDemoState, useDemoStore } from '@/data/demo/store'
+import { mergePersistedDemoState, STATE_VERSION, useDemoStore } from '@/data/demo/store'
 import { CalendarPage } from '@/features/calendar/CalendarPage'
 import { TodayPage } from '@/features/therapist-home/TodayPage'
 import { BookVisitPage } from '@/features/visits/BookVisitPage'
@@ -72,7 +72,7 @@ describe('calendar audit', () => {
   })
 
   it('[any TZ] a demo record saved 8 days ago still gives the therapist a current day instead of "No upcoming visits"', () => {
-    const saved = { version: 2, savedAt: TEST_NOW.getTime(), ...createDemoState(TEST_NOW) }
+    const saved = { version: STATE_VERSION, savedAt: TEST_NOW.getTime(), ...createDemoState(TEST_NOW) }
     vi.setSystemTime(TEST_NOW.getTime() + 8 * DAY)
     useDemoStore.setState({ ...mergePersistedDemoState(saved, useDemoStore.getState()), hydrated: true })
     renderAs(pratana, '/therapist/today', createElement(TodayPage))

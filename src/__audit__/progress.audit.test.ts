@@ -121,17 +121,17 @@ describe('Gaps: chart legend, chart and PDF agree on GAP_DAYS', () => {
     expect(pdf.segments.length).toBe(screenRuns)
   })
 
-  it('regression: the client home "Last six weeks" sparkline draws one line across a 10-day stretch the progress chart marks "No entries" (Noa)', () => {
+  it('regression: the client home "Last six weeks" sparkline draws one line across a stretch the progress chart marks "No entries" (Clara)', () => {
     const { container } = renderPage(createElement(ClientHomePage), {
       path: '/client/home',
       url: '/client/home',
-      auth: demoAuth('client', DEMO_CLIENT_IDS.noa),
+      auth: demoAuth('client', DEMO_CLIENT_IDS.clara),
     })
     const state = useDemoStore.getState()
     const series = areaSeries(
-      state.observations.filter((item) => item.clientId === DEMO_CLIENT_IDS.noa),
+      state.observations.filter((item) => item.clientId === DEMO_CLIENT_IDS.clara),
       state.confirmations,
-      'lower_back:centre',
+      'neck:right',
       { from: iso(NOW - 42 * DAY_MS) },
     )
     const times = series.map((point) => Date.parse(point.observedAt))
@@ -233,8 +233,8 @@ describe('Arrival confirmations and "latest"', () => {
 
   it('regression: the therapist overview "Latest by area · last 30 days" hides an area the client confirmed 9 days ago', () => {
     const state = useDemoStore.getState()
-    const noaVisit = state.appointments.find((item) => item.id === 'appointment-noa-v2')
-    if (!noaVisit?.arrival) throw new Error('fixture changed: Noa has no second visit')
+    const noaVisit = state.appointments.find((item) => item.id === 'appointment-noa-v8')
+    if (!noaVisit?.arrival) throw new Error('fixture changed: Noa has no visit last week')
     const old: CareObservation = {
       id: 'obs-noa-neck-old',
       clientId: DEMO_CLIENT_IDS.noa,

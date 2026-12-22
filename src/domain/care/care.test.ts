@@ -14,6 +14,8 @@ import {
   leftRunning,
   hiddenAreas,
   maxBonusMinutes,
+  movementLabel,
+  movementPhrase,
   painEntriesFromSelections,
   parseAreaKey,
   reportIsExportable,
@@ -303,7 +305,31 @@ describe('doctor report', () => {
   })
 })
 
+describe('movements', () => {
+  it('names a movement for the therapist and in everyday words for the client', () => {
+    const measured = [
+      { movement: 'neck_rotation', side: 'left' },
+      { movement: 'shoulder_abduction', side: 'left' },
+      { movement: 'trunk_flexion', side: 'centre' },
+    ] as const
+    expect(measured.map(movementLabel)).toEqual(['Left neck rotation', 'Left shoulder abduction', 'Forward bend'])
+    expect(measured.map(movementPhrase)).toEqual(['Turning your head to the left', 'Raising your left arm to the side', 'Bending forward'])
+  })
+})
+
 describe('recovery measures', () => {
+  it('feeds a forward bend to the engine as a share of its typical range', () => {
+    const [row] = visitMeasures({
+      visits: [{ id: 'appt-1', startsAt: '2026-11-23T10:00:00.000Z', arrivalCompleted: true }],
+      observations: [],
+      confirmations: [],
+      stiffness: [],
+      rom: [{ id: 'rom-1', clientId: 'client-1', appointmentId: 'appt-1', therapistId: 'therapist-1', recordedAt: '2026-11-23T10:04:00.000Z', movement: 'trunk_flexion', side: 'centre', degrees: 45, method: 'goniometer' }],
+      goalScores: [],
+    })
+    expect(row?.rom).toBe(7.5)
+  })
+
   it('builds one comparable row per visit without double counting confirmations', () => {
     const rows = visitMeasures({
       visits: [{ id: 'appt-8', startsAt: '2026-11-23T10:00:00.000Z', arrivalCompleted: true }],

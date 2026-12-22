@@ -5,7 +5,8 @@ import { reportInputs } from '@/features/reports/inputs'
 import { announceSave } from '@/test/otherTab'
 import type { DemoAppointment, DemoReport, DemoState } from './model'
 import { clientBonus, clientRecovery, preVisitUpdates, sessionPointsFor } from './selectors'
-import { DEMO_STORAGE_KEY, mergePersistedDemoState, useDemoStore } from './store'
+import { mirrorKey } from './mirror'
+import { DEMO_STORAGE_KEY, mergePersistedDemoState, STATE_VERSION, useDemoStore } from './store'
 
 const mira = DEMO_CLIENT_IDS.mira
 const pratana = DEMO_THERAPIST_IDS.amara
@@ -209,7 +210,7 @@ describe('notes and reports', () => {
           report('draft', 'draft'),
         ],
       }
-      useDemoStore.setState({ ...mergePersistedDemoState({ ...saved, version: 2 }, useDemoStore.getState()), hydrated: true })
+      useDemoStore.setState({ ...mergePersistedDemoState({ ...saved, version: STATE_VERSION }, useDemoStore.getState()), hydrated: true })
       const before = ['awaiting', 'agreed', 'draft'].map(shoulderScores)
       logShoulder()
       expect(['awaiting', 'agreed', 'draft'].map(shoulderScores)).toEqual([before[0], before[1], before[2]! + 1])
@@ -237,6 +238,55 @@ describe('persistence', () => {
     expect(mergePersistedDemoState({ clients: [] }, current)).toBe(current)
   })
 
+  describe('a demo saved by a build with an older story', () => {
+    const photo = (id: string, clientId: string) => ({ id, clientId, view: 'front' as const, dataUrl: 'data:image/png;base64,AAAA', capturedAt: '2026-11-01T09:00:00.000Z' })
+    const older = (): DemoState & { version: number; savedAt: number } => {
+      const seeded = createDemoState()
+      const [first] = seeded.clients
+      if (!first) throw new Error('missing fixture')
+      return {
+        ...seeded,
+        version: 2,
+        savedAt: 1,
+        // Three clients, as before, and one a person added who is not in the new story.
+        clients: [
+          { ...first, consents: { ...first.consents, healthData: false, photography: true } },
+          { ...first, id: 'client-added-here', consents: { ...first.consents, photography: true } },
+        ],
+        appointments: [],
+        observations: seeded.observations.slice(0, 1),
+        notes: [{ id: 'old-note', clientId: mira, therapistId: pratana, body: 'Old story.', visibility: 'private', createdAt: '2026-11-01T09:00:00.000Z', updatedAt: '2026-11-01T09:00:00.000Z' }],
+        auditEvents: [{ id: 'audit-1', at: '2026-11-01T09:04:00.000Z', actorId: pratana, appointmentId: 'appointment-gone', action: 'session.timer_reset', startedAt: '2026-11-01T09:00:00.000Z', elapsedMinutes: 4 }],
+        photos: [photo('photo-mira', mira), photo('photo-gone', 'client-added-here')],
+      }
+    }
+    const kept = (state: DemoState) => {
+      const story = createDemoState()
+      expect(state.clients.map((client) => client.id)).toEqual(story.clients.map((client) => client.id))
+      expect(state.observations).toHaveLength(story.observations.length)
+      expect(state.notes.some((note) => note.id === 'old-note')).toBe(false)
+      expect(state.auditEvents.map((event) => event.id)).toEqual(['audit-1'])
+      // A withdrawn consent stays withdrawn; everyone else starts as the story has them.
+      expect(state.clients.find((client) => client.id === mira)?.consents).toMatchObject({ healthData: false, photography: true })
+      expect(state.clients.filter((client) => client.id !== mira).every((client) => client.consents.healthData)).toBe(true)
+    }
+
+    it('gets the new story and keeps the activity log, and photographs and consent of clients still in it', () => {
+      const merged = mergePersistedDemoState(older(), { ...useDemoStore.getState(), ...createDemoState() })
+      kept(merged)
+      expect(merged.photos.map((item) => item.id)).toEqual(['photo-mira'])
+    })
+
+    it('is carried over on load from the synchronous mirror too, and saved back in the new version', async () => {
+      const { version, ...state } = older()
+      await useDemoStore.persist.clearStorage()
+      localStorage.setItem(mirrorKey(DEMO_STORAGE_KEY), JSON.stringify({ state: { ...state, version, photos: [] }, version }))
+      await useDemoStore.persist.rehydrate()
+      kept(useDemoStore.getState())
+      expect(JSON.parse(localStorage.getItem(mirrorKey(DEMO_STORAGE_KEY)) ?? '{}')).toMatchObject({ version: STATE_VERSION, state: { version: STATE_VERSION } })
+    })
+  })
+
   it('restores saved records and refreshes portraits from the current build', () => {
     const current = { ...useDemoStore.getState(), ...createDemoState() }
     const saved = createDemoState()
@@ -245,7 +295,7 @@ describe('persistence', () => {
       return rest
     })
     saved.notes = []
-    const merged = mergePersistedDemoState({ ...saved, version: 2 }, current)
+    const merged = mergePersistedDemoState({ ...saved, version: STATE_VERSION }, current)
     expect(merged.notes).toEqual([])
     expect(merged.therapists[0]?.portrait?.avatar).toBe('portraits/pratana-avatar.webp')
   })
@@ -255,13 +305,14 @@ describe('persistence', () => {
     const friday = new Date(2026, 10, 20, 8, 0)
     const tuesday = new Date(2026, 10, 24, 9, 0)
     const local = (day: number, hour: number, minute = 0) => new Date(2026, 10, day, hour, minute).toISOString()
-    const startsOf = (state: Pick<DemoState, 'appointments'>) =>
-      Object.fromEntries(state.appointments.filter((item) => item.status === 'confirmed').map((item) => [item.id, item.startsAt]))
+    const WALKTHROUGH = ['appointment-noa-today', 'appointment-mira-tomorrow', 'appointment-sage-later', 'appointment-mira-next-week', 'appointment-noa-next-week']
+    const startsOf = (state: Pick<DemoState, 'appointments'>, ids: readonly string[]) =>
+      Object.fromEntries(ids.map((id) => [id, state.appointments.find((item) => item.id === id)?.startsAt]))
     const noaToday = 'appointment-noa-today'
     const booking = (saved: DemoState, id = noaToday) => saved.appointments.find((item) => item.id === id)!
 
     it('takes its slot in today’s story; a booking still ahead keeps its time', () => {
-      expect(startsOf(refreshPassedBookings(createDemoState(friday), tuesday))).toEqual({
+      expect(startsOf(refreshPassedBookings(createDemoState(friday), tuesday), WALKTHROUGH)).toEqual({
         // Friday 09:00, passed: now from the half hour after next.
         'appointment-noa-today': local(24, 10),
         // Monday 10:00 (Wassana's next working day after Friday), passed: now Wednesday 10:00.
@@ -306,7 +357,7 @@ describe('persistence', () => {
       expect(booking(refreshPassedBookings(saved, tuesday))).toEqual(booking(saved))
     })
 
-    it('stays where it is when today’s slot would overlap another visit for the same client', () => {
+    it('takes the next opening when today’s slot would overlap another visit for the same client', () => {
       const saved = createDemoState(friday)
       const mine: DemoAppointment = {
         ...booking(saved),
@@ -319,7 +370,7 @@ describe('persistence', () => {
       const clash = refreshPassedBookings({ ...saved, appointments: [...saved.appointments, mine] }, tuesday)
       const released = refreshPassedBookings({ ...saved, appointments: [...saved.appointments, { ...mine, status: 'cancelled' }] }, tuesday)
       expect({ clash: booking(clash).startsAt, released: booking(released).startsAt }).toEqual({
-        clash: booking(saved).startsAt,
+        clash: local(24, 11, 30),
         released: local(24, 10),
       })
     })
@@ -351,7 +402,7 @@ describe('persistence', () => {
       vi.useFakeTimers({ toFake: ['Date'] })
       vi.setSystemTime(tuesday)
       try {
-        const loaded = mergePersistedDemoState({ ...saved, version: 2 }, { ...useDemoStore.getState(), ...createDemoState(tuesday) })
+        const loaded = mergePersistedDemoState({ ...saved, version: STATE_VERSION }, { ...useDemoStore.getState(), ...createDemoState(tuesday) })
         expect(records(loaded)).toBe(records(saved))
         expect(loaded.clients.find((client) => client.id === mira)?.consents.healthData).toBe(false)
       } finally {

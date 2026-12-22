@@ -201,7 +201,7 @@ function RomGroupChart({
   const selected = group.points.find((item) => item.id === selectedId)
   const values = group.points.map((item) => item.degrees)
   const top = Math.ceil((Math.max(group.typicalDegrees, ...values) * 1.1) / 10) * 10
-  const title = romTitle(group)
+  const title = romTitle(group, audience)
   const method = METHOD_WORDS[audience][group.method]
   const measuredAt = new Set(group.points.flatMap((item) => (item.appointmentId ? [item.appointmentId] : [])))
   const gaps = unmeasuredVisits(visits, measuredAt, window, group.points[0]?.at, group.points.at(-1)?.at)

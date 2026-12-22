@@ -63,6 +63,16 @@ describe('report view', () => {
     expect(view.romCharts!.find((item) => item.title === 'Left neck rotation')!.summary).toContain('between 52° and 60°')
   })
 
+  it('says once that measurements taken only at visits are days apart, instead of listing every interval', () => {
+    const { state, report } = miraReport()
+    const { noa } = DEMO_CLIENT_IDS
+    const view = buildReportView(reportInputs(state, { ...report, clientId: noa, areas: ['lower_back:centre'], sections: ['rangeOfMotion'] }))
+    const bend = view.romCharts!.find((item) => item.title === 'Forward bend')!
+    expect(bend.gaps).toEqual([expect.stringMatching(/^No measurements were recorded for more than 8 days in a row, \d times in this period\.$/)])
+    // Few enough to be useful are still named one by one.
+    expect(buildReportView(reportInputs(state, report)).painCharts![0]!.gaps[0]).toMatch(/^No scores were recorded between /)
+  })
+
   it('credits the note to its author and says when the wording was edited for the report', () => {
     const { state, report } = miraReport()
     expect(buildReportView(reportInputs(state, report)).therapistNote!.attribution).toMatch(/^Therapist observation — Pratana Halstrick, /)

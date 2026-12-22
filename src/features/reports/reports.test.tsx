@@ -87,6 +87,15 @@ describe('report builder', () => {
     expect(document.body.textContent).not.toContain('Prefers the room warmer')
   })
 
+  it('starts from wording that fits the record: pain that has come down is not called persistent', () => {
+    const recommendation = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: /your recommendation/i }).value
+    const view = renderAt(`/therapist/clients/${MIRA}/report`, asWassana)
+    expect(recommendation()).toBe('I recommend discussing the persistent left shoulder pain with your doctor.')
+    view.unmount()
+    renderAt(`/therapist/clients/${DEMO_CLIENT_IDS.noa}/report`, auth({ demoTherapistId: DEMO_THERAPIST_IDS.amara }))
+    expect(recommendation()).toBe('I recommend discussing the lower back pain with your doctor.')
+  })
+
   it('offers photographs only with photography on and a fresh confirmation, off by default, with their own agreement', async () => {
     const user = userEvent.setup()
     useDemoStore.getState().addPhoto({ clientId: MIRA, view: 'back', dataUrl: 'data:image/jpeg;base64,AA' })

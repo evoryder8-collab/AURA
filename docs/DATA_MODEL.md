@@ -18,15 +18,15 @@ Conventions:
 
 The migration files are the executable authority. This document describes their intended domain and security boundaries.
 
-## Synthetic demo store (v2) and the connected schema
+## Synthetic demo store (state version 3) and the connected schema
 
-The published demo runs on the local store in `src/data/demo/store.ts` (IndexedDB key `aura-demo-state-v2`). Its records map onto this schema as follows; the connected adapters for these workflows are not built yet, which is why connected navigation hides them.
+The published demo runs on the local store in `src/data/demo/store.ts` (IndexedDB key `aura-demo-state-v2`, a name kept so records from earlier builds are found). Its records map onto this schema as follows; the connected adapters for these workflows are not built yet, which is why connected navigation hides them.
 
 | Demo record | Meaning | Connected counterpart |
 | --- | --- | --- |
 | `observations` | One dated check-in: entries of region + anatomical side + 0–10 pain, `observedAt`, `recordedAt`, source (home, arrival, session, follow-up), optional note and goal score | `pain_entries` (needs `observed_at`, `source` and side columns) |
 | `confirmations` | "Still accurate" at arrival, pointing at the original observation and area | new table; never a second `pain_entries` row |
-| `stiffness`, `rom` | Therapist palpation 0–10; range of motion in degrees with movement, side and method | `therapist_assessments` |
+| `stiffness`, `rom` | Therapist palpation 0–10; range of motion in degrees with movement, side and method. The forward bend (`trunk_flexion`) has no side and is recorded as `centre` | `therapist_assessments` |
 | `goals`, `goalScores` | Functional goal in the client's words and ease scores | `functional_goals`, `functional_goal_entries` |
 | `followUps` | Next-day response −2…+2 with the client's optional note (kept even when no score is given) | `follow_up_responses` |
 | `bonusCredits` | One confirmed Bonus Care credit per visit (`bonus-<appointmentId>`) | `session_records` with a unique appointment constraint |
@@ -35,7 +35,9 @@ The published demo runs on the local store in `src/data/demo/store.ts` (IndexedD
 | `reports` | Doctor report draft; from sending onwards, the content frozen for the client (photos by id only); client consent for recipient + purpose + photos | `handoff_exports`, `handoff_export_approvals`, `consents` |
 | `photos` | Downscaled JPEG kept only in this browser | `progress_photos` in private storage |
 
-The seeded story is generated around the moment the demo first loads. On every load, each seeded upcoming booking from an earlier practice day with nothing done for it (still confirmed, no arrival or session, and no observation, confirmation, assessment, follow-up, Bonus Care credit or note pointing at it) is replaced by its slot in the current day's story, unless that slot overlaps another visit that holds time for the same therapist or client. A seeded upcoming booking that a record from an older build never had is added under the same rule. No other record moves: past visits, clients, consents, notes and reports stay exactly as saved.
+The seeded story is generated around the moment the demo first loads. On every load, each seeded upcoming booking from an earlier practice day with nothing done for it (still confirmed, no arrival or session, and no observation, confirmation, assessment, follow-up, Bonus Care credit or note pointing at it) comes round again. The five bookings of the walkthrough take their slot in the current day's story; the ones that only fill the week return at the same weekday and time two weeks on. Either way the next opening is used when that slot is taken, and a booking that only fills the week makes room for one of the five. A seeded upcoming booking that a saved record never had is added under the same rule. No other record moves: past visits, clients, consents, notes and reports stay exactly as saved.
+
+When the story itself changes, `STATE_VERSION` in `store.ts` goes up. A record of another version gets the new story and keeps what a person made on that device: `auditEvents`, and the `photos` and `consents` of clients who are still in the story. A withdrawn consent stays withdrawn. Logs, visits, notes and reports from the older story are not carried over.
 
 ## Constrained values
 

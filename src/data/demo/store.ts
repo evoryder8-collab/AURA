@@ -11,6 +11,7 @@ import {
   type AreaKey,
   type BodyFigure,
   type DoctorReport,
+  type MeasuredMovement,
   type NoteVisibility,
   type ObservationSource,
   type PainSelection,
@@ -110,7 +111,7 @@ type DemoActions = {
   correctSessionFinish: (appointmentId: string, finishedAt: string, therapistId: string) => void
   confirmBonus: (appointmentId: string, minutes: number) => void
   recordStiffness: (appointmentId: string, area: AreaKey, stiffness: number) => void
-  recordRom: (input: Omit<RomMeasurement, 'id' | 'recordedAt' | 'clientId' | 'therapistId'> & { appointmentId: string }) => void
+  recordRom: (input: MeasuredMovement & Pick<RomMeasurement, 'degrees' | 'method'> & { appointmentId: string }) => void
   recordFollowUp: (input: { appointmentId: string; response: SessionResponse; selections: PainSelection[]; note?: string }) => void
   addNote: (input: { clientId: string; therapistId: string; visibility: NoteVisibility; body: string; appointmentId?: string }) => string
   updateNote: (id: string, patch: { body?: string; visibility?: NoteVisibility }) => void

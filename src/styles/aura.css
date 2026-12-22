@@ -413,7 +413,7 @@ h3 {
 .eyebrow {
   font-size: 15px;
   font-weight: 500;
-  color: var(--text-dim);
+  color: var(--text-soft);
 }
 
 /* The answer a section opens with, as a number. */
@@ -1180,6 +1180,8 @@ h3 {
   object-fit: cover;
   object-position: 50% 12%;
   z-index: 1;
+  /* The cut-out faces stand in more light than initials do. */
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.06));
 }
 
 .portrait__monogram {

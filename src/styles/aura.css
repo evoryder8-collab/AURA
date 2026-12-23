@@ -600,6 +600,7 @@ h3 {
 }
 
 .icon-button {
+  flex: none;
   display: inline-grid;
   place-items: center;
   width: var(--touch);
@@ -751,7 +752,7 @@ h3 {
 }
 
 .pain-chip small {
-  font-size: 0.74em;
+  font-size: max(13px, 0.74em);
   font-weight: 700;
   opacity: 0.72;
 }

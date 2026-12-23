@@ -2,11 +2,16 @@
 
 .journey {
   --head: 0px;
+  --bloom: 1.05; /* on a phone the light lands near the edge of the screen */
   position: relative;
   margin: 0;
   color: var(--text);
   user-select: none;
   -webkit-user-select: none;
+}
+
+.journey--wide {
+  --bloom: 1.5;
 }
 
 .journey--empty {
@@ -198,7 +203,7 @@
   }
   to {
     opacity: 0;
-    transform: scale(1.5);
+    transform: scale(var(--bloom));
   }
 }
 

@@ -24,7 +24,7 @@ Everything below is fictional and stays in your browser (IndexedDB); nothing is 
 | Client | Noa Lindqvist | 39 | `noa` | any 8+ characters |
 | Client | Sage Okafor | 47 | `sage` | any 8+ characters |
 
-Ages are as of December 2026 and follow the dates of birth in `src/data/demo/people.ts`. Twelve more fictional clients fill the practice; each signs in the same way, with the first name as username:
+Ages are as of December 2026 and follow the dates of birth in `src/data/demo/people.ts`. Twenty-one more fictional clients fill the practice, 14 for each therapist with four seeing both; each signs in the same way, with the first name as username:
 
 | Client | Age | Therapist | Story |
 | --- | --- | --- | --- |
@@ -36,11 +36,11 @@ Ages are as of December 2026 and follow the dates of birth in `src/data/demo/peo
 | Lena Hofmeyr | 42 | Both | Both shoulder blades, up and down, higher since the last visit |
 | Amina Rahimzade | 36 | Wassana | Feet and calves after long shifts, 6 to 2 |
 | Jonas Winterfeld | 28 | Pratana | First visit booked, nothing recorded yet |
-| Ida Solheimer 53, Ruben Castellane 57, Tilda Vosswell 40 | | Pratana | Regulars with short records |
+| Ida Solheimer 53, Ruben Castellane 57, Tilda Vosswell 40, Henrik Aldervane 68, Dario Fenmoor 35, Kofi Marrowby 43, Petra Osterwyn 50 | | Pratana | Regulars with short records |
 | Clara Montrose 45, Marek Dvorin 49 | | Both | Regulars; Clara replied *a little worse* after her last visit |
-| Yuki Tanabesh 33, Oskar Nybergh 64 | | Wassana | Regulars with short records |
+| Yuki Tanabesh 33, Oskar Nybergh 64, Anouk Verhallen 29, Bruno Tavermann 55, Greta Hollenweg 71, Mateo Arrendal 37, Tobias Renholt 52 | | Wassana | Regulars with short records |
 
-Fixtures are generated relative to the moment the demo first loads (`src/data/demo/story.ts` holds the stories, `fixtures.ts` places them), on the therapists' working days and inside opening hours in the practice time zone, never overlapping. Noa has a 90-minute session with Pratana from the half hour after next, or first thing on the next working day; three more visits follow that day, and one is already finished once the time of day allows it. Mira sees Wassana tomorrow at 10:00 (the next day Wassana works). Both weeks ahead keep free times to book.
+Fixtures are generated relative to the moment the demo first loads (`src/data/demo/story.ts` holds the stories, `fixtures.ts` places them), on the therapists' working days and inside opening hours in the practice time zone, never overlapping. Noa has a 90-minute session with Pratana from the half hour after next, or first thing on the next working day; three more visits follow that day, and one is already finished once the time of day allows it. Mira sees Wassana tomorrow at 10:00 (the next day Wassana works). Nobody comes twice in a week except Lena, whose flare-up brings her back sooner, and Mira and Noa when the walkthrough's dates fall that way. Both weeks ahead keep free times to book.
 
 When you come back on a later day, the upcoming bookings that passed on an earlier day with nothing done for them come round again: the walkthrough's bookings (Noa, Mira and Sage) take their slot in the current day's story, and the ones that fill the week return at the same weekday and time two weeks on, each at the next opening if the slot is taken. Past visits and everything you entered or changed stay as they are. A demo saved before the story last changed gets the new one and keeps the activity log, and the saved photos and consent choices of clients who are still in it. Open tabs take in each other's saves. *Me → Reset demo data* restores this state.
 

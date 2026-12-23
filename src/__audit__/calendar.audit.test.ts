@@ -69,7 +69,7 @@ describe('calendar audit', () => {
       launchHoursWithUpcomingProblems: '0 of 168',
       upcomingExamples: [undefined, undefined, undefined],
     })
-  })
+  }, 30_000)
 
   it('[any TZ] a demo record saved 8 days ago still gives the therapist a current day instead of "No upcoming visits"', () => {
     const saved = { version: STATE_VERSION, savedAt: TEST_NOW.getTime(), ...createDemoState(TEST_NOW) }

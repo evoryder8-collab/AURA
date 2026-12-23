@@ -83,7 +83,7 @@ describe('ClientsPage', () => {
 
     await user.type(search, 'noa')
     expect(screen.getAllByRole('link')).toHaveLength(1)
-    expect(screen.getByText('1 of 10 clients match.')).toBeInTheDocument()
+    expect(screen.getByText('1 of 14 clients match.')).toBeInTheDocument()
 
     await user.clear(search)
     await user.type(search, 'sage')
@@ -93,7 +93,7 @@ describe('ClientsPage', () => {
 
   it('scopes a different therapist to their own assignments', () => {
     renderClients('demo-therapist-sora')
-    expect(screen.getAllByRole('link')).toHaveLength(9)
+    expect(screen.getAllByRole('link')).toHaveLength(14)
     expect(rowFor(/sage okafor/i)).toHaveAttribute('href', '/therapist/clients/demo-client-sage')
     // Noa sees Pratana only.
     expect(screen.queryByText(/noa lindqvist/i)).not.toBeInTheDocument()

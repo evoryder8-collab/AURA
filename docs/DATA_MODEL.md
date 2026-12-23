@@ -18,7 +18,7 @@ Conventions:
 
 The migration files are the executable authority. This document describes their intended domain and security boundaries.
 
-## Synthetic demo store (state version 3) and the connected schema
+## Synthetic demo store (state version 4) and the connected schema
 
 The published demo runs on the local store in `src/data/demo/store.ts` (IndexedDB key `aura-demo-state-v2`, a name kept so records from earlier builds are found). Its records map onto this schema as follows; the connected adapters for these workflows are not built yet, which is why connected navigation hides them.
 

@@ -8,7 +8,7 @@ import { assetUrl } from '@/components/ui/assets'
 import { painColor } from '@/components/ui/pain'
 import { areaKeyLabel, areaSeries, latestByArea, recordedAreas, splitAtGaps, type AreaKey } from '@/domain/care'
 import type { DemoState } from '@/data/demo/model'
-import { clientAppointments, clientBonus, clientObservations, followUpOpen, getClient, getTherapist, nextAppointment } from '@/data/demo/selectors'
+import { clientAppointments, clientBonus, clientObservations, followUpOpen, getClient, getTherapist, mainArea, nextAppointment } from '@/data/demo/selectors'
 import { useDemoStore } from '@/data/demo/store'
 import { useAuth } from '@/features/auth/auth-context'
 import { daysBetween, fmtLongDay, fmtTime, greeting, minutesLabel, relativeDay, relativeWhen, whenPhrase } from '@/lib/formatting/time'
@@ -39,7 +39,7 @@ export function ClientHomePage() {
   const followTherapist = getTherapist(state, followUpDue?.therapistId)
   const arrivalDue = upcoming && !upcoming.arrival && daysBetween(now, upcoming.startsAt) === 0 ? upcoming : undefined
   const sharedRecently = newest && new Date(newest.recordedAt).getTime() > now - 3 * 86_400_000
-  const focusArea = areas[0]
+  const focusArea = useMemo(() => mainArea(state, clientId, now), [state, clientId, now])
 
   if (!client) return null
 

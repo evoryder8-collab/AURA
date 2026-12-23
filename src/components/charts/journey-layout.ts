@@ -2,7 +2,7 @@ import { isGap, splitAtGaps } from '@/domain/care'
 import type { DemoPortrait } from '@/data/demo/model'
 import { relativeDay, fmtShortDate } from '@/lib/formatting/time'
 import { painWord } from '@/components/ui/pain'
-import { along, samplePath, soften, traceCurve, type Sample } from './curve'
+import { along, drawnCurve, samplePath, type Sample } from './curve'
 import { placeLabels, textWidth, type Label } from './text'
 
 export type JourneyEntry = {
@@ -65,7 +65,7 @@ export function layoutJourney({
   const box = {
     left: wide ? 36 : 20,
     right: width - (wide ? 124 : 26),
-    top: Math.max(28, topFor(Math.max(0, ...sorted.map((entry) => entry.value)), 58), topFor(wide ? 0 : (sorted.at(-1)?.value ?? 0), 80)),
+    top: Math.max(28, topFor(Math.max(0, ...sorted.map((entry) => entry.value)), 66), topFor(wide ? 0 : (sorted.at(-1)?.value ?? 0), 84)),
     bottom,
   }
   const y = (value: number) => box.bottom - (Math.min(10, Math.max(0, value)) / 10) * (box.bottom - box.top)
@@ -78,9 +78,7 @@ export function layoutJourney({
 
   let length = 0
   const runs: JourneyRun[] = splitAtGaps(points, (point) => point.at).map((group) => {
-    // Bends are rounded only as far as the entries stand apart, so the line still meets every one of them.
-    const apart = group.slice(1).map((point, index) => point.x - (group[index] as Placed).x).sort((a, b) => a - b)
-    const samples = soften(traceCurve(group, 3), Math.min(wide ? 12 : 7, (apart[apart.length >> 1] ?? 0) * 0.3))
+    const samples = drawnCurve(group, wide ? 12 : 7)
     const path = samplePath(samples)
     const first = group[0] as Placed
     const last = group.at(-1) as Placed
@@ -173,7 +171,7 @@ function placeFigure(last: Placed, { wide, width, floor, span }: { wide: boolean
   const rect = (left: number, top: number, high: number): Rect => ({ left, right: left + across, top, bottom: top + high })
   if (wide) return rect(last.x + 26, last.y - 40, 84)
   const left = Math.max(0, Math.min(width - across, last.x - across / 2))
-  const roof = Math.min(last.y, span(left, left + across)?.top ?? last.y) - 14
+  const roof = Math.min(last.y, span(left, left + across)?.top ?? last.y) - 18
   const inside = rect(last.x - 20 - across, Math.min(last.y - 34, floor - 66), 62)
   const ceiling = span(inside.left, inside.right)
   if (last.y - roof > 50 && inside.left >= 0 && ceiling && ceiling.bottom < inside.top - 10) return inside

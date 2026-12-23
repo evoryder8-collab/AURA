@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { along, monotonePath, soften, traceCurve } from './curve'
+import { along, drawnCurve, samplePath, soften, traceCurve } from './curve'
 
 const curve = (values: number[]) => values.map((y, index) => ({ x: index * 40, y }))
 
@@ -25,8 +25,7 @@ describe('the monotone curve', () => {
   })
 
   it('draws no line for a single entry, which is shown as a dot', () => {
-    expect(monotonePath(curve([40]))).toBe('')
-    expect(traceCurve(curve([40]))).toHaveLength(1)
+    expect(samplePath(drawnCurve(curve([40]), 7))).toBe('')
   })
 
   it('rounds a drop into a flat run without leaving the recorded range or moving its ends', () => {

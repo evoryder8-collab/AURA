@@ -415,7 +415,7 @@
   position: absolute;
   top: -9px;
   left: -9px;
-  z-index: 2;
+  z-index: 5; /* above the shadow of the reading */
   width: 18px;
   height: 18px;
   border-radius: 50%;

@@ -34,20 +34,6 @@ export function monotoneTangents(points: readonly Point[]): number[] {
 
 const f = (value: number) => Math.round(value * 100) / 100
 
-/** An SVG path through the points; one point gives an empty path (it is drawn as a dot). */
-export function monotonePath(points: readonly Point[]): string {
-  const [first] = points
-  if (!first || points.length < 2) return ''
-  const tangents = monotoneTangents(points)
-  return points.slice(1).reduce((path, point, index) => {
-    const previous = points[index] as Point
-    const third = (point.x - previous.x) / 3
-    const m0 = tangents[index] as number
-    const m1 = tangents[index + 1] as number
-    return `${path}C${f(previous.x + third)} ${f(previous.y + m0 * third)} ${f(point.x - third)} ${f(point.y - m1 * third)} ${f(point.x)} ${f(point.y)}`
-  }, `M${f(first.x)} ${f(first.y)}`)
-}
-
 export type Sample = Point & { readonly length: number }
 
 /** The same curve as small steps with their running length, for anything that travels along it. */
@@ -94,7 +80,13 @@ export function soften(samples: readonly Sample[], reach: number): Sample[] {
   return soft
 }
 
-/** The samples as an SVG path; a single one gives an empty path. */
+/** The curve as every chart draws it. Bends are rounded only as far as the entries stand apart, so the line still meets each of them. */
+export function drawnCurve(points: readonly Point[], reach: number, step = 3): Sample[] {
+  const apart = points.slice(1).map((point, index) => point.x - (points[index] as Point).x).sort((a, b) => a - b)
+  return soften(traceCurve(points, step), Math.min(reach, (apart[apart.length >> 1] ?? 0) * 0.3))
+}
+
+/** The samples as an SVG path; a single one gives an empty path (it is drawn as a dot). */
 export const samplePath = (samples: readonly Sample[]) => (samples.length < 2 ? '' : `M${samples.map(({ x, y }) => `${f(x)} ${f(y)}`).join('L')}`)
 
 /** The place on a traced curve where `key` (x or length) reaches `value`, held at both ends. */

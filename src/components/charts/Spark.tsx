@@ -2,7 +2,7 @@ import { clsx } from 'clsx'
 import { useId, type CSSProperties } from 'react'
 import { painRamp, painWord } from '@/components/ui/pain'
 import { splitAtGaps } from '@/domain/care'
-import { monotonePath } from './curve'
+import { drawnCurve, samplePath } from './curve'
 import { useReveal } from './motion'
 import './spark.css'
 
@@ -38,7 +38,7 @@ export function Spark({
   const placed = sorted.map((point) => ({ at: point.at, x: span <= 1 ? 50 : ((point.at - start) / span) * 100, y: 100 - point.value * 10 }))
   const runs = splitAtGaps(placed, (point) => point.at)
   const end = placed.at(-1) as (typeof placed)[number]
-  const path = runs.map(monotonePath).join('')
+  const path = runs.map((run) => samplePath(drawnCurve(run, 3, 1))).join('')
   return (
     <span
       ref={ref}

@@ -23,6 +23,15 @@ export const DEMO_CLIENT_IDS = {
   tilda: 'demo-client-tilda',
   yuki: 'demo-client-yuki',
   oskar: 'demo-client-oskar',
+  henrik: 'demo-client-henrik',
+  dario: 'demo-client-dario',
+  kofi: 'demo-client-kofi',
+  petra: 'demo-client-petra',
+  anouk: 'demo-client-anouk',
+  bruno: 'demo-client-bruno',
+  greta: 'demo-client-greta',
+  mateo: 'demo-client-mateo',
+  tobias: 'demo-client-tobias',
 } as const
 
 const P = DEMO_THERAPIST_IDS.amara
@@ -48,6 +57,15 @@ const PEOPLE: readonly Person[] = [
   [C.tilda, 'Tilda', 'Vosswell', '1986-09-12', 'female', [P]],
   [C.yuki, 'Yuki', 'Tanabesh', '1993-01-08', 'female', [W]],
   [C.oskar, 'Oskar', 'Nybergh', '1962-04-30', 'male', [W]],
+  [C.henrik, 'Henrik', 'Aldervane', '1958-08-11', 'male', [P]],
+  [C.dario, 'Dario', 'Fenmoor', '1991-03-26', 'male', [P]],
+  [C.kofi, 'Kofi', 'Marrowby', '1983-10-18', 'male', [P]],
+  [C.petra, 'Petra', 'Osterwyn', '1976-05-04', 'female', [P]],
+  [C.anouk, 'Anouk', 'Verhallen', '1997-02-22', 'female', [W]],
+  [C.bruno, 'Bruno', 'Tavermann', '1971-09-09', 'male', [W]],
+  [C.greta, 'Greta', 'Hollenweg', '1955-07-15', 'female', [W]],
+  [C.mateo, 'Mateo', 'Arrendal', '1989-11-28', 'male', [W]],
+  [C.tobias, 'Tobias', 'Renholt', '1974-06-02', 'male', [W]],
 ]
 
 const assignedTo = (therapistId: string) => PEOPLE.filter(([, , , , , team]) => team.includes(therapistId)).map(([id]) => id)

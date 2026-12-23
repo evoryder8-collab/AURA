@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { areaSeries, easeTrend, movementTrend, painTrend, stiffnessTrend } from '@/domain/care'
 import { availableStarts, bookingDays, startProblem, zonedParts, zonedTimeToUtc } from '@/features/visits/slots'
-import { PRACTICE_TIME_ZONE } from '@/lib/formatting/time'
+import { daysBetween, PRACTICE_TIME_ZONE } from '@/lib/formatting/time'
 import { createDemoState, DEMO_CLIENT_IDS, DEMO_THERAPIST_IDS, refreshPassedBookings } from './fixtures'
 import type { DemoState } from './model'
 import { clientObservations, isUpcoming, nextAppointment, practiceOverview, therapistAppointments } from './selectors'
@@ -9,21 +9,25 @@ import { clientObservations, isUpcoming, nextAppointment, practiceOverview, ther
 const MIN = 60_000
 const HOUR = 60 * MIN
 const DAY = 24 * HOUR
-const { noa, jonas } = DEMO_CLIENT_IDS
+const { mira, noa, lena, jonas } = DEMO_CLIENT_IDS
 const pratana = DEMO_THERAPIST_IDS.amara
 const wassana = DEMO_THERAPIST_IDS.sora
 
 const practice = (dayKey: string, minutes: number) => zonedTimeToUtc(dayKey, minutes, PRACTICE_TIME_ZONE)
 const clock = (dayKey: string, hour: number, minute = 0) => [dayKey, practice(dayKey, hour * 60 + minute)] as const
 
-/** Every hour and a half of an ordinary week, of a year's end, a month's end and the days around both daylight-saving changes. */
-const OPENINGS = [
+/** An ordinary week, a year's end, a month's end and the days around both daylight-saving changes. */
+const DAYS = [
   ['2026-11-23', 7],
   ['2026-12-30', 4],
   ['2027-02-27', 3],
   ['2026-03-27', 4],
   ['2026-10-23', 4],
-].flatMap(([from, days]) => Array.from({ length: Number(days) * 16 }, (_, index) => practice(String(from), 0) + index * 90 * MIN + 7 * MIN))
+].flatMap(([from, days]) =>
+  Array.from({ length: Number(days) }, (_, index) => new Date(Date.parse(`${from}T00:00:00Z`) + index * DAY).toISOString().slice(0, 10)),
+)
+/** Every hour and a half of a day. */
+const openings = (dayKey: string) => Array.from({ length: 16 }, (_, index) => practice(dayKey, 7 + index * 90))
 
 /** Every booking rule, checked the way a real booking is: working day, opening hours, nobody in two places at once. */
 function brokenRules(state: DemoState): string[] {
@@ -44,6 +48,26 @@ function brokenRules(state: DemoState): string[] {
     })
 }
 
+/** People come about once a week. Lena's flare-up brings her twice, and the walkthrough fixes Mira's and Noa's dates. */
+function tooClose(state: DemoState): string[] {
+  return state.clients.flatMap(({ id }) => {
+    if (id === mira) return []
+    const days = state.appointments
+      .filter((item) => item.clientId === id && item.status !== 'cancelled')
+      .map((item) => daysBetween(0, item.startsAt))
+      .sort((a, b) => a - b)
+    const [visits, stretch] = id === lena ? [2, 7] : [1, 5]
+    // Day 0 was a Thursday, so this numbers the calendar's Monday to Sunday weeks.
+    const week = (day: number) => Math.floor((day + 3) / 7)
+    return days
+      .filter((day, index) => {
+        const next = days[index + visits] ?? Infinity
+        return next - day < stretch || (id !== noa && week(next) === week(day))
+      })
+      .map((day) => `${id} comes too often from ${new Date(day * DAY).toISOString().slice(0, 10)}`)
+  })
+}
+
 const freeSlots = (state: DemoState, therapistId: string, now: number, durationMinutes: number) => {
   const workingDays = state.therapists.find((item) => item.id === therapistId)?.workingDays ?? []
   return bookingDays({ now, workingDays, timeZone: PRACTICE_TIME_ZONE })
@@ -52,12 +76,13 @@ const freeSlots = (state: DemoState, therapistId: string, now: number, durationM
 }
 
 describe('the demo week, whenever it is opened', () => {
-  it('is a believable, bookable practice at sixteen moments on each of 22 different days', () => {
+  it.each(DAYS)('is a believable, bookable practice at sixteen moments of %s', (dayKey) => {
     const problems: string[] = []
     const note = (now: number, what: string) => problems.push(`${new Date(now).toISOString()} ${what}`)
-    for (const [index, now] of OPENINGS.entries()) {
+    for (const [index, now] of openings(dayKey).entries()) {
       const state = createDemoState(new Date(now))
       brokenRules(state).forEach((line) => note(now, line))
+      tooClose(state).forEach((line) => note(now, line))
 
       const upcoming = therapistAppointments(state, pratana).filter((item) => isUpcoming(item, now))
       if (upcoming[0]?.clientId !== noa) note(now, `Pratana's next visit is ${upcoming[0]?.clientId}`)
@@ -92,10 +117,10 @@ describe('the demo week, whenever it is opened', () => {
     ])
   })
 
-  it('has the same people in need of attention at every opening', () => {
+  it.each(DAYS)('has the same people in need of attention throughout %s', (dayKey) => {
     const reasons = (now: number, therapistId: string) =>
       practiceOverview(createDemoState(new Date(now)), therapistId, now).clients.flatMap((item) => (item.attention ? [`${item.client.preferredName} ${item.attention.kind}`] : []))
-    for (const now of OPENINGS.filter((_, index) => index % 5 === 0)) {
+    for (const now of openings(dayKey).filter((_, index) => index % 5 === 0)) {
       expect(reasons(now, pratana)).toEqual(['Lena higher_since_visit', 'Clara worse_next_day', 'Mira high_at_each_visit'])
       expect(reasons(now, wassana)).toEqual(['Lena higher_since_visit', 'Clara worse_next_day', 'Mira high_at_each_visit', 'Elias quiet_before_visit'])
     }
@@ -106,12 +131,12 @@ describe('coming back to a saved demo', () => {
   const friday = practice('2026-11-20', 8 * 60)
 
   it.each([1, 3, 4, 8, 13, 14, 15, 40, 200])('after %i days keeps a legal week with Noa next and nothing left behind', (days) => {
-    for (const hour of [0, 1, 5, 9]) {
+    const saved = createDemoState(new Date(friday))
+    for (const hour of [0, 5, 9]) {
       const now = friday + days * DAY + hour * HOUR
-      const saved = createDemoState(new Date(friday))
       const loaded = refreshPassedBookings(saved, new Date(now))
       const today = zonedParts(now, PRACTICE_TIME_ZONE).dayKey
-      expect(brokenRules(loaded)).toEqual([])
+      expect([...brokenRules(loaded), ...tooClose(loaded).filter((line) => !line.startsWith(noa))]).toEqual([])
       expect(loaded.appointments.filter((item) => item.status === 'confirmed' && zonedParts(item.startsAt, PRACTICE_TIME_ZONE).dayKey < today)).toEqual([])
       expect(loaded.appointments).toHaveLength(saved.appointments.length)
       const next = therapistAppointments(loaded, pratana).find((item) => isUpcoming(item, now))

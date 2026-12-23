@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { attentionText, changePhrase } from '@/domain/care'
+import { attentionText, changePhrase, parseAreaKey, type AreaKey, type CareObservation } from '@/domain/care'
 import { zonedTimeToUtc } from '@/features/visits/slots'
 import { PRACTICE_TIME_ZONE } from '@/lib/formatting/time'
 import { createDemoState, DEMO_CLIENT_IDS, DEMO_THERAPIST_IDS } from './fixtures'
 import type { DemoState } from './model'
-import { clientSummary, practiceOverview } from './selectors'
+import { clientSummary, mainArea, practiceOverview } from './selectors'
 
 const { mira, noa, sage, theo, elias, lena, amina, jonas } = DEMO_CLIENT_IDS
 const now = zonedTimeToUtc('2026-11-23', 8 * 60 + 30, PRACTICE_TIME_ZONE)
@@ -92,6 +92,23 @@ describe('clientSummary', () => {
   it('names one side when only one side was recorded', () => {
     const observations = state.observations.map((item) => ({ ...item, entries: item.entries.filter((entry) => entry.side === 'left') }))
     expect(summary(amina, { ...state, observations })).toMatchObject({ area: 'foot:left', areaLabel: 'Left ankle and foot' })
+  })
+})
+
+describe('mainArea', () => {
+  it('leads with the higher score when two areas share the newest entry', () => {
+    const at = (day: number) => new Date(now - day * 86_400_000).toISOString()
+    const entry = (id: string, day: number, entries: Array<[AreaKey, number]>): CareObservation => ({
+      id, clientId: jonas, source: 'home', observedAt: at(day), recordedAt: at(day), recordedBy: { role: 'client', id: jonas },
+      entries: entries.map(([area, pain]) => ({ ...parseAreaKey(area)!, pain })),
+    })
+    const lead = (...observations: CareObservation[]) => mainArea({ ...state, observations }, jonas, now)
+    expect(lead(entry('a', 9, [['shoulder_blade:left', 3], ['shoulder_blade:right', 2]]), entry('b', 1, [['shoulder_blade:left', 3], ['shoulder_blade:right', 4]]))).toBe('shoulder_blade:right')
+    // Recorded less often, but higher in the entry both share.
+    expect(lead(entry('a', 9, [['knee:left', 3]]), entry('b', 5, [['knee:left', 3], ['hip:left', 2]]), entry('c', 1, [['knee:left', 3], ['hip:left', 4]]))).toBe('hip:left')
+    // Scored alike, the area recorded more often keeps the lead.
+    expect(lead(entry('a', 9, [['knee:left', 3]]), entry('b', 1, [['hip:left', 3], ['knee:left', 3]]))).toBe('knee:left')
+    expect(mainArea(state, jonas, now)).toBeNull()
   })
 })
 

@@ -11,6 +11,7 @@ out vec3 vT;
 out vec3 vB;
 out vec2 vMap;
 out float vCloth;
+out float vHem;
 void main() {
   vec3 flip = vec3(uFace, 1.0, uFace);
   vN = normal * flip;
@@ -18,6 +19,7 @@ void main() {
   vB = cross(vN, vT) * tangent.w;
   vMap = uv;
   vCloth = body.z;
+  vHem = body.w;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position * flip, 1.0);
 }`
 
@@ -28,21 +30,23 @@ in vec3 vT;
 in vec3 vB;
 in vec2 vMap;
 in float vCloth;
+in float vHem;
 uniform sampler2D uNormalMap;
 uniform sampler2D uDataMap;
 out vec4 outColor;
 void main() {
   vec3 map = texture(uNormalMap, vMap).xyz * 2.0 - 1.0;
-  vec3 n = normalize(mat3(normalize(vT), normalize(vB), normalize(vN)) * map);
-  vec3 data = texture(uDataMap, vMap).rgb;
+  vec3 smoothN = normalize(vN);
+  vec3 n = normalize(mix(mat3(normalize(vT), normalize(vB), smoothN) * map, smoothN, vHem));
+  vec2 data = texture(uDataMap, vMap).rg;
   float cloth = step(0.5, vCloth);
   vec3 base = mix(mix(vec3(0.80, 0.755, 0.715), vec3(0.30, 0.285, 0.29), data.g * (1.0 - cloth)), vec3(0.40, 0.45, 0.54), cloth);
   float key = dot(n, normalize(vec3(-0.55, 0.62, 0.56))) * 0.5 + 0.5;
   float light = 0.30 + 0.92 * key * key;
-  float ao = mix(1.0, data.r, 0.9);
+  float ao = mix(1.0, mix(data.r, 0.85, vHem), 0.9);
   // The outline darkens softly so pale skin separates from white paper.
   float edge = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.2);
-  vec3 color = base * light * ao * ao * (1.0 - 0.50 * edge) * (1.0 - 0.25 * cloth * data.b);
+  vec3 color = base * light * ao * ao * (1.0 - 0.50 * edge);
   outColor = vec4(pow(min(color, 1.0), vec3(1.0 / 2.2)), 1.0);
 }`
 

@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import type { AreaKey, BodyFigure, TableRotation } from '@/domain/care'
 import { anchorFor, anchorVisible, type BodyAnchor, type FigureFace } from './anchors'
 import { painHex } from './colors'
-import { clearOfLabels, layoutLabels, type PlacedLabel } from './layout'
+import { clearOfLabels, labelsCollide, layoutLabels, type PlacedLabel } from './layout'
 import { projectFigure, type Room } from './projection'
 import type { BodyRuntime } from './runtime'
 import { bodyPicture, useBodyViews } from './views'
@@ -36,7 +36,10 @@ type Props = {
   /** Accessible description of what the figure shows. */
   label: string
   showSides?: boolean
-  /** False when the labels are shown elsewhere (a list under the figure): each point then carries its score instead. */
+  /**
+   * False when the areas are listed beside the figure: each point then carries its score instead of a label.
+   * The stage does the same by itself where labels would lie over each other.
+   */
   callouts?: boolean
   className?: string
 }
@@ -175,6 +178,8 @@ export function BodyStage({
     })
   }, [labelSizes, markers, projected, variant])
 
+  const labelled = callouts && !labelsCollide(placed, labelSizes)
+
   // Labels differ in width ("Knee" vs "Right hand and wrist"); measure them so each stays inside the stage.
   useLayoutEffect(() => {
     const layer = markersLayerRef.current
@@ -196,7 +201,7 @@ export function BodyStage({
   const sideLabels = useMemo(() => {
     if (!projected || !showSides) return null
     const reach = Math.min(projected.width, projected.height) * (variant === 'compact' ? 0.42 : 0.44)
-    const labels = placed.flatMap((item) => {
+    const labels = (labelled ? placed : []).flatMap((item) => {
       const size = labelSizes[item.id]
       return size ? [{ ...item.label, ...size }] : []
     })
@@ -211,7 +216,7 @@ export function BodyStage({
         projected,
       )
     return { left: at(1), right: at(-1) }
-  }, [labelSizes, placed, projected, showSides, variant])
+  }, [labelSizes, labelled, placed, projected, showSides, variant])
 
   return (
     <figure
@@ -245,7 +250,7 @@ export function BodyStage({
         </div>
       ) : null}
 
-      {projected && callouts ? (
+      {projected && labelled ? (
         <svg className="body-stage__leaders" width={projected.width} height={projected.height} aria-hidden="true">
           {placed.map((item) => (
             <line
@@ -267,20 +272,20 @@ export function BodyStage({
             data-area={item.id}
             className={clsx(
               'body-dot',
-              !callouts && 'body-dot--score num',
+              !labelled && 'body-dot--score num',
               !item.visible && 'is-hidden-side',
               item.data.tone && `is-${item.data.tone}`,
             )}
             style={{ left: item.marker.x, top: item.marker.y, '--pain': painHex(item.data.pain) } as CSSProperties}
           >
-            {callouts ? null : (item.data.scoreLabel ?? item.data.pain)}
+            {labelled ? null : (item.data.scoreLabel ?? item.data.pain)}
           </span>
         ))}
         {(callouts ? placed : []).map((item) => (
           <span
             key={`label-${item.id}`}
             data-area={item.id}
-            className={clsx('body-label', !item.visible && 'is-hidden-side', item.data.tone && `is-${item.data.tone}`)}
+            className={clsx('body-label', !labelled && 'is-measured-only', !item.visible && 'is-hidden-side', item.data.tone && `is-${item.data.tone}`)}
             style={{ left: item.label.x, top: item.label.y, '--pain': painHex(item.data.pain) } as CSSProperties}
           >
             <b className="num">{item.data.scoreLabel ?? item.data.pain}</b>

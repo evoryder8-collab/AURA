@@ -5,6 +5,8 @@ const EDGE = 6
 /** A marker dot's radius plus breathing room: how far a label's edge stays from its own marker, in px. */
 const CLEAR = 16
 
+type Sizes = Readonly<Record<string, { readonly width: number; readonly height: number }>>
+
 export type PlacedLabel = {
   readonly id: string
   readonly marker: Point
@@ -32,7 +34,7 @@ export function layoutLabels(input: {
   /** `marginX` and `marginY` are half a label's width and height plus breathing room. */
   readonly bounds: { readonly width: number; readonly height: number; readonly marginX: number; readonly marginY: number }
   /** Measured label sizes by id. A measured label is kept fully inside the stage by its own size, not the margin guess. */
-  readonly sizes?: Readonly<Record<string, { readonly width: number; readonly height: number }>>
+  readonly sizes?: Sizes
 }): PlacedLabel[] {
   const { center, axis, offset, gap, bounds } = input
   const perp: Point = { x: -axis.y, y: axis.x }
@@ -108,6 +110,20 @@ export function layoutLabels(input: {
     })
   }
   return placed
+}
+
+/** True when a label would lie over another label or over another area's point: a phone, or many areas close together. */
+export function labelsCollide(placed: readonly PlacedLabel[], sizes: Sizes): boolean {
+  return placed.some((item) => {
+    const size = sizes[item.id]
+    if (!size) return false
+    const over = (at: Point, width: number, height: number) =>
+      Math.abs(at.x - item.label.x) < (size.width + width) / 2 && Math.abs(at.y - item.label.y) < (size.height + height) / 2
+    return placed.some((other) => {
+      const { width, height } = sizes[other.id] ?? { width: 0, height: 0 }
+      return other !== item && (over(other.marker, 0, 0) || over(other.label, width, height))
+    })
+  })
 }
 
 /**

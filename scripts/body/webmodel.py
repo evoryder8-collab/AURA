@@ -6,11 +6,13 @@ into the atlas and the light mesh's normal map is the dense normal expressed in 
 
 import bpy
 import numpy as np
+from mathutils.kdtree import KDTree
 
 from dress import CLOTH, FABRIC, HAIR, SKIN, Part, distance_to, edges_of, normals, smooth, smoothstep
 
 SIZE = 2048
-TRIANGLES = {"skin": 38000, "fabric": 5200, "hair": 7000, "bun": 4200}
+TRIANGLES = {"skin": 38000, "fabric": 5200, "hair": 13000, "bun": 4200}
+HEM = 0.0004              # vertices this close to a garment's outline belong to its rounded edge
 SEAM_ERROR, SEAM_STEP = 0.0004, 0.022       # metres a seam may move, and its longest edge
 AO_NEAR, AO_FAR = (0.045, 0.55), (0.28, 0.62)       # (distance in metres, strength)
 
@@ -83,18 +85,17 @@ def occlusion(dense):
     E = edges_of(dense["T"])
     out = smooth(out[:, None], E, 3)                              # sampling noise
     # Where one surface dives under another the vertices beneath are black. Carry the open surface's value across,
-    # then lay a clean contact shadow beside the cloth.
+    # then lay a faint, wide shade beside the cloth.
     skin, hair = dense["kind"] == SKIN, dense["kind"] == HAIR
-    rim = lambda kind: dense["V"][(dense["kind"] == kind) & (dense["edge"] < 1e-6)]  # noqa: E731
+    near = lambda kind, reach: dense["V"][(dense["kind"] == kind) & (dense["edge"] < reach)]  # noqa: E731
     cloth, line = np.full(len(out), 1.0), np.full(len(out), 1.0)
-    cloth[skin] = distance_to(rim(FABRIC), dense["V"][skin], 0.02)
-    line[skin] = distance_to(rim(HAIR), dense["V"][skin], 0.02)
+    cloth[skin] = distance_to(near(FABRIC, 0.012), dense["V"][skin], 0.03)
+    line[skin] = distance_to(near(HAIR, 1e-6), dense["V"][skin], 0.03)
     line[hair] = dense["edge"][hair]
     under = np.minimum(cloth, line) < 0.0065
     out[under] = out[~under].mean()
     out = smooth(out, E, 160, under.astype(float), 1.0)[:, 0]
-    beside = np.sqrt(np.maximum(cloth ** 2 - CLOTH ** 2, 0))
-    return out * (1 - 0.42 * np.exp(-beside / 0.0032))
+    return out * (1 - 0.16 * np.exp(-np.maximum(cloth - CLOTH, 0) / 0.007))
 
 
 # ------------------------------------------------------------------ light mesh
@@ -177,8 +178,9 @@ def decimate(part, target, name):
     ob = mesh_object(part.V, part.T, name, part.UV)
     me = ob.data
     ob.vertex_groups.new(name="free").add(np.setdiff1d(np.arange(len(part.V)), seam).tolist(), 1.0, "REPLACE")
-    for i in range(4):
-        me.attributes.new(f"limb{i}", "FLOAT", "POINT").data.foreach_set("value", part.limb[:, i].astype(np.float32))
+    channels = np.column_stack([part.limb, part.edge]).astype(np.float32)
+    for i, channel in enumerate(channels.T):
+        me.attributes.new(f"channel{i}", "FLOAT", "POINT").data.foreach_set("value", np.ascontiguousarray(channel))
     mod = ob.modifiers.new("dec", "DECIMATE")
     mod.ratio, mod.use_collapse_triangulate = min(1.0, target / len(part.T)), True
     mod.vertex_group, mod.vertex_group_factor = "free", 1e-6        # weight 0 pins a vertex
@@ -186,16 +188,16 @@ def decimate(part, target, name):
     n, f = len(out.vertices), len(out.polygons)
     assert len(out.loops) == 3 * f
     print(f"  {name}: {f} triangles, {len(seam)} on seams")
-    V, T, UV, limb = np.empty(n * 3), np.empty(3 * f, np.int64), np.empty(6 * f), np.empty((n, 4))
+    V, T, UV, channels = np.empty(n * 3), np.empty(3 * f, np.int64), np.empty(6 * f), np.empty((n, 5))
     out.vertices.foreach_get("co", V)
     out.loops.foreach_get("vertex_index", T)
     out.uv_layers[0].data.foreach_get("uv", UV)
     col = np.empty(n)
-    for i in range(4):
-        out.attributes[f"limb{i}"].data.foreach_get("value", col)
-        limb[:, i] = col
+    for i in range(5):
+        out.attributes[f"channel{i}"].data.foreach_get("value", col)
+        channels[:, i] = col
     bpy.data.objects.remove(ob)
-    return Part(V.reshape(-1, 3), T.reshape(-1, 3), UV.reshape(-1, 3, 2), part.kind, limb)
+    return Part(V.reshape(-1, 3), T.reshape(-1, 3), UV.reshape(-1, 3, 2), part.kind, channels[:, :4], channels[:, 4])
 
 
 def unweld(part):
@@ -205,7 +207,8 @@ def unweld(part):
     _, first, inverse = np.unique(key, axis=0, return_index=True, return_inverse=True)
     v = part.T.ravel()[first]
     return dict(V=part.V[v], N=N[v], UV=np.round(part.UV.reshape(-1, 2)[first] * 65535) / 65535, limb=part.limb[v],
-                T=inverse.reshape(-1, 3), kind=np.full(len(v), part.kind))
+                T=inverse.reshape(-1, 3), kind=np.full(len(v), part.kind),
+                hem=((part.kind == FABRIC) & (part.edge < HEM))[v])
 
 
 def tangents(m):
@@ -236,7 +239,7 @@ def tangents(m):
 
 def merge(meshes):
     off = np.cumsum([0] + [len(m["V"]) for m in meshes])
-    out = {k: np.concatenate([m[k] for m in meshes]) for k in ("V", "N", "UV", "limb", "kind")}
+    out = {k: np.concatenate([m[k] for m in meshes]) for k in ("V", "N", "UV", "limb", "kind", "hem")}
     out["T"] = np.concatenate([m["T"] + o for m, o in zip(meshes, off)])
     return out
 
@@ -309,8 +312,9 @@ def grow(image, mask, steps):
 # ------------------------------------------------------------------ painted detail
 
 
+HAIR_ROOTS = 0.0065       # metres over which the hair turns away from the skin
 HAIR_FADE = {"female": 0.010, "male": 0.014}       # metres over which the hairline comes in
-BROW = {"female": 0.62, "male": 0.74}
+BROW = {"female": (0.62, 0.0040, 0.0105), "male": (0.80, 0.0052, 0.0070)}       # strength, half thickness, arch
 
 
 def pigment(P, kind, edge, lash, marks, flow, in_bun):
@@ -320,25 +324,37 @@ def pigment(P, kind, edge, lash, marks, flow, in_bun):
     fade = HAIR_FADE[flow.figure]
     near = np.abs(edge) < 3 * fade
     grown = (edge > 0).astype(float)
-    grown[near] = smoothstep(-0.25, 1.0, edge[near] / fade + 0.45 * flow.streaks(P[near]))
+    grown[near] = smoothstep(-0.45, 0.75, edge[near] / fade + 0.45 * flow.streaks(P[near]))
     if kind == HAIR:
         return np.where(in_bun, 1.0, grown)
     eye = marks["eye"]
     x, z = np.abs(P[:, 0]), P[:, 2] - eye[2]
     t = (x - 0.0125) / 0.043                             # 0 at the nose, 1 at the temple end of the brow
-    line = 0.0165 + 0.0105 * np.sin(np.clip(t, 0, 1) * 2.1) - 0.0035 * np.clip(t, 0, 1) ** 2
-    half = 0.0040 * np.clip(1.15 - 0.80 * t, 0.12, 1)
+    strength, half, arch = BROW[flow.figure]
+    line = 0.0165 + arch * np.sin(np.clip(t, 0, 1) * 2.1) - 0.0035 * np.clip(t, 0, 1) ** 2
+    half = half * np.clip(1.15 - 0.80 * t, 0.12, 1)
     brow = np.exp(-(((z - line) / half) ** 2)) * smoothstep(-0.16, 0.20, t) * (1 - smoothstep(0.80, 1.10, t)) * (P[:, 1] < -0.06)
-    return np.maximum.reduce([grown, BROW[flow.figure] * brow, 0.62 * lash])
+    return np.maximum.reduce([grown, strength * brow, 0.62 * lash])
 
 
-def seam_line(edge):
-    """A stitched line a finger's width inside every garment hem."""
-    return np.exp(-(((edge - 0.0115) / 0.0009) ** 2))
+def seat_hair(dense):
+    """At the hairline the hair takes the normal and occlusion of the skin it leaves, so no line shows where they cross."""
+    skin = np.nonzero(dense["kind"] == SKIN)[0]
+    skin = skin[np.abs(dense["edge"][skin]) < 0.02]
+    root = np.nonzero((dense["kind"] == HAIR) & (dense["edge"] < HAIR_ROOTS))[0]
+    tree = KDTree(len(skin))
+    for i, p in enumerate(dense["V"][skin]):
+        tree.insert(p, i)
+    tree.balance()
+    under = skin[[tree.find(p)[1] for p in dense["V"][root]]]
+    own = smoothstep(0.35, 1.0, dense["edge"][root] / HAIR_ROOTS)[:, None]
+    N = own * dense["N"][root] + (1 - own) * dense["N"][under]
+    dense["N"][root] = N / np.linalg.norm(N, axis=1, keepdims=True)
+    dense["ao"][root] = own[:, 0] * dense["ao"][root] + (1 - own[:, 0]) * dense["ao"][under]
 
 
 def dense_layer(dense, kind, marks, flow, bun_from):
-    """Per texel of one kind of surface: normal (3), occlusion, hair pigment, garment seam."""
+    """Per texel of one kind of surface: normal (3), occlusion, hair pigment."""
     T = dense["T"][dense["kind"][dense["T"][:, 0]] == kind]
     owner, bary = rasterise(dense["UV"][dense["kind"][dense["T"][:, 0]] == kind], SIZE)
     mask, vals = sample(np.column_stack([dense["N"], dense["V"], dense["ao"], dense["edge"], dense["lash"]]), T, owner, bary)
@@ -354,21 +370,21 @@ def dense_layer(dense, kind, marks, flow, bun_from):
         slope -= (slope * n[cap]).sum(1, keepdims=True) * n[cap]
         n[cap] -= slope * smoothstep(0.0, 0.010, edge[cap])[:, None]
         n /= np.linalg.norm(n, axis=1, keepdims=True)
-    seam = seam_line(edge) if kind == FABRIC else np.zeros(len(P))
-    field = np.zeros((SIZE, SIZE, 6), np.float32)
-    field[mask] = np.column_stack([n, ao, pigment(P, kind, edge, lash, marks, flow, in_bun), seam])
+    field = np.zeros((SIZE, SIZE, 5), np.float32)
+    field[mask] = np.column_stack([n, ao, pigment(P, kind, edge, lash, marks, flow, in_bun)])
     return grow(field, mask, 3)
 
 
 def textures(dense, light, marks, flow, bun_from):
-    """Tangent-space normal map and the data map (R occlusion, G hair pigment, B garment seam).
+    """Tangent-space normal map and the data map (R occlusion, G hair pigment).
 
     Under a hem the skin runs on below the cloth in the same place of the atlas, so each kind of surface is
     baked on its own and laid over the one below, one texel past its edge."""
     dense["N"] = normals(dense["V"], dense["T"])
+    seat_hair(dense)
     B = np.cross(light["N"], light["tangent"]) * light["hand"][:, None]
     B /= np.maximum(np.linalg.norm(B, axis=1), 1e-9)[:, None]
-    image, done = np.zeros((SIZE, SIZE, 6), np.float32), np.zeros((SIZE, SIZE), bool)
+    image, done = np.zeros((SIZE, SIZE, 5), np.float32), np.zeros((SIZE, SIZE), bool)
     for kind in (SKIN, FABRIC, HAIR):
         field = dense_layer(dense, kind, marks, flow, bun_from)
         T = light["T"][light["kind"][light["T"][:, 0]] == kind]
@@ -387,7 +403,7 @@ def textures(dense, light, marks, flow, bun_from):
         done |= wide
     image = grow(image, done, 8)
     image[..., :3] /= np.maximum(np.linalg.norm(image[..., :3], axis=2, keepdims=True), 1e-6)
-    return image[..., :3], image[..., 3:]
+    return image[..., :3], np.pad(image[..., 3:], ((0, 0), (0, 0), (0, 1)))
 
 
 def build(parts, marks, flow):

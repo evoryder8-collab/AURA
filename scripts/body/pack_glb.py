@@ -5,8 +5,9 @@ orthographic frames of the figure's pictures to public/body/<figure>/views.json 
 
 One mesh, one material. Attributes use the integer formats of KHR_mesh_quantization, which three.js
 GLTFLoader reads without a decoder. `_BODY` holds, per vertex, the signed arm weight (left +, right -),
-the signed leg weight and whether the vertex is cloth. Textures: a tangent-space normal map, and a data
-map with occlusion (R), hair pigment (G) and garment seam (B).
+the signed leg weight, whether the vertex is cloth, and whether it is on the
+rounded edge of a garment, which has no room of its own in the textures. Textures: a tangent-space normal map, and a data
+map with occlusion (R) and hair pigment (G).
 """
 
 import io
@@ -61,7 +62,7 @@ def pack(work, figure):
     signed = lambda a: np.clip(np.round(a * 127), -127, 127).astype("<i1")  # noqa: E731
     pad = lambda a: np.column_stack([a, np.zeros(len(a), a.dtype)])  # noqa: E731
     limb = m["limb"]
-    body = np.stack([limb[:, 0] - limb[:, 1], limb[:, 2] - limb[:, 3], (m["kind"] == 1).astype(float), np.zeros(len(limb))], 1)
+    body = np.stack([limb[:, 0] - limb[:, 1], limb[:, 2] - limb[:, 3], (m["kind"] == 1).astype(float), m["hem"].astype(float)], 1)
     uv = np.stack([m["UV"][:, 0], 1 - m["UV"][:, 1]], 1)
     index = m["T"].astype("<u2" if len(position) < 65536 else "<u4").ravel()
     views, accessors, blob = [], [], bytearray()

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clearOfLabels, layoutLabels } from './layout'
+import { clearOfLabels, labelsCollide, layoutLabels, type PlacedLabel } from './layout'
 
 describe('body label layout', () => {
   const bounds = { width: 800, height: 600, marginX: 60, marginY: 30 }
@@ -149,5 +149,24 @@ describe('side letters', () => {
     const moved = clearOfLabels({ x: 374, y: 30 }, head, [high], stage)
     expect(moved.y).toBeGreaterThan(high.y + high.height / 2)
     expect(moved.y).toBeLessThan(stage.height)
+  })
+})
+
+describe('labels that do not fit', () => {
+  const at = (id: string, markerX: number, labelX: number, y = 100): PlacedLabel => ({ id, marker: { x: markerX, y: y - 40 }, label: { x: labelX, y }, side: 1 })
+  const sizes = { a: { width: 180, height: 30 }, b: { width: 180, height: 30 } }
+
+  it('are found when two long names meet in the middle of a phone', () => {
+    expect(labelsCollide([at('a', 160, 96), at('b', 194, 258)], sizes)).toBe(true)
+    expect(labelsCollide([at('a', 160, 96), at('b', 194, 300)], sizes)).toBe(false)
+  })
+
+  it('are found when a label hides the point of another area', () => {
+    expect(labelsCollide([at('a', 160, 96), at('b', 120, 400, 145)], sizes)).toBe(true)
+  })
+
+  it('never judges a single label, or one that is not measured yet', () => {
+    expect(labelsCollide([at('a', 96, 96, 40)], sizes)).toBe(false)
+    expect(labelsCollide([at('a', 160, 96), at('b', 194, 100)], {})).toBe(false)
   })
 })

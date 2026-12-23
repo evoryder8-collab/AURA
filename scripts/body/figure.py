@@ -28,7 +28,7 @@ LID_LOOP = [7941, 6715, 6708, 7287, 6712, 6709, 6710, 6711, 7627, 6713, 7902, 67
 LID_MEET = 0.10           # closed-lid line, as a fraction from the lower margin up to the upper one
 LID_RADIUS = 0.0125       # lids rest on a dome this far from the eye centre
 LID_PIVOT = 0.008
-LID_SMOOTH = 70
+LID_SMOOTH = {"female": 70, "male": 320}       # his sculpt has deeper lid folds
 RELIEF_BACK, RELIEF_FRONT = 1.1, 0.45      # how much the sculpted muscle relief is raised, 0 = as sculpted
 
 
@@ -292,16 +292,31 @@ def vertex_normals(V, F):
     return out / np.maximum(np.linalg.norm(out, axis=1), 1e-20)[:, None]
 
 
-def deepen(V, F, E, marks, hand):
+def deepen(V, F, E, limb, marks):
     """Raises the sculpted muscle relief (forms a few centimetres wide) so blades, spine groove, trapezius and
     calves read at phone size. Strongest on the back; head, hands and feet keep their own shape."""
     N = vertex_normals(V, F)
+    hand = (limb[:, 0] + limb[:, 1]) * np.clip((marks["wrist"][2] + 0.03 - V[:, 2]) / 0.06, 0, 1)
     form = ((V - spread(V, V, E, 0.018)) * N).sum(1, keepdims=True)
     form = np.clip(form - spread(form, V, E, 0.030), -0.006, 0.006)[:, 0]
     ramp = lambda a, b, x: np.clip((x - a) / (b - a), 0, 1)  # noqa: E731
-    where = ramp(marks["eye"][2] - 0.13, marks["eye"][2] - 0.19, V[:, 2]) * ramp(0.05, 0.14, V[:, 2]) * (1 - np.clip(hand * 1.5, 0, 1))
+    where = ramp(marks["eye"][2] - 0.13, marks["eye"][2] - 0.19, V[:, 2]) * ramp(0.05, 0.14, V[:, 2]) * (1 - hand)
     gain = RELIEF_FRONT + (RELIEF_BACK - RELIEF_FRONT) * ramp(-0.35, 0.35, N[:, 1])
     return V + N * (form * gain * where)[:, None]
+
+
+def plain_chest(V, F, E):
+    """Smooths the nipples into the chest: on each side, the sharpest small bump of the front of the chest."""
+    form = ((V - relax(V, E, 25)) * vertex_normals(V, F)).sum(1)
+    height = V[:, 2] / V[:, 2].max()
+    for side in (1, -1):
+        x = V[:, 0] * side
+        chest = np.nonzero((x > 0.05) & (x < 0.15) & (height > 0.66) & (height < 0.78) & (V[:, 1] < 0))[0]
+        tip = V[chest[form[chest].argmax()]]
+        reach = np.clip(1.6 - np.linalg.norm(V - tip, axis=1) / 0.016, 0, 1)[:, None]
+        for _ in range(260):
+            V = V + 0.6 * reach * (neighbour_mean(V, E, len(V)) - V)
+    return V
 
 
 def load(figure, level):
@@ -362,7 +377,7 @@ def load(figure, level):
     free = np.ones(len(V))
     free[margins] = 0               # the margins stay together while the lids are smoothed
     soft = (np.clip(lids * 1.5, 0, 1) * free)[:, None]
-    for _ in range(LID_SMOOTH):
+    for _ in range(LID_SMOOTH[figure]):
         V += soft * 0.5 * (neighbour_mean(V, E, len(V)) - V)
 
     scale_rot, shift = atlas                # one similarity per island: into a single 0..1 square
@@ -378,8 +393,8 @@ def load(figure, level):
     for k, v in posed.items():
         posed[k] = v - (np.array([0, 0, floor]) if isinstance(v, np.ndarray) else floor)
     posed["eye"] = centres[0] - [0, 0, floor]
-    P = deepen(P, F, E, posed, Wd[:, names.index("hand.L")] + Wd[:, names.index("hand.R")])
     limb = np.stack([sum(Wd[:, names.index(f"{b}.{s}")] for b in part) for part in (("arm", "forearm", "hand"), ("thigh", "shin", "foot")) for s in "LR"], 1)
+    P = deepen(plain_chest(P, F, E), F, E, limb, posed)
     return dict(V=P, F=F, UV=UV, island=island, limb=limb, lash=lash, marks=posed, bun_uv=(scale_rot[-1], shift[-1]))
 
 

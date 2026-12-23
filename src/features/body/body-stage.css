@@ -120,6 +120,11 @@
   white-space: nowrap;
 }
 
+/* No room for labels: kept in place, unseen, to notice when they fit again. */
+.body-label.is-measured-only {
+  visibility: hidden;
+}
+
 .body-label b {
   display: grid;
   place-items: center;
@@ -171,12 +176,12 @@
   color: var(--text-dim);
 }
 
-/* Labels listed elsewhere: the point itself carries its score */
+/* The areas are listed beside the figure: the heart of the heat carries the score. */
 .body-stage .body-dot--score {
-  --dot: 28px;
+  --dot: 34px;
   display: grid;
   place-items: center;
-  background: var(--pain);
+  background: radial-gradient(closest-side, var(--pain) 52%, transparent);
   color: #12101a;
   font-size: 16px;
   font-weight: 750;
@@ -184,6 +189,7 @@
 }
 
 .body-stage .body-dot--score.is-hidden-side {
+  --dot: 26px;
   background: rgba(9, 12, 29, 0.82);
   color: var(--text);
 }

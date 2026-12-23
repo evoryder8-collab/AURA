@@ -20,7 +20,7 @@ SHORTS = {
 # A racer-back sports top: a band, and straps given as (x, z) paths from the band over the shoulder. The back
 # strap runs between the shoulder blades, so both blades stay bare.
 TOP = {"female": dict(
-    upper=(1.250, 1.222, 1.176), lower=(1.096, 1.098, 1.112), soften=320, tent=900,
+    upper=(1.250, 1.206, 1.172), lower=(1.096, 1.098, 1.112), soften=320, tent=900,
     front=((0.086, 1.235), (0.083, 1.300), (0.077, 1.360), (0.076, 1.395)),
     back=((0.076, 1.395), (0.072, 1.366), (0.050, 1.325), (0.018, 1.275), (0.0, 1.225), (0.0, 1.160)), half_width=0.0165)}
 # Hairline height above the eyes by direction round the head, degrees from straight ahead (0) to the nape (180).
@@ -28,10 +28,10 @@ HAIRLINE = {
     "female": dict(at=[0, 18, 36, 52, 64, 76, 90, 106, 122, 140, 160, 180],
                    z=[0.066, 0.065, 0.058, 0.044, 0.026, 0.004, 0.006, 0.000, -0.030, -0.052, -0.058, -0.060]),
     "male": dict(at=[0, 12, 24, 36, 47, 57, 66, 74, 82, 93, 106, 122, 140, 160, 180],
-                 z=[0.066, 0.067, 0.065, 0.057, 0.043, 0.026, 0.008, -0.012, -0.026, -0.006, -0.004, -0.030, -0.048, -0.052, -0.052]),
+                 z=[0.070, 0.072, 0.075, 0.075, 0.068, 0.052, 0.030, 0.006, -0.014, -0.002, 0.000, -0.026, -0.042, -0.046, -0.046]),
 }
 HAIR_ROOT = 0.0005        # the hair starts this far under the skin, so the hairline has no edge
-HAIR_LIFT = {"female": (0.0095, 0.050), "male": (0.0078, 0.045)}      # full thickness, and how far from the hairline it takes to build
+HAIR_LIFT = {"female": (0.0095, 0.050), "male": (0.0072, 0.050)}      # full thickness, and how far from the hairline it takes to build
 
 
 def smoothstep(a, b, x):
@@ -249,7 +249,7 @@ def top_sdf(V, limb, marks, figure):
     behind = smoothstep(-0.02, 0.03, V[:, 1])
     strap = path_distance(x, z, c["front"]) * (1 - behind) + path_distance(x, z, c["back"]) * behind - c["half_width"]
     arm = (limb[:, 0] + limb[:, 1] - 0.45) * 0.2
-    return -smooth_union(-smooth_union(strap, band, 0.045), -arm, 0.02)        # a rounded armhole
+    return np.maximum(smooth_union(strap, band, 0.045), arm)
 
 
 # ------------------------------------------------------------------ hair
@@ -278,12 +278,15 @@ class Flow:
         self.centre = np.array([0.0, -0.045, eye[2] + 0.02])
         if figure == "female":
             pole = np.array([0.0, 0.060, eye[2] - 0.016])
-            self.layers = [(40, 0.10, 0.0012), (104, 0.07, 0.0007)]       # strands round the head, wander length, depth
-            self.fine = [(230, 0.05, 0.00020), (420, 0.04, 0.00010)]
+            # Strands round the head, wander length, depth. Only `layers` is in the mesh, so the outline of the head stays round.
+            self.layers = [(40, 0.10, 0.0004), (104, 0.07, 0.0002)]
+            self.fine = [(230, 0.05, 0.00020), (420, 0.04, 0.00010), (40, 0.10, 0.0008), (104, 0.07, 0.0005)]
+            self.wisps = (0.020, 0.012)       # length of the uneven strands at the hairline
         else:
             pole = np.array([0.012, 0.030, eye[2] + 0.085])
-            self.layers = [(38, 0.030, 0.0007), (84, 0.020, 0.0006)]
-            self.fine = [(170, 0.014, 0.00034), (320, 0.010, 0.00018)]
+            self.layers = [(38, 0.030, 0.0002), (84, 0.020, 0.0002)]
+            self.fine = [(170, 0.014, 0.00030), (320, 0.010, 0.00018), (38, 0.030, 0.0004), (84, 0.020, 0.0003)]
+            self.wisps = (0.006, 0.004)
         d = pole - self.centre
         self.pole = d / np.linalg.norm(d)
         self.a = np.cross(self.pole, [1.0, 0, 0])
@@ -315,8 +318,7 @@ class Flow:
     def streaks(self, P):
         """-1..1 along the strands: thins the hair out unevenly at the hairline."""
         _, psi, along = self.polar(P)
-        (a, *_), (b, *_) = self.fine
-        return 0.6 * value_noise(self.tables[a], psi * a, along / 0.02) + 0.6 * value_noise(self.tables[b], psi * b, along / 0.012)
+        return sum(0.6 * value_noise(self.tables[n], psi * n, along / length) for (n, *_), length in zip(self.fine, self.wisps))
 
     def fringe(self, P):
         """Small irregularity of the hairline, so it is never a compass-drawn curve."""
@@ -352,7 +354,7 @@ def hair_cap(skin, marks, figure, ear, flow):
     lift = -HAIR_ROOT + (full + HAIR_ROOT) * np.sin(t * np.pi / 2) * smoothstep(0, 0.32, t)       # leaves the skin without a step
     if figure == "male":        # tapered sides and nape
         up = (base[:, 2] - marks["eye"][2]) / 0.1
-        lift = np.minimum(lift, lift * (0.38 + 0.62 * smoothstep(0.05, 0.75, up)))
+        lift = np.minimum(lift, lift * (0.22 + 0.78 * smoothstep(0.25, 1.05, up)))
     groove = flow.height(base, False) * smoothstep(0.002, 0.016, h.edge)
     h.V, h.kind = base + N * (lift + groove)[:, None], HAIR
     return h
@@ -428,10 +430,12 @@ def dress(fig, figure):
     marks = fig["marks"]
     head = skin.V[skin.V[:, 2] > marks["eye"][2] - 0.08]
     flow = Flow(figure, marks)
-    sdfs = [shorts_sdf(skin.V, skin.limb, marks, figure)]
+    E = edges_of(skin.T)
+    outline = lambda sdf: smooth(sdf[:, None], E, 60)[:, 0]  # noqa: E731   rounds corners and evens out every hem
+    sdfs = [outline(shorts_sdf(skin.V, skin.limb, marks, figure))]
     parts = [garment(skin, sdfs[0], SHORTS[figure])]
     if figure in TOP:
-        sdfs.append(top_sdf(skin.V, skin.limb, marks, figure))
+        sdfs.append(outline(top_sdf(skin.V, skin.limb, marks, figure)))
         parts.append(garment(skin, sdfs[1], TOP[figure]))
     sdfs.append(hairline_sdf(skin.V, marks, figure, ear, flow))
     parts.append(hair_cap(skin, marks, figure, ear, flow))

@@ -19,11 +19,13 @@ out vec3 vTangentR;
 out vec3 vBitangentR;
 out vec3 vSurface;
 out vec2 vMap;
-out vec3 vBody;
+out vec4 vBody;
+out float vAcross;
 void main() {
   vPos = position;
   vMap = uv;
-  vBody = body.xyz;
+  vBody = body;
+  vAcross = (uTurn * position).x;
   vSurface = normal;
   vNormalR = uTurn * normal;
   vTangentR = uTurn * tangent.xyz;
@@ -39,7 +41,8 @@ in vec3 vTangentR;
 in vec3 vBitangentR;
 in vec3 vSurface;
 in vec2 vMap;
-in vec3 vBody;
+in vec4 vBody;      // arm, leg, cloth, rounded garment edge
+in float vAcross;   // metres from the figure's middle, towards the cool light
 uniform sampler2D uNormalMap;
 uniform sampler2D uDataMap;
 uniform int uCount;
@@ -59,8 +62,6 @@ const vec3 HAIR = vec3(0.036, 0.022, 0.018);
 
 const vec3 KEY = normalize(vec3(-0.64, 0.66, 0.44));
 const vec3 FILL = normalize(vec3(0.55, 0.05, 0.80));
-const vec3 RIM_COOL = normalize(vec3(0.92, 0.28, -0.40));
-const vec3 RIM_WARM = normalize(vec3(-0.92, 0.12, -0.46));
 
 // Light bleeds past the terminator, red furthest: the cheap half of subsurface scattering.
 vec3 wrapped(float nl, vec3 wrap) {
@@ -92,12 +93,13 @@ vec3 film(vec3 c) {
 
 void main() {
   vec3 map = texture(uNormalMap, vMap).xyz * 2.0 - 1.0;
-  vec3 n = normalize(mat3(normalize(vTangentR), normalize(vBitangentR), normalize(vNormalR)) * map);
-  vec3 data = texture(uDataMap, vMap).rgb;
+  vec3 smoothN = normalize(vNormalR);
+  vec3 n = normalize(mix(mat3(normalize(vTangentR), normalize(vBitangentR), smoothN) * map, smoothN, vBody.w));
+  vec2 data = texture(uDataMap, vMap).rg;
   float cloth = step(0.5, vBody.z);
   float hair = data.g * (1.0 - cloth);
   float skin = (1.0 - cloth) * (1.0 - hair);
-  float ao = data.r;
+  float ao = mix(data.r, 0.85, vBody.w);
 
   vec3 base = mix(mix(SKIN, HAIR, hair), CLOTH, cloth);
   vec3 wrap = mix(vec3(0.12), vec3(0.30, 0.13, 0.07), skin);
@@ -107,14 +109,15 @@ void main() {
   float reach = smoothstep(0.05, 0.85, ao);
 
   vec3 light = wrapped(dot(n, KEY), wrap) * vec3(1.00, 0.89, 0.76) * 1.58 * mix(0.3, 1.0, reach);
-  light += wrapped(dot(n, FILL), wrap) * vec3(0.55, 0.62, 0.82) * 0.20 * reach;
-  light += mix(vec3(0.050, 0.040, 0.060), vec3(0.125, 0.130, 0.180), n.y * 0.5 + 0.5) * open;
+  light += wrapped(dot(n, FILL), wrap) * vec3(0.74, 0.62, 0.62) * 0.20 * reach;
+  light += mix(vec3(0.062, 0.042, 0.046), vec3(0.160, 0.130, 0.140), n.y * 0.5 + 0.5) * open;
   vec3 color = base * light * open;
 
   float turned = 1.0 - clamp(n.z, 0.0, 1.0);
-  float edge = pow(turned, 2.6);
-  vec3 rimCool = vec3(0.22, 0.86, 0.80) * (wrapped(dot(n, RIM_COOL), vec3(0.15)) * 1.00 + edge * smoothstep(-0.2, 0.9, n.x) * 0.50);
-  vec3 rimWarm = vec3(0.74, 0.50, 0.98) * (wrapped(dot(n, RIM_WARM), vec3(0.12)) * 0.60 + edge * smoothstep(-0.2, 0.9, -n.x) * 0.34);
+  // Coloured light only along the outer outline: inside the body it would read as a bruise.
+  float outline = smoothstep(0.30, 0.95, turned);
+  vec3 rimCool = vec3(0.26, 0.84, 0.80) * outline * smoothstep(0.0, 0.8, n.x) * smoothstep(0.0, 0.07, vAcross) * 0.95;
+  vec3 rimWarm = vec3(0.86, 0.56, 0.86) * outline * smoothstep(0.0, 0.8, -n.x) * smoothstep(0.0, 0.07, -vAcross) * 0.62;
   color += (rimCool + rimWarm) * mix(mix(base, vec3(0.30), 0.40), vec3(0.075), cloth) * mix(0.2, 1.0, reach);
 
   // Satin skin and hair catch two tall softboxes; the knit is matte and only lifts where it turns away.
@@ -123,11 +126,10 @@ void main() {
   float shine = mix(0.034, 0.070, hair);
   float fresnel = shine + (1.0 - shine) * pow(turned, 5.0) * 0.45;
   vec3 mirror = vec3(1.00, 0.90, 0.80) * softbox(r, -1.05, 0.34, 0.70) * 1.35
-              + vec3(0.62, 0.86, 1.00) * softbox(r, 1.45, 0.20, 0.55) * 0.80;
+              + vec3(0.92, 0.88, 0.90) * softbox(r, 1.45, 0.20, 0.55) * 0.55;
   color += mirror * fresnel * reach * bare;
   color += vec3(1.00, 0.91, 0.82) * gloss(n, KEY, mix(0.50, 0.42, hair)) * 0.46 * reach * bare;
   color += cloth * vec3(0.10, 0.15, 0.30) * pow(turned, 1.8) * 0.34 * reach;
-  color *= 1.0 - 0.30 * cloth * data.b;
 
   // Pain: every area is a soft pool on its own side of its own limb, glowing from inside the surface. A higher
   // score has a fuller, brighter heart, so it reads as hotter and not only as wider.

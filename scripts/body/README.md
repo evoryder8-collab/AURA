@@ -4,7 +4,7 @@ These scripts build the two figures, `female` and `male`, that Session Mode, the
 
 | Output (per figure) | What it is |
 | --- | --- |
-| `public/models/body-<figure>.glb` | Web model, about 1.9 MB: one mesh of roughly 60,000 triangles, a tangent-space normal map and a data map (occlusion in red, hair in green, garment stitching in blue). Integer vertex formats (`KHR_mesh_quantization`), so three.js `GLTFLoader` reads it without a decoder. |
+| `public/models/body-<figure>.glb` | Web model, about 1.9 MB: one mesh of roughly 60,000 triangles, a tangent-space normal map and a data map (occlusion in red, hair in green). Integer vertex formats (`KHR_mesh_quantization`), so three.js `GLTFLoader` reads it without a decoder. |
 | `src/features/body/anchors-<figure>.json` | 41 pain-marker anchors, ray-cast onto the exported mesh. |
 | `public/body/<figure>/front.png`, `back.png` | Pictures for the printed report: 1240 × 3000 px, transparent, light, clear on white paper. |
 | `public/body/<figure>/front.webp`, `back.webp` | Pictures lit exactly like the live figure, 1200 px tall, transparent. Used for thumbnails, while the model loads and when WebGL is unavailable. |
@@ -23,7 +23,7 @@ Garments and hair are made by these scripts. `public/models/CREDITS.md` credits 
 
 1. **Body** (`figure.py`): evaluates the sculpt at multires level 3 (about 677,000 vertices); computes bone-heat weights for a small skeleton fitted to the mesh; brings the arms to about 15 degrees from vertical with the hands clear of the thighs; gathers the fingers; closes the eyelids and removes the eye sockets; raises the sculpted muscle relief (`RELIEF_BACK`, `RELIEF_FRONT`), leaving the head, hands and feet as sculpted; packs all UV islands into one atlas.
 2. **Garments and hair** (`dress.py`): each piece is cut from the body along a smooth signed distance, so its edge is a curve and not a row of mesh faces. Cloth is a taut membrane over a softened body, 2.4 mm thick with a rounded hem. Hair rises out of the skin at the hairline with grooves along the strands; hers ends in a low twisted bun.
-3. **Web model** (`webmodel.py`): bakes occlusion in Cycles, decimates every piece with its UV seams pinned, and bakes normals, occlusion, hair tone, brows, lash line and stitching from the dense surface. Skin, cloth and hair are baked separately and overlaid, so nothing bleeds across a hem.
+3. **Web model** (`webmodel.py`): bakes occlusion in Cycles, decimates every piece with its UV seams pinned, and bakes normals, occlusion, hair tone, brows and lash line from the dense surface. Skin, cloth and hair are baked separately and overlaid, so nothing bleeds across a hem.
 4. **Anchors** (`anchors.py`): places each region from body landmarks and ray-casts it onto the exported mesh.
 5. **Packing** (`pack_glb.py`): writes the GLB and `views.json`.
 6. **Pictures** (`render_views.mjs`, `print_view.js`): renders the stills in a browser, with the app's own runtime for the `.webp` files.
@@ -52,7 +52,7 @@ Built with Blender 5.3 (Cycles on Metal) and Python 3 with numpy and Pillow. Ste
 ## Conventions the app relies on
 
 - glTF axes: **+Y up, feet at y = 0, metres, the figure faces +Z, anatomical left is +X**, centred on x = 0.
-- `_BODY` vertex attribute: signed arm weight (left positive), signed leg weight, cloth flag. The shader uses the first two to keep heat on its own limb.
+- `_BODY` vertex attribute: signed arm weight (left positive), signed leg weight, cloth flag, garment-edge flag. The shader uses the first two to keep heat on its own limb.
 - `views.json`: `left`/`right` are the model x at the picture's left/right edge and `bottom`/`top` the model y at its bottom/top edge, so for both views
   `imageX = (x - left) / (right - left) * width` and `imageY = (top - y) / (top - bottom) * height`, with (0, 0) at the top-left corner.
   Front (seen from +Z): `left < right`, so anatomical left is on the picture's right. Back: `left > right`.

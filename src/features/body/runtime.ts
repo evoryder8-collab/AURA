@@ -1,7 +1,7 @@
 import { Group, Mesh, OrthographicCamera, Raycaster, Scene, Vector2, Vector3 } from 'three'
 import type { BodyFigure, TableRotation } from '@/domain/care'
 import { BODY_ANCHORS, anchorFor, anchorVisible, nearestAnchor, type BodyAnchor, type FigureFace, type Vec3 } from './anchors'
-import { painRgb } from './colors'
+import { painRamp } from '@/components/ui/pain'
 import { placeFigure, type Room } from './projection'
 import { acquireGpu } from './gpu'
 import { MAX_SPOTS, easeHeat, heatIntensity, heatRadius, type HeatMarker, type HeatSpot } from './heat'
@@ -182,8 +182,7 @@ export async function createBodyRuntime(
       uniforms.uSpot.value[index]?.set(...anchor.position, radius)
       uniforms.uSpotNormal.value[index]?.set(...anchor.normal, heatIntensity(spot.pain) * spot.strength * (1 - 0.42 * spot.muted) * (1 + 0.25 * spot.selected))
       uniforms.uSpotLimb.value[index]?.set(...limbOf(anchor), spot.selected, spot.muted)
-      const [r, g, b] = painRgb(spot.pain)
-      uniforms.uSpotColor.value[index]?.setRGB(r / 255, g / 255, b / 255, 'srgb')
+      uniforms.uSpotColor.value[index]?.set(painRamp(spot.pain))
     })
     uniforms.uBreath.value = breathing() ? Math.sin((now / BREATH_MS) * Math.PI * 2) : 0
   }
@@ -206,7 +205,7 @@ export async function createBodyRuntime(
 
   function tick(now: number) {
     frame = 0
-    const elapsed = Math.min(64, now - last)
+    const elapsed = Math.min(64, Math.max(0, now - last))
     last = now
     const moving = advance(now, elapsed)
     light(now)
@@ -358,7 +357,8 @@ export async function createBodyRuntime(
         turnAngle = wantedTurn()
       }
       warming = easeHeat(spots, state.markers, still ? Infinity : 0) || !still
-      last = performance.now()
+      // Mid-flight the clock runs on, so markers that change every frame keep easing.
+      if (!frame) last = performance.now()
       wake()
     },
     dispose() {

@@ -1,8 +1,8 @@
 import { clsx } from 'clsx'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { painRamp } from '@/components/ui/pain'
 import type { AreaKey, BodyFigure, TableRotation } from '@/domain/care'
 import { anchorFor, anchorVisible, type BodyAnchor, type FigureFace } from './anchors'
-import { painHex } from './colors'
 import { clearOfLabels, labelsCollide, layoutLabels, type PlacedLabel } from './layout'
 import { projectFigure, type Room } from './projection'
 import type { BodyRuntime } from './runtime'
@@ -11,6 +11,7 @@ import './body-stage.css'
 
 export type BodyMarker = {
   readonly area: AreaKey
+  /** 0 to 10. May be a fraction while a curve is scrubbed: the heat follows it, the number shown stays whole. */
   readonly pain: number
   /** Short visible label, e.g. "Left shoulder". */
   readonly label: string
@@ -276,9 +277,9 @@ export function BodyStage({
               !item.visible && 'is-hidden-side',
               item.data.tone && `is-${item.data.tone}`,
             )}
-            style={{ left: item.marker.x, top: item.marker.y, '--pain': painHex(item.data.pain) } as CSSProperties}
+            style={{ left: item.marker.x, top: item.marker.y, '--pain': painRamp(item.data.pain) } as CSSProperties}
           >
-            {labelled ? null : (item.data.scoreLabel ?? item.data.pain)}
+            {labelled ? null : (item.data.scoreLabel ?? Math.round(item.data.pain))}
           </span>
         ))}
         {(callouts ? placed : []).map((item) => (
@@ -286,9 +287,9 @@ export function BodyStage({
             key={`label-${item.id}`}
             data-area={item.id}
             className={clsx('body-label', !labelled && 'is-measured-only', !item.visible && 'is-hidden-side', item.data.tone && `is-${item.data.tone}`)}
-            style={{ left: item.label.x, top: item.label.y, '--pain': painHex(item.data.pain) } as CSSProperties}
+            style={{ left: item.label.x, top: item.label.y, '--pain': painRamp(item.data.pain) } as CSSProperties}
           >
-            <b className="num">{item.data.scoreLabel ?? item.data.pain}</b>
+            <b className="num">{item.data.scoreLabel ?? Math.round(item.data.pain)}</b>
             <span className="body-label__text">
               <span>{item.data.label}</span>
               {!item.visible ? <em>{face === 'front' ? 'on the back' : 'on the front'}</em> : null}
@@ -305,7 +306,7 @@ export function BodyStage({
               .map((marker) => {
                 const anchor = anchorFor(figure, marker.area)
                 const hidden = anchor ? !anchorVisible(anchor, face) : false
-                return `${marker.label}, ${marker.scoreLabel ? 'no score yet' : `${marker.pain} out of 10`}${hidden ? `, on the ${face === 'front' ? 'back' : 'front'} of the body` : ''}${marker.detail ? `, ${marker.detail}` : ''}`
+                return `${marker.label}, ${marker.scoreLabel ? 'no score yet' : `${Math.round(marker.pain)} out of 10`}${hidden ? `, on the ${face === 'front' ? 'back' : 'front'} of the body` : ''}${marker.detail ? `, ${marker.detail}` : ''}`
               })
               .join('; ')
           : 'No areas marked.'}

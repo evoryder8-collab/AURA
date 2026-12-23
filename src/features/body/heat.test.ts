@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { painHex, painRgb } from './colors'
 import { MAX_SPOTS, easeHeat, heatIntensity, heatRadius, type HeatMarker, type HeatSpot } from './heat'
 
 const marker = (area: HeatMarker['area'], pain: number, tone: HeatMarker['tone'] = 'default'): HeatMarker => ({ area, pain, tone })
@@ -20,6 +19,21 @@ describe('heat on the figure', () => {
     expect(spots[0]?.pain).toBeLessThan(2.4)
     expect(run(spots, [marker('shoulder:left', 2)], 1200)).toBe(false)
     expect(spots[0]?.pain).toBe(2)
+  })
+
+  it('follows a curve scrubbed 60 times a second, up and down, without a jump or a stall', () => {
+    const spots: HeatSpot[] = []
+    const curve = (frame: number) => 5 + 3 * Math.sin(frame / 40)
+    easeHeat(spots, [marker('shoulder:left', curve(0))], Infinity)
+    let previous = spots[0]?.pain ?? 0
+    for (let frame = 1; frame <= 500; frame += 1) {
+      easeHeat(spots, [marker('shoulder:left', curve(frame))], 1000 / 60)
+      const pain = spots[0]?.pain ?? 0
+      expect(Math.abs(pain - previous)).toBeLessThan(0.1)
+      // Never further behind than the curve travels in about a fifth of a second.
+      expect(Math.abs(pain - curve(frame))).toBeLessThan(0.75)
+      previous = pain
+    }
   })
 
   it('cools an area that is no longer marked, then forgets it', () => {
@@ -49,18 +63,5 @@ describe('heat on the figure', () => {
   it('makes more pain both wider and stronger', () => {
     expect(heatRadius(8)).toBeGreaterThan(heatRadius(3))
     expect(heatIntensity(8)).toBeGreaterThan(heatIntensity(3) * 1.5)
-  })
-})
-
-describe('pain colours', () => {
-  it('start and end on the shared ramp and never jump between scores', () => {
-    expect(painHex(0)).toBe('#5ef0d6')
-    expect(painHex(10)).toBe('#ff4f93')
-    expect(painHex(-3)).toBe(painHex(0))
-    expect(painHex(14)).toBe(painHex(10))
-    for (let score = 0; score < 10; score += 0.1) {
-      const [a, b] = [painRgb(score), painRgb(score + 0.1)]
-      expect(Math.max(...a.map((value, index) => Math.abs(value - (b[index] ?? 0))))).toBeLessThan(10)
-    }
   })
 })

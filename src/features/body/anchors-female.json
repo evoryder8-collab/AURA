@@ -1,0 +1,617 @@
+[
+  {
+    "region": "head",
+    "side": "centre",
+    "position": [
+      0.0,
+      1.57644,
+      0.1395
+    ],
+    "normal": [
+      0.01074,
+      0.21906,
+      0.97565
+    ],
+    "surface": "front"
+  },
+  {
+    "region": "neck",
+    "side": "centre",
+    "position": [
+      0.0,
+      1.42847,
+      -0.01678
+    ],
+    "normal": [
+      0.01143,
+      0.34337,
+      -0.93913
+    ],
+    "surface": "back"
+  },
+  {
+    "region": "neck",
+    "side": "left",
+    "position": [
+      0.05354,
+      1.43683,
+      0.04
+    ],
+    "normal": [
+      0.99692,
+      -0.07678,
+      0.01595
+    ],
+    "surface": "edge"
+  },
+  {
+    "region": "neck",
+    "side": "right",
+    "position": [
+      -0.05379,
+      1.43683,
+      0.04
+    ],
+    "normal": [
+      -0.99732,
+      -0.07237,
+      0.01103
+    ],
+    "surface": "edge"
+  },
+  {
+    "region": "shoulder",
+    "side": "left",
+    "position": [
+      0.19824,
+      1.33769,
+      -0.00274
+    ],
+    "normal": [
+      0.83319,
+      0.55297,
+      0.00243
+    ],
+    "surface": "edge"
+  },
+  {
+    "region": "shoulder",
+    "side": "right",
+    "position": [
+      -0.19896,
+      1.33825,
+      -0.00274
+    ],
+    "normal": [
+      -0.83932,
+      0.54283,
+      -0.02957
+    ],
+    "surface": "edge"
+  },
+  {
+    "region": "shoulder_blade",
+    "side": "left",
+    "position": [
+      0.088,
+      1.24785,
+      -0.07763
+    ],
+    "normal": [
+      0.25138,
+      -0.08154,
+      -0.96445
+    ],
+    "surface": "back"
+  },
+  {
+    "region": "shoulder_blade",
+    "side": "right",
+    "position": [
+      -0.088,
+      1.24785,
+      -0.07737
+    ],
+    "normal": [
+      -0.11825,
+      -0.077,
+      -0.98999
+    ],
+    "surface": "back"
+  },
+  {
+    "region": "upper_back",
+    "side": "centre",
+    "position": [
+      0.0,
+      1.286,
+      -0.06991
+    ],
+    "normal": [
+      0.19044,
+      0.58766,
+      -0.78638
+    ],
+    "surface": "back"
+  },
+  {
+    "region": "mid_back",
+    "side": "centre",
+    "position": [
+      0.0,
+      1.1443,
+      -0.05245
+    ],
+    "normal": [
+      0.00624,
+      -0.33417,
+      -0.94249
+    ],
+    "surface": "back"
+  },
+  {
+    "region": "lower_back",
+    "side": "left",
+    "position": [
+      0.044,
+      0.9917,
+      -0.03995
+    ],
+    "normal": [
+      0.21229,
+      0.13261,
+      -0.96817
+    ],
+    "surface": "back"
+  },
+  {
+    "region": "lower_back",
+    "side": "right",
+    "position": [
+      -0.044,
+      0.9917,
+      -0.03873
+    ],
+    "normal": [
+      -0.19369,
+      0.10037,
+      -0.97591
+    ],
+    "surface": "back"
+  },
+  {
+    "region": "lower_back",
+    "side": "centre",
+    "position": [
+      0.0,
+      0.9917,
+      -0.03587
+    ],
+    "normal": [
+      0.0873,
+      0.32881,
+      -0.94035
+    ],
+    "surface": "back"
+  },
+  {
+    "region": "chest",
+    "side": "left",
+    "position": [
+      0.078,
+      1.23695,
+      0.12647
+    ],
+    "normal": [
+      0.19379,
+      0.60308,
+      0.77379
+    ],
+    "surface": "front"
+  },
+  {
+    "region": "chest",
+    "side": "right",
+    "position": [
+      -0.078,
+      1.23695,
+      0.12673
+    ],
+    "normal": [
+      -0.21903,
+      0.55842,
+      0.80012
+    ],
+    "surface": "front"
+  },
+  {
+    "region": "chest",
+    "side": "centre",
+    "position": [
+      0.0,
+      1.23695,
+      0.12335
+    ],
+    "normal": [
+      -0.03278,
+      0.51439,
+      0.85693
+    ],
+    "surface": "front"
+  },
+  {
+    "region": "abdomen",
+    "side": "centre",
+    "position": [
+      0.0,
+      1.0353,
+      0.1362
+    ],
+    "normal": [
+      -0.01466,
+      -0.17516,
+      0.98443
+    ],
+    "surface": "front"
+  },
+  {
+    "region": "upper_arm",
+    "side": "left",
+    "position": [
+      0.21844,
+      1.19953,
+      -0.01703
+    ],
+    "normal": [
+      0.99002,
+      0.11682,
+      0.07881
+    ],
+    "surface": "edge"
+  },
+  {
+    "region": "upper_arm",
+    "side": "right",
+    "position": [
+      -0.21836,
+      1.19951,
+      -0.01954
+    ],
+    "normal": [
+      -0.99035,
+      0.13717,
+      0.01974
+    ],
+    "surface": "edge"
+  },
+  {
+    "region": "elbow",
+    "side": "left",
+    "position": [
+      0.20519,
+      1.07012,
+      -0.06438
+    ],
+    "normal": [
+      0.22445,
+      -0.03264,
+      -0.97394
+    ],
+    "surface": "back"
+  },
+  {
+    "region": "elbow",
+    "side": "right",
+    "position": [
+      -0.20519,
+      1.07012,
+      -0.06462
+    ],
+    "normal": [
+      -0.1766,
+      -0.02129,
+      -0.98405
+    ],
+    "surface": "back"
+  },
+  {
+    "region": "forearm",
+    "side": "left",
+    "position": [
+      0.23037,
+      0.97932,
+      0.01612
+    ],
+    "normal": [
+      -0.15763,
+      0.18065,
+      0.97083
+    ],
+    "surface": "front"
+  },
+  {
+    "region": "forearm",
+    "side": "right",
+    "position": [
+      -0.23037,
+      0.97932,
+      0.01623
+    ],
+    "normal": [
+      0.14057,
+      0.19759,
+      0.97015
+    ],
+    "surface": "front"
+  },
+  {
+    "region": "hand",
+    "side": "left",
+    "position": [
+      0.28262,
+      0.76465,
+      0.09462
+    ],
+    "normal": [
+      -0.47963,
+      0.20083,
+      0.85418
+    ],
+    "surface": "front"
+  },
+  {
+    "region": "hand",
+    "side": "right",
+    "position": [
+      -0.28262,
+      0.76465,
+      0.09527
+    ],
+    "normal": [
+      0.52742,
+      0.17011,
+      0.8324
+    ],
+    "surface": "front"
+  },
+  {
+    "region": "hip",
+    "side": "left",
+    "position": [
+      0.16712,
+      0.835,
+      0.02147
+    ],
+    "normal": [
+      0.98713,
+      0.15968,
+      0.00828
+    ],
+    "surface": "edge"
+  },
+  {
+    "region": "hip",
+    "side": "right",
+    "position": [
+      -0.16657,
+      0.835,
+      0.01897
+    ],
+    "normal": [
+      -0.98234,
+      0.18462,
+      -0.0304
+    ],
+    "surface": "edge"
+  },
+  {
+    "region": "glute",
+    "side": "left",
+    "position": [
+      0.08,
+      0.83,
+      -0.10474
+    ],
+    "normal": [
+      0.26961,
+      -0.08852,
+      -0.95889
+    ],
+    "surface": "back"
+  },
+  {
+    "region": "glute",
+    "side": "right",
+    "position": [
+      -0.08,
+      0.83,
+      -0.10269
+    ],
+    "normal": [
+      -0.23015,
+      -0.09963,
+      -0.96804
+    ],
+    "surface": "back"
+  },
+  {
+    "region": "thigh_front",
+    "side": "left",
+    "position": [
+      0.09405,
+      0.65077,
+      0.09231
+    ],
+    "normal": [
+      -0.23178,
+      -0.15391,
+      0.96052
+    ],
+    "surface": "front"
+  },
+  {
+    "region": "thigh_front",
+    "side": "right",
+    "position": [
+      -0.09405,
+      0.65077,
+      0.09233
+    ],
+    "normal": [
+      0.18458,
+      -0.16496,
+      0.96888
+    ],
+    "surface": "front"
+  },
+  {
+    "region": "thigh_back",
+    "side": "left",
+    "position": [
+      0.09495,
+      0.63085,
+      -0.06262
+    ],
+    "normal": [
+      -0.0919,
+      -0.04397,
+      -0.9948
+    ],
+    "surface": "back"
+  },
+  {
+    "region": "thigh_back",
+    "side": "right",
+    "position": [
+      -0.09495,
+      0.63085,
+      -0.06233
+    ],
+    "normal": [
+      0.02651,
+      -0.02362,
+      -0.99937
+    ],
+    "surface": "back"
+  },
+  {
+    "region": "knee",
+    "side": "left",
+    "position": [
+      0.10309,
+      0.47154,
+      0.05689
+    ],
+    "normal": [
+      -0.09979,
+      -0.2417,
+      0.96521
+    ],
+    "surface": "front"
+  },
+  {
+    "region": "knee",
+    "side": "right",
+    "position": [
+      -0.10309,
+      0.47154,
+      0.05769
+    ],
+    "normal": [
+      0.08124,
+      -0.36689,
+      0.92671
+    ],
+    "surface": "front"
+  },
+  {
+    "region": "shin",
+    "side": "left",
+    "position": [
+      0.10849,
+      0.2971,
+      0.00781
+    ],
+    "normal": [
+      -0.432,
+      -0.13673,
+      0.89145
+    ],
+    "surface": "front"
+  },
+  {
+    "region": "shin",
+    "side": "right",
+    "position": [
+      -0.10849,
+      0.2971,
+      0.00852
+    ],
+    "normal": [
+      0.43972,
+      -0.13782,
+      0.8875
+    ],
+    "surface": "front"
+  },
+  {
+    "region": "calf",
+    "side": "left",
+    "position": [
+      0.10695,
+      0.34122,
+      -0.08695
+    ],
+    "normal": [
+      -0.19499,
+      0.13419,
+      -0.97158
+    ],
+    "surface": "back"
+  },
+  {
+    "region": "calf",
+    "side": "right",
+    "position": [
+      -0.10695,
+      0.34122,
+      -0.0863
+    ],
+    "normal": [
+      0.18843,
+      0.12546,
+      -0.97404
+    ],
+    "surface": "back"
+  },
+  {
+    "region": "foot",
+    "side": "left",
+    "position": [
+      0.12793,
+      0.06211,
+      0.04894
+    ],
+    "normal": [
+      0.13646,
+      0.83582,
+      0.53177
+    ],
+    "surface": "front"
+  },
+  {
+    "region": "foot",
+    "side": "right",
+    "position": [
+      -0.12793,
+      0.06208,
+      0.0489
+    ],
+    "normal": [
+      -0.13778,
+      0.83857,
+      0.52708
+    ],
+    "surface": "front"
+  }
+]

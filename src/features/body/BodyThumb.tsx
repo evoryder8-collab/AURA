@@ -1,8 +1,8 @@
 import { clsx } from 'clsx'
 import type { CSSProperties } from 'react'
+import { painRamp } from '@/components/ui/pain'
 import type { AreaKey, BodyFigure } from '@/domain/care'
 import { anchorFor, anchorVisible, type FigureFace } from './anchors'
-import { painHex } from './colors'
 import { bodyPicture, useBodyViews } from './views'
 import './body-thumb.css'
 
@@ -39,10 +39,10 @@ export function BodyThumb({
               <span
                 key={marker.area}
                 className={clsx('body-thumb__dot', !anchorVisible(anchor, face) && 'is-hidden-side')}
-                style={{ left: `${left}%`, top: `${top}%`, '--pain': painHex(marker.pain) } as CSSProperties}
+                style={{ left: `${left}%`, top: `${top}%`, '--pain': painRamp(marker.pain) } as CSSProperties}
                 aria-hidden="true"
               >
-                {marker.pain}
+                {Math.round(marker.pain)}
               </span>
             )
           })

@@ -153,10 +153,10 @@ export function latestByArea(
   return latest
 }
 
-/** Areas the client has ever recorded, most recently reported first. */
+/** Areas the client has ever recorded, most recently reported first; the higher score leads within one entry. */
 export function recordedAreas(observations: readonly CareObservation[]): AreaKey[] {
   return [...latestByArea(observations, []).values()]
-    .sort((a, b) => time(b.observedAt) - time(a.observedAt))
+    .sort((a, b) => time(b.observedAt) - time(a.observedAt) || b.pain - a.pain)
     .map((point) => point.area)
 }
 

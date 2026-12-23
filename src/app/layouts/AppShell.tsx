@@ -60,7 +60,7 @@ export function AppShell({ role }: { role: AuraRole }) {
 
   const tab = ({ to, label, icon: Icon }: NavItem) => (
     <NavLink key={to} to={to} className={({ isActive }) => `tabbar__item${isActive ? ' is-active' : ''}`}>
-      <Icon size={22} strokeWidth={1.8} aria-hidden="true" />
+      <Icon size={23} strokeWidth={1.9} aria-hidden="true" />
       <span>{label}</span>
     </NavLink>
   )
@@ -70,7 +70,6 @@ export function AppShell({ role }: { role: AuraRole }) {
       <aside className="rail" aria-label="Main">
         <NavLink to={items[0]?.to ?? '/'} className="rail__mark">
           <span className="wordmark">AURA</span>
-          <span className="rail__space">{role === 'therapist' ? 'Practice' : 'Personal'}</span>
         </NavLink>
         {canLog ? (
           <NavLink to="/client/log" state={{ from: location.pathname }} className="rail__log">
@@ -80,7 +79,7 @@ export function AppShell({ role }: { role: AuraRole }) {
         <nav className="rail__nav" aria-label={`${role === 'therapist' ? 'Practice' : 'Personal'} navigation`}>
           {items.map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} className={({ isActive }) => `rail__item${isActive ? ' is-active' : ''}`}>
-              <Icon size={20} strokeWidth={1.8} aria-hidden="true" />
+              <Icon size={22} strokeWidth={1.9} aria-hidden="true" />
               <span>{label}</span>
             </NavLink>
           ))}
@@ -89,7 +88,7 @@ export function AppShell({ role }: { role: AuraRole }) {
           {role === 'therapist' ? <Portrait name={accountName} portrait={therapist?.portrait} size="sm" /> : null}
           <div className="rail__who">
             <strong>{accountName}</strong>
-            <span>{env.demoMode ? 'Synthetic demo account' : 'Protected session'}</span>
+            <span>{env.demoMode ? (role === 'therapist' ? 'Therapist' : 'Client') : 'Protected session'}</span>
           </div>
           <button type="button" className="icon-button" aria-label="Sign out" onClick={() => void signOut()}>
             <LogOut size={18} aria-hidden="true" />
@@ -114,7 +113,9 @@ export function AppShell({ role }: { role: AuraRole }) {
               <span className="tabbar__log-orb" aria-hidden="true">
                 <Plus size={26} strokeWidth={2.2} />
               </span>
-              <span>Log how I feel</span>
+              <span>
+                Log<span className="tabbar__log-rest"> how I feel</span>
+              </span>
             </NavLink>
             {rest.map(tab)}
           </>

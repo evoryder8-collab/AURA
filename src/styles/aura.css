@@ -1,4 +1,4 @@
-/* AURA — "Luminous" design system (November 2026, second pass): night sky, living light, real glass. */
+/* AURA design system, third pass (December 2026): calm behind, bright in front. See docs/DESIGN_SYSTEM.md. */
 
 :root {
   color-scheme: dark;
@@ -11,16 +11,25 @@
   --ink-700: #1a2348;
   --ink-600: #26305c;
 
-  --text: #f6f7ff;
-  --text-soft: #d3d9f2;
-  --text-dim: #9ea8cc;
-  --text-faint: #6f7aa3;
+  --text: #f7f8ff;
+  --text-soft: #dde2f7;
+  --text-dim: #bcc5e6;
+  --text-faint: #7f8ab4; /* decoration only: never carries information */
 
-  --line: rgba(220, 228, 255, 0.12);
-  --line-strong: rgba(220, 228, 255, 0.24);
-  --glass: rgba(255, 255, 255, 0.075);
-  --glass-strong: rgba(24, 30, 64, 0.72);
-  --glass-hi: rgba(255, 255, 255, 0.1);
+  --line: rgba(214, 222, 255, 0.1);
+  --line-strong: rgba(214, 222, 255, 0.2);
+
+  /* Surfaces: one deep glass. Opaque enough that type never competes with the sky. */
+  --surface: linear-gradient(180deg, rgba(31, 38, 80, 0.8) 0%, rgba(19, 24, 54, 0.88) 100%);
+  --surface-hero:
+    radial-gradient(70% 60% at 12% -8%, rgba(92, 226, 222, 0.26), transparent 70%),
+    radial-gradient(80% 70% at 96% -12%, rgba(138, 122, 255, 0.34), transparent 72%),
+    linear-gradient(180deg, rgba(40, 49, 104, 0.88) 0%, rgba(18, 22, 52, 0.92) 78%);
+  --surface-flat: rgba(196, 208, 255, 0.055);
+  --well: rgba(6, 8, 24, 0.42); /* sunk into a surface: fields, tracks, segmented control */
+  --glass: rgba(196, 208, 255, 0.08);
+  --glass-strong: rgba(26, 32, 70, 0.94);
+  --glass-hi: rgba(210, 220, 255, 0.12);
 
   /* Light */
   --aqua: #5ef0d6;
@@ -35,7 +44,7 @@
   --sunset: linear-gradient(135deg, #ffe09a 0%, #ffb072 48%, #ff8a86 100%);
   --lagoon: linear-gradient(135deg, #7af7df 0%, #6fa8ff 55%, #a48bff 100%);
 
-  /* Pain scale: always shown with its number */
+  /* Heat ramp, for pain only: 0, 3, 5.5, 8 and 10. `painRamp()` blends between them. */
   --pain-0: #5ef0d6;
   --pain-low: #ffe27a;
   --pain-mid: #ffad5c;
@@ -63,8 +72,8 @@
   --s-10: 40px;
   --s-12: 48px;
 
-  --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.1) inset, 0 18px 48px rgba(2, 4, 18, 0.45);
-  --shadow-2: 0 1px 0 rgba(255, 255, 255, 0.14) inset, 0 30px 80px rgba(2, 4, 18, 0.6);
+  --shadow-1: 0 1px 0 rgba(224, 232, 255, 0.09) inset, 0 20px 44px -18px rgba(2, 3, 16, 0.6);
+  --shadow-2: 0 1px 0 rgba(224, 232, 255, 0.16) inset, 0 34px 80px -20px rgba(2, 3, 16, 0.78);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-soft: cubic-bezier(0.4, 0, 0.2, 1);
   --t-fast: 160ms;
@@ -75,7 +84,7 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --gutter: clamp(16px, 4.6vw, 36px);
-  --tabbar-h: 72px;
+  --tabbar-h: 76px;
 }
 
 *,
@@ -105,47 +114,44 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* The living sky behind every screen: slow fields of light and fine grain, so glass has light to catch. */
+/* The living sky: broad soft light from beyond the top of the screen, over deep indigo. */
 .sky {
   position: fixed;
   inset: 0;
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
-  background:
-    radial-gradient(140% 90% at 50% -20%, #18214d 0%, transparent 60%),
-    linear-gradient(180deg, #0a0e24 0%, #070915 55%, #05060f 100%);
+  background: linear-gradient(180deg, #111738 0%, #0a0d24 46%, #06071a 100%);
 }
 
 .sky__light {
   position: absolute;
-  width: 78vmax;
-  height: 78vmax;
+  width: 96vmax;
+  height: 70vmax;
   border-radius: 50%;
-  opacity: 0.55;
   will-change: transform;
-  animation: sky-drift 46s var(--ease-soft) infinite alternate;
+  animation: sky-drift 52s var(--ease-soft) infinite alternate;
 }
 
 .sky__light--aqua {
-  top: -34vmax;
-  right: -26vmax;
-  background: radial-gradient(closest-side, rgba(70, 232, 205, 0.55), rgba(70, 232, 205, 0.12) 55%, transparent 72%);
+  top: -48vmax;
+  left: -44vmax;
+  background: radial-gradient(closest-side, rgba(60, 214, 206, 0.36), rgba(60, 200, 214, 0.12) 52%, transparent);
 }
 
 .sky__light--violet {
-  top: 18vh;
-  left: -38vmax;
-  background: radial-gradient(closest-side, rgba(140, 110, 255, 0.48), rgba(140, 110, 255, 0.1) 55%, transparent 72%);
-  animation-duration: 58s;
+  top: -46vmax;
+  right: -40vmax;
+  background: radial-gradient(closest-side, rgba(128, 104, 255, 0.4), rgba(110, 100, 240, 0.13) 52%, transparent);
+  animation-duration: 64s;
   animation-direction: alternate-reverse;
 }
 
-.sky__light--sunset {
-  bottom: -46vmax;
-  right: -10vmax;
-  background: radial-gradient(closest-side, rgba(255, 150, 105, 0.5), rgba(255, 120, 140, 0.12) 55%, transparent 72%);
-  animation-duration: 64s;
+.sky__light--dusk {
+  bottom: -52vmax;
+  right: -30vmax;
+  background: radial-gradient(closest-side, rgba(150, 70, 190, 0.22), transparent);
+  animation-duration: 71s;
 }
 
 .sky__aurora {
@@ -164,7 +170,7 @@ body {
 .sky__grain {
   position: absolute;
   inset: -50%;
-  opacity: 0.07;
+  opacity: 0.05;
   mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }
@@ -174,7 +180,7 @@ body {
     transform: translate3d(0, 0, 0) scale(1);
   }
   to {
-    transform: translate3d(-6vmax, 5vmax, 0) scale(1.12);
+    transform: translate3d(7vmax, 4vmax, 0) scale(1.1);
   }
 }
 
@@ -183,6 +189,11 @@ svg,
 canvas {
   display: block;
   max-width: 100%;
+}
+
+/* An icon beside long text keeps its size. */
+.lucide {
+  flex: none;
 }
 
 button,
@@ -213,8 +224,8 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  letter-spacing: -0.025em;
-  font-weight: 650;
+  letter-spacing: -0.028em;
+  font-weight: 700;
   text-wrap: balance;
 }
 
@@ -276,46 +287,17 @@ h3 {
   }
 }
 
-@property --edge-angle {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 200deg;
-}
-
-/* A slow light that travels around the edge of the screen's hero card. */
+/* Special light for the screen's one hero surface: a lit top edge and a slow glow inside it. */
+.card--hero::before,
 .edge-light::after {
   content: '';
   position: absolute;
-  inset: 0;
+  inset: 0 8% auto;
   z-index: 3;
-  padding: 1.5px;
-  border-radius: inherit;
-  background: conic-gradient(
-    from var(--edge-angle),
-    transparent 0deg 210deg,
-    rgba(122, 247, 223, 0.85) 250deg,
-    rgba(255, 255, 255, 0.95) 268deg,
-    rgba(255, 190, 120, 0.85) 288deg,
-    transparent 330deg
-  );
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#000 0 0) content-box exclude,
-    linear-gradient(#000 0 0);
+  height: 1.5px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, rgba(150, 246, 232, 0.8) 28%, #fff 50%, rgba(190, 172, 255, 0.85) 72%, transparent);
   pointer-events: none;
-  animation: edge-travel 11s linear infinite;
-}
-
-@keyframes edge-travel {
-  from {
-    --edge-angle: 200deg;
-  }
-  to {
-    --edge-angle: 560deg;
-  }
 }
 
 /* ---------- Root chrome ---------- */
@@ -337,37 +319,66 @@ h3 {
   top: calc(12px + var(--safe-top));
 }
 
+/* The demo notice: always in view, never over content. Content fades out beneath its strip on
+   phones and full-screen routes; beside a side rail it sits at the foot of the rail. */
 .test-build {
   position: fixed;
   z-index: 90;
-  top: calc(6px + var(--safe-top));
-  left: 50%;
-  transform: translateX(-50%);
-  display: inline-flex;
+  inset: 0 0 auto;
+  display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 10px;
-  border-radius: var(--r-pill);
-  border: 1px solid rgba(243, 207, 142, 0.35);
-  background: rgba(9, 12, 29, 0.72);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  justify-content: center;
+  gap: 7px;
+  height: calc(30px + var(--safe-top));
+  padding-top: var(--safe-top);
   color: var(--lantern);
-  font-size: 10.5px;
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  line-height: 1;
   white-space: nowrap;
   pointer-events: none;
 }
 
 .test-build::before {
   content: '';
-  width: 6px;
-  height: 6px;
+  flex: none;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--lantern);
-  box-shadow: 0 0 8px var(--lantern);
+}
+
+.test-build::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 -16px;
+  z-index: -1;
+  background: rgba(14, 18, 46, 0.5);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  -webkit-mask-image: linear-gradient(#000 52%, transparent);
+  mask-image: linear-gradient(#000 52%, transparent);
+}
+
+/* The strip appears only once something scrolls beneath it, so the sky's light stays whole. */
+@supports (animation-timeline: scroll()) {
+  .test-build::after {
+    animation: fade-in linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 40px;
+  }
+}
+
+@media (min-width: 1000px) {
+  .app-root:has(.rail) .test-build {
+    inset: auto auto 22px 28px;
+    height: auto;
+    padding: 0;
+  }
+
+  .app-root:has(.rail) .test-build::after {
+    content: none;
+  }
 }
 
 .connection-toast,
@@ -383,11 +394,9 @@ h3 {
   max-width: calc(100vw - 32px);
   padding: 10px 14px;
   border-radius: var(--r-md);
-  border: 1px solid var(--line-strong);
   background: var(--glass-strong);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  font-size: 14px;
+  box-shadow: var(--shadow-2);
+  font-size: 15px;
 }
 
 .update-toast button {
@@ -400,35 +409,46 @@ h3 {
 
 /* ---------- Typography helpers ---------- */
 
-/* Small section labels: sentence case, in light, never grey capitals. */
+/* Retired from new screens: a quiet line for the few places that still print one. */
 .eyebrow {
-  font-size: 13px;
-  font-weight: 650;
-  letter-spacing: 0.01em;
-  color: var(--aqua);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-soft);
+}
+
+/* The answer a section opens with, as a number. */
+.figure {
+  font-family: var(--font-display);
+  font-size: clamp(56px, 15vw, 88px);
+  font-weight: 720;
+  line-height: 0.94;
+  letter-spacing: -0.045em;
+}
+
+.figure--md {
+  font-size: clamp(38px, 10vw, 52px);
 }
 
 .title-xl {
-  font-size: clamp(34px, 8vw, 56px);
+  font-size: clamp(36px, 9vw, 60px);
   line-height: 1.02;
-  font-weight: 700;
+  letter-spacing: -0.035em;
 }
 
 .title-lg {
-  font-size: clamp(27px, 6vw, 38px);
+  font-size: clamp(28px, 6.6vw, 40px);
   line-height: 1.08;
-  font-weight: 680;
 }
 
 .title-md {
-  font-size: 20px;
+  font-size: 21px;
   line-height: 1.22;
-  font-weight: 650;
 }
 
 .lead {
   color: var(--text-soft);
-  font-size: 16.5px;
+  font-size: 17.5px;
+  line-height: 1.45;
 }
 
 .muted {
@@ -436,7 +456,7 @@ h3 {
 }
 
 .small {
-  font-size: 13.5px;
+  font-size: 14.5px;
 }
 
 /* ---------- Buttons ---------- */
@@ -446,21 +466,23 @@ h3 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: var(--touch);
-  padding: 0 18px;
-  border: 1px solid transparent;
+  gap: 9px;
+  min-height: 48px;
+  padding: 6px 20px;
+  border: 0;
   border-radius: var(--r-pill);
-  font-weight: 600;
-  font-size: 15px;
-  letter-spacing: -0.005em;
+  font-weight: 650;
+  font-size: 16px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-align: center;
   text-decoration: none;
   white-space: nowrap;
   transition:
     transform var(--t-fast) var(--ease),
     background-color var(--t-fast) var(--ease),
-    border-color var(--t-fast) var(--ease),
-    box-shadow var(--t-med) var(--ease);
+    box-shadow var(--t-med) var(--ease),
+    filter var(--t-fast) var(--ease);
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
@@ -486,9 +508,9 @@ h3 {
 }
 
 .button--sm {
-  min-height: 36px;
-  padding: 0 14px;
-  font-size: 14px;
+  min-height: 38px;
+  padding: 4px 16px;
+  font-size: 15px;
 }
 
 .button--sm::after {
@@ -499,13 +521,14 @@ h3 {
 }
 
 .button--lg {
-  min-height: 54px;
-  padding: 0 24px;
-  font-size: 16.5px;
+  min-height: 58px;
+  padding: 8px 28px;
+  font-size: 18px;
 }
 
 .button--full {
   width: 100%;
+  white-space: normal;
 }
 
 .button--primary,
@@ -513,64 +536,62 @@ h3 {
   color: #2b1207;
   background: var(--sunset);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.6) inset,
-    0 -1px 0 rgba(120, 40, 20, 0.18) inset,
-    0 10px 30px var(--lantern-glow);
+    0 1px 0 rgba(255, 255, 255, 0.55) inset,
+    0 14px 30px -12px rgba(255, 140, 104, 0.7);
 }
 
-/* A sheen that sweeps across the main buttons every few seconds. */
+/* One pass of light when the main button arrives, and again under a pointer. */
 .button--primary:not(.button--sm)::before,
 .button--gold:not(.button--sm)::before {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: linear-gradient(110deg, transparent 40%, rgba(255, 255, 255, 0.6) 50%, transparent 60%) no-repeat;
+  background: linear-gradient(110deg, transparent 40%, rgba(255, 255, 255, 0.75) 50%, transparent 60%) no-repeat;
   background-size: 250% 100%;
   background-position: 150% 0;
   mix-blend-mode: soft-light;
   pointer-events: none;
-  animation: sheen 7s var(--ease) 1.2s infinite;
+  animation: sheen 1.3s var(--ease-soft) 0.9s 1 both;
 }
 
 @keyframes sheen {
-  0%,
-  72% {
+  from {
     background-position: 150% 0;
   }
-  100% {
+  to {
     background-position: -50% 0;
   }
 }
 
-.button--primary:hover:not(:disabled),
-.button--gold:hover:not(:disabled) {
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.6) inset,
-    0 14px 40px rgba(255, 150, 110, 0.55);
+@media (hover: hover) {
+  .button--primary:hover:not(:disabled),
+  .button--gold:hover:not(:disabled) {
+    filter: brightness(1.05);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.55) inset,
+      0 18px 38px -12px rgba(255, 140, 104, 0.95);
+  }
+
+  .button--secondary:hover:not(:disabled) {
+    background: rgba(214, 224, 255, 0.2);
+  }
+
+  .button--ghost:hover:not(:disabled) {
+    color: var(--text);
+    background: var(--glass);
+  }
 }
 
 .button--secondary {
   color: var(--text);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.06));
-  border-color: rgba(255, 255, 255, 0.2);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.18) inset;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-}
-
-.button--secondary:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(206, 218, 255, 0.14);
+  box-shadow: 0 1px 0 rgba(224, 232, 255, 0.12) inset;
 }
 
 .button--ghost {
   color: var(--text-soft);
   background: transparent;
-}
-
-.button--ghost:hover:not(:disabled) {
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.05);
 }
 
 .button--danger {
@@ -579,12 +600,13 @@ h3 {
 }
 
 .icon-button {
+  flex: none;
   display: inline-grid;
   place-items: center;
   width: var(--touch);
   height: var(--touch);
   padding: 0;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: 50%;
   background: var(--glass-hi);
   color: var(--text-soft);
@@ -592,7 +614,7 @@ h3 {
 }
 
 .icon-button:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(214, 224, 255, 0.2);
   color: var(--text);
 }
 
@@ -601,72 +623,65 @@ h3 {
   padding: 0 4px;
   border: 0;
   background: none;
-  color: var(--aqua);
+  color: var(--text);
   font-weight: 650;
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-color: var(--aqua);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
 }
 
 /* ---------- Surfaces ---------- */
 
-/* Glass: translucent, lit from the top-left edge, with a soft coloured depth shadow. */
+/* Deep glass. The sky is already soft, so it needs no backdrop blur to read as frosted. */
 .card,
 .glass {
   position: relative;
   isolation: isolate;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 0;
   border-radius: var(--r-lg);
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.045) 45%, rgba(255, 255, 255, 0.03) 100%);
-  backdrop-filter: blur(26px) saturate(1.6);
-  -webkit-backdrop-filter: blur(26px) saturate(1.6);
+  background: var(--surface);
   box-shadow: var(--shadow-1);
-  padding: var(--s-5);
+  padding: var(--s-6);
 }
 
-.card::before,
-.glass::before,
-.glass-edge::before {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  z-index: -1;
-  padding: 1px;
-  border-radius: inherit;
-  background: linear-gradient(150deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.08) 32%, rgba(255, 255, 255, 0) 60%, rgba(255, 255, 255, 0.14));
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#000 0 0) content-box exclude,
-    linear-gradient(#000 0 0);
-  pointer-events: none;
+/* One per screen: the surface that carries the answer. */
+.card--hero {
+  background: var(--surface-hero);
+  box-shadow: var(--shadow-2);
 }
 
+/* Quiet grouping, no edge and no shadow. */
+.card--flat,
 .card--soft {
-  background: rgba(255, 255, 255, 0.045);
+  background: var(--surface-flat);
   box-shadow: none;
 }
 
+/* Gifted extra care: warm light, never used for data. */
 .card--gold {
-  border-color: rgba(255, 200, 130, 0.3);
   background:
-    radial-gradient(120% 140% at 100% 0%, rgba(255, 176, 114, 0.22), transparent 55%),
-    linear-gradient(155deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03));
+    radial-gradient(90% 120% at 100% -10%, rgba(255, 122, 120, 0.32), transparent 64%),
+    var(--surface);
 }
 
 .card--concern {
-  border-color: rgba(255, 139, 167, 0.4);
+  background:
+    radial-gradient(80% 110% at 0% 0%, rgba(255, 120, 152, 0.2), transparent 62%),
+    var(--surface);
 }
 
 .card--interactive {
   transition:
     transform var(--t-fast) var(--ease),
-    border-color var(--t-fast) var(--ease);
+    box-shadow var(--t-med) var(--ease);
 }
 
-.card--interactive:hover {
-  border-color: var(--line-strong);
+@media (hover: hover) {
+  .card--interactive:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-2);
+  }
 }
 
 .card__header {
@@ -678,8 +693,8 @@ h3 {
 }
 
 .card__title {
-  font-size: 18px;
-  line-height: 1.25;
+  font-size: 21px;
+  line-height: 1.22;
 }
 
 .divider {
@@ -692,59 +707,54 @@ h3 {
 /* ---------- Badges & pills ---------- */
 
 .badge {
+  --badge: rgb(206, 218, 255);
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 26px;
-  padding: 0 10px;
+  min-height: 28px;
+  padding: 2px 11px;
   border-radius: var(--r-pill);
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-soft);
-  font-size: 12.5px;
+  background: color-mix(in srgb, var(--badge) 15%, transparent);
+  color: color-mix(in srgb, var(--badge) 55%, #fff);
+  font-size: 14px;
   font-weight: 600;
-  white-space: nowrap;
+  line-height: 1.2;
 }
 
 .badge--favourable {
-  color: var(--aqua);
-  border-color: rgba(138, 230, 214, 0.3);
+  --badge: var(--aqua);
 }
 
 .badge--attention,
 .badge--gold,
 .badge--pending {
-  color: var(--lantern);
-  border-color: rgba(243, 207, 142, 0.32);
+  --badge: var(--lantern);
 }
 
 .badge--concern,
 .badge--caution {
-  color: var(--rose);
-  border-color: rgba(242, 161, 150, 0.35);
+  --badge: var(--rose);
 }
 
-/* Pain score chip: number + colour, never colour alone */
+/* Pain score chip: the number in dark ink on its heat, so it reads at arm's length. */
 .pain-chip {
   --chip: var(--pain-mid);
   display: inline-flex;
   align-items: baseline;
-  gap: 2px;
-  padding: 2px 9px;
+  gap: 1px;
+  padding: 2px 10px;
   border-radius: var(--r-pill);
-  background: color-mix(in srgb, var(--chip) 20%, transparent);
-  border: 1px solid color-mix(in srgb, var(--chip) 55%, transparent);
-  color: var(--chip);
+  background: var(--chip);
+  color: #160f2b;
   font-weight: 800;
-  text-shadow: 0 0 14px color-mix(in srgb, var(--chip) 45%, transparent);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .pain-chip small {
-  font-size: 0.72em;
-  font-weight: 600;
-  opacity: 0.8;
+  font-size: max(13px, 0.74em);
+  font-weight: 700;
+  opacity: 0.72;
 }
 
 /* ---------- Forms ---------- */
@@ -755,48 +765,49 @@ h3 {
 }
 
 .field__label {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--text-soft);
 }
 
 .field__hint {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-dim);
 }
 
 .field__error,
 .form-error {
-  font-size: 13.5px;
+  font-size: 14.5px;
   color: var(--rose);
   font-weight: 600;
 }
 
 .input {
   width: 100%;
-  min-height: 50px;
+  min-height: 52px;
   padding: 12px 16px;
-  border-radius: var(--r-md);
-  border: 1px solid var(--line-strong);
-  background: rgba(6, 9, 26, 0.5);
+  border-radius: 18px;
+  border: 1px solid transparent;
+  background: var(--well);
   color: var(--text);
-  font-size: 16px; /* 16px stops iOS from zooming the page on focus */
+  font-size: 17px; /* 16px or more stops iOS from zooming the page on focus */
+  box-shadow: 0 1px 0 rgba(214, 222, 255, 0.12), 0 0 0 1px rgba(214, 222, 255, 0.13) inset;
   transition:
     border-color var(--t-fast) var(--ease),
     box-shadow var(--t-fast) var(--ease);
 }
 
 .input::placeholder {
-  color: var(--text-faint);
+  color: #96a0c6;
 }
 
 .input:focus {
-  border-color: rgba(243, 207, 142, 0.7);
-  box-shadow: 0 0 0 4px rgba(243, 207, 142, 0.14);
+  border-color: var(--lantern);
+  box-shadow: 0 0 0 4px rgba(255, 205, 122, 0.18);
 }
 
 .input[aria-invalid='true'] {
-  border-color: rgba(242, 161, 150, 0.75);
+  border-color: var(--rose);
 }
 
 .textarea {
@@ -820,43 +831,65 @@ h3 {
   background: var(--ink-800);
 }
 
-/* Segmented control */
+/* Segmented control: `Segmented` measures its labels and picks the number of columns. */
 .segmented {
+  --cols: 1;
+  --gap: 4px;
+  position: relative;
   display: inline-grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 4px;
-  padding: 4px;
-  border-radius: var(--r-pill);
-  border: 1px solid var(--line);
-  background: rgba(6, 9, 26, 0.45);
+  gap: var(--gap);
+  max-width: 100%;
+  padding: var(--gap);
+  border-radius: 26px;
+  background: var(--well);
+}
+
+/* The measured columns win over a feature's own layout of the control. */
+.segmented[role='group'] {
+  grid-auto-flow: row;
+  grid-auto-rows: 1fr;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+}
+
+.segmented__thumb {
+  position: absolute;
+  top: var(--gap);
+  left: var(--gap);
+  width: calc((100% - var(--gap) * (var(--cols) + 1)) / var(--cols));
+  height: calc((100% - var(--gap) * (var(--rows) + 1)) / var(--rows));
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(222, 230, 255, 0.3), rgba(206, 218, 255, 0.18));
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.22) inset, 0 8px 18px -8px rgba(2, 3, 16, 0.7);
+  transform: translate(calc((100% + var(--gap)) * var(--col)), calc((100% + var(--gap)) * var(--row)));
+  transition: transform var(--t-med) var(--ease);
+  pointer-events: none;
 }
 
 .segmented button {
-  min-height: 40px;
+  position: relative;
   min-width: 44px;
-  padding: 0 14px;
+  min-height: 44px;
+  padding: 6px 14px;
   border: 0;
-  border-radius: var(--r-pill);
+  border-radius: 22px;
   background: transparent;
   color: var(--text-dim);
   font-weight: 600;
-  font-size: 14px;
-  white-space: nowrap;
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
+  font-size: 15px;
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+  transition: color var(--t-fast) var(--ease);
 }
 
 .segmented button[aria-pressed='true'],
 .segmented button[aria-checked='true'] {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.1));
   color: var(--text);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.1) inset;
+  font-weight: 700;
 }
 
 .segmented button[aria-disabled='true'] {
-  opacity: 0.45;
+  opacity: 0.55;
   text-decoration: line-through;
   cursor: not-allowed;
 }
@@ -867,9 +900,9 @@ h3 {
   position: fixed;
   inset: 0;
   z-index: 70;
-  background: rgba(4, 5, 16, 0.66);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background: rgba(4, 5, 18, 0.62);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   animation: fade-in var(--t-med) var(--ease);
 }
 
@@ -883,13 +916,26 @@ h3 {
   max-height: min(92dvh, 900px);
   overflow: auto;
   overscroll-behavior: contain;
-  padding: var(--s-6) var(--gutter) calc(var(--s-6) + var(--safe-bottom));
-  border: 1px solid var(--line-strong);
-  border-bottom: 0;
+  padding: var(--s-8) var(--gutter) calc(var(--s-6) + var(--safe-bottom));
   border-radius: var(--r-xl) var(--r-xl) 0 0;
-  background: linear-gradient(180deg, rgba(34, 42, 88, 0.97), rgba(12, 15, 36, 0.98));
+  background:
+    radial-gradient(90% 260px at 50% -40px, rgba(120, 140, 255, 0.24), transparent 75%),
+    linear-gradient(180deg, #232b5c 0%, #12163a 340px);
   box-shadow: var(--shadow-2);
-  animation: sheet-up var(--t-med) var(--ease);
+  animation: sheet-up 420ms var(--ease);
+}
+
+/* The sheet's handle, a quiet sign that it belongs to the bottom edge. */
+.modal__content::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  width: 40px;
+  height: 5px;
+  margin-left: -20px;
+  border-radius: 3px;
+  background: rgba(214, 222, 255, 0.28);
 }
 
 .modal__content--wide {
@@ -901,9 +947,13 @@ h3 {
     top: 50%;
     bottom: auto;
     transform: translate(-50%, -50%);
-    border-bottom: 1px solid var(--line-strong);
+    padding: var(--s-8);
     border-radius: var(--r-xl);
     animation: pop-in var(--t-med) var(--ease);
+  }
+
+  .modal__content::before {
+    content: none;
   }
 }
 
@@ -916,7 +966,8 @@ h3 {
 }
 
 .modal__title {
-  font-size: 22px;
+  font-size: 26px;
+  line-height: 1.12;
 }
 
 .modal__description {
@@ -952,8 +1003,8 @@ h3 {
   justify-items: start;
   gap: 8px;
   padding: var(--s-6);
-  border: 1px dashed var(--line-strong);
   border-radius: var(--r-lg);
+  background: var(--surface-flat);
   color: var(--text-dim);
 }
 
@@ -964,8 +1015,8 @@ h3 {
   grid-template-columns: minmax(0, 1fr);
   width: min(100%, 1180px);
   margin: 0 auto;
-  /* top room clears the fixed test-build badge */
-  padding: calc(48px + var(--safe-top)) var(--gutter) calc(var(--tabbar-h) + var(--s-10) + var(--safe-bottom));
+  /* top room clears the demo notice */
+  padding: calc(52px + var(--safe-top)) var(--gutter) calc(var(--tabbar-h) + var(--s-10) + var(--safe-bottom));
   display: grid;
   gap: var(--s-6);
 }
@@ -979,13 +1030,17 @@ h3 {
 }
 
 .page-header h1 {
-  font-size: clamp(28px, 6vw, 40px);
-  line-height: 1.06;
-  margin-top: 6px;
+  font-size: clamp(32px, 7.4vw, 46px);
+  line-height: 1.05;
+}
+
+.page-header .eyebrow + h1 {
+  margin-top: 4px;
 }
 
 .page-header__lead {
-  margin-top: 8px;
+  margin-top: 10px;
+  font-size: 17px;
   color: var(--text-soft);
   max-width: 60ch;
 }
@@ -1034,7 +1089,7 @@ h3 {
   color: var(--text-soft);
   text-decoration: none;
   font-weight: 600;
-  font-size: 14.5px;
+  font-size: 16px;
 }
 
 .list {
@@ -1092,8 +1147,10 @@ h3 {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
 }
@@ -1113,7 +1170,6 @@ h3 {
   background:
     radial-gradient(90% 70% at 50% 25%, rgba(255, 214, 150, 0.35), transparent 70%),
     var(--monogram, linear-gradient(160deg, #3a4a8f, #1a2048));
-  border: 1px solid rgba(255, 255, 255, 0.22);
   isolation: isolate;
 }
 
@@ -1125,6 +1181,8 @@ h3 {
   object-fit: cover;
   object-position: 50% 12%;
   z-index: 1;
+  /* The cut-out faces stand in more light than initials do. */
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.06));
 }
 
 .portrait__monogram {
@@ -1142,38 +1200,49 @@ h3 {
 .portrait--xl { --size: 112px; }
 
 .portrait--glow {
-  box-shadow: 0 0 0 1px rgba(243, 207, 142, 0.25), 0 12px 36px rgba(243, 207, 142, 0.18);
+  box-shadow: 0 14px 40px -8px rgba(255, 205, 122, 0.4);
 }
 
 /* ---------- Score scale ---------- */
 
+/* Eleven in a row when every key can be 44px wide; otherwise zero stands beside two rows of
+   five, and on the narrowest phones it lies across the top. */
 .score-scale {
+  container-type: inline-size;
   display: grid;
-  gap: 6px;
+  gap: 10px;
 }
 
 .score-scale__track {
   display: grid;
-  grid-template-columns: repeat(11, minmax(0, 1fr));
-  gap: 4px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
 }
 
 .score-scale__dot {
   --dot: var(--pain-mid);
+  position: relative;
   min-width: 0;
-  height: 46px;
+  height: 50px;
   padding: 0;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-soft);
+  border: 0;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--dot) 17%, transparent);
+  color: var(--text);
   font-weight: 700;
-  font-size: 15px;
+  font-size: 19px;
   font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
   transition:
     background var(--t-fast) var(--ease),
-    transform var(--t-fast) var(--ease),
+    transform var(--t-med) var(--ease),
+    box-shadow var(--t-med) var(--ease),
     color var(--t-fast) var(--ease);
+}
+
+.score-scale__dot[data-score='0'] {
+  grid-column: 1 / -1;
+  height: 46px;
 }
 
 .score-scale__dot:active {
@@ -1181,30 +1250,73 @@ h3 {
 }
 
 .score-scale__dot[aria-checked='true'] {
+  z-index: 1;
   background: var(--dot);
-  border-color: transparent;
-  color: #10161a;
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--dot) 45%, transparent);
+  color: #160f2b;
+  font-weight: 800;
+  box-shadow: 0 12px 26px -8px color-mix(in srgb, var(--dot) 75%, transparent);
+  transform: scale(1.06);
 }
 
 .score-scale__ends {
   display: flex;
   justify-content: space-between;
-  font-size: 12px;
+  gap: var(--s-4);
+  font-size: 14px;
   color: var(--text-dim);
 }
 
-@media (max-width: 359px) {
+@container (min-width: 284px) {
   .score-scale__track {
-    gap: 2px;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
-  .score-scale__dot {
-    border-radius: 9px;
-    font-size: 13.5px;
+
+  .score-scale__dot[data-score='0'] {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    height: auto;
+  }
+}
+
+@container (min-width: 540px) {
+  .score-scale__track {
+    grid-template-columns: repeat(11, minmax(0, 1fr));
+  }
+
+  .score-scale__dot[data-score='0'] {
+    grid-row: auto;
+  }
+
+  .score-scale__dot,
+  .score-scale__dot[data-score='0'] {
+    height: 54px;
   }
 }
 
 .pain-chip--large {
-  font-size: 22px;
-  padding: 4px 12px;
+  font-size: 24px;
+  padding: 3px 14px;
+}
+
+/* High contrast: the system's own two colours, a real edge on every surface, and choices that show without tint. */
+@media (forced-colors: active) {
+  .sky {
+    display: none;
+  }
+
+  .card,
+  .button,
+  .segmented,
+  .score-scale__dot,
+  .modal__content {
+    border: 1px solid;
+  }
+
+  .segmented button[aria-pressed='true'],
+  .segmented button[aria-checked='true'],
+  .score-scale__dot[aria-checked='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
 }

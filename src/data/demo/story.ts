@@ -92,6 +92,14 @@ const blade = place('shoulder_blade', 'left')
 const glute = place('glute', 'left')
 const midBack = place('mid_back', 'centre')
 const knee = place('knee', 'left')
+const hipLeft = place('hip', 'left')
+const forearm = place('forearm', 'right')
+const upperBack = place('upper_back', 'centre')
+const shin = place('shin', 'left')
+const kneeRight = place('knee', 'right')
+const hand = place('hand', 'right')
+const backLeft = place('lower_back', 'left')
+const thigh = place('thigh_back', 'left')
 /** Lena's two shoulder blades, scored one by one. */
 const blades = (left: number, right: number): PainSelection[] => [
   { region: 'shoulder_blade', side: 'left', pain: left },
@@ -205,39 +213,76 @@ export const VISITS: readonly VisitSpec[] = [
   { key: 'amina-v5', clientId: C.amina, therapistId: W, day: -11, hour: 13, duration: 75, actual: 79, arrival: [feet(3), calves(2)], stiffness: [['calf:left', 4], ['calf:right', 3]], followUp: { response: 1, pain: [feet(3)] }, goal: 7 },
   { key: 'amina-v6', clientId: C.amina, therapistId: W, day: -3, hour: 13, duration: 75, arrival: [feet(2), calves(2)], stiffness: [['calf:left', 3], ['calf:right', 3]], followUp: { response: 2, pain: [feet(2)], note: 'Straight into a long shift and still fine.' }, goal: 8 },
 
-  // Regulars with a light record, so the calendar fills without anyone coming every other day.
-  { key: 'ida-v1', clientId: C.ida, therapistId: P, day: -21, hour: 9, sessionType: 'First visit', arrival: [swim(5)], stiffness: [['shoulder:right', 6]], rom: [raise('right', 128)], followUp: { response: 1, pain: [swim(4)] } },
-  { key: 'ida-v2', clientId: C.ida, therapistId: P, day: -14, hour: 12, arrival: [swim(4)], stiffness: [['shoulder:right', 5]], rom: [raise('right', 136)], followUp: { response: 1, pain: [swim(4)] } },
-  { key: 'ida-v3', clientId: C.ida, therapistId: P, day: -7, hour: 12, actual: 64, arrival: [swim(4)], stiffness: [['shoulder:right', 4]], rom: [raise('right', 144)], followUp: { response: 1, pain: [swim(3)] } },
+  // Regulars with a light record fill the calendar.
+  { key: 'ida-v1', clientId: C.ida, therapistId: P, day: -22, hour: 9, sessionType: 'First visit', arrival: [swim(5)], stiffness: [['shoulder:right', 6]], rom: [raise('right', 128)], followUp: { response: 1, pain: [swim(4)] } },
+  { key: 'ida-v2', clientId: C.ida, therapistId: P, day: -15, hour: 12, arrival: [swim(4)], stiffness: [['shoulder:right', 5]], rom: [raise('right', 136)], followUp: { response: 1, pain: [swim(4)] } },
+  { key: 'ida-v3', clientId: C.ida, therapistId: P, day: -8, hour: 12, actual: 64, arrival: [swim(4)], stiffness: [['shoulder:right', 4]], rom: [raise('right', 144)], followUp: { response: 1, pain: [swim(3)] } },
   { key: 'ida-v4', clientId: C.ida, therapistId: P, day: 0, hour: 9, arrival: [swim(3)], stiffness: [['shoulder:right', 4]], rom: [raise('right', 150)] },
 
-  { key: 'marek-v1', clientId: C.marek, therapistId: P, day: -23, hour: 11, duration: 75, sessionType: 'First visit', arrival: [blade(6)], stiffness: [['shoulder_blade:left', 6]], followUp: { response: 1, pain: [blade(5)] } },
-  { key: 'marek-v2', clientId: C.marek, therapistId: P, day: -13, hour: 11, duration: 75, arrival: [blade(5)], stiffness: [['shoulder_blade:left', 5]] },
-  { key: 'marek-v3', clientId: C.marek, therapistId: W, day: -5, hour: 11, duration: 75, actual: 80, arrival: [blade(4)], stiffness: [['shoulder_blade:left', 5]], followUp: { response: 1, pain: [blade(4)] } },
-  { key: 'marek-v4', clientId: C.marek, therapistId: P, day: 0, hour: 10.5, duration: 75, arrival: [blade(4)], stiffness: [['shoulder_blade:left', 4]] },
+  { key: 'marek-v1', clientId: C.marek, therapistId: P, day: -26, hour: 11, duration: 75, sessionType: 'First visit', arrival: [blade(6)], stiffness: [['shoulder_blade:left', 6]], followUp: { response: 1, pain: [blade(5)] } },
+  { key: 'marek-v2', clientId: C.marek, therapistId: P, day: -19, hour: 11, duration: 75, arrival: [blade(5)], stiffness: [['shoulder_blade:left', 5]] },
+  { key: 'marek-v3', clientId: C.marek, therapistId: W, day: -12, hour: 11, duration: 75, actual: 80, arrival: [blade(4)], stiffness: [['shoulder_blade:left', 5]], followUp: { response: 1, pain: [blade(4)] } },
+  { key: 'marek-v4', clientId: C.marek, therapistId: P, day: -5, hour: 11, duration: 75, arrival: [blade(4)], stiffness: [['shoulder_blade:left', 4]] },
 
-  { key: 'ruben-v1', clientId: C.ruben, therapistId: P, day: -19, hour: 9.5, sessionType: 'First visit', arrival: [backRight(4)], stiffness: [['lower_back:right', 5]], rom: [bend(46)], followUp: { response: 0, pain: [backRight(4)] } },
-  { key: 'ruben-v2', clientId: C.ruben, therapistId: P, day: -12, hour: 9.5, arrival: [backRight(5)], stiffness: [['lower_back:right', 5]], rom: [bend(44)], followUp: { response: 1, pain: [backRight(4)] } },
-  { key: 'ruben-v3', clientId: C.ruben, therapistId: P, day: -5, hour: 9.5, arrival: [backRight(4)], stiffness: [['lower_back:right', 4]], rom: [bend(47)], followUp: { response: 0, pain: [backRight(4)] } },
-  { key: 'ruben-v4', clientId: C.ruben, therapistId: P, day: -1, hour: 9.5, arrival: [backRight(4)], stiffness: [['lower_back:right', 4]], rom: [bend(48)] },
+  { key: 'ruben-v1', clientId: C.ruben, therapistId: P, day: -26, hour: 9.5, sessionType: 'First visit', arrival: [backRight(4)], stiffness: [['lower_back:right', 5]], rom: [bend(46)], followUp: { response: 0, pain: [backRight(4)] } },
+  { key: 'ruben-v2', clientId: C.ruben, therapistId: P, day: -19, hour: 9.5, arrival: [backRight(5)], stiffness: [['lower_back:right', 5]], rom: [bend(44)], followUp: { response: 1, pain: [backRight(4)] } },
+  { key: 'ruben-v3', clientId: C.ruben, therapistId: P, day: -12, hour: 9.5, arrival: [backRight(4)], stiffness: [['lower_back:right', 4]], rom: [bend(47)], followUp: { response: 0, pain: [backRight(4)] } },
+  { key: 'ruben-v4', clientId: C.ruben, therapistId: P, day: -5, hour: 9.5, arrival: [backRight(4)], stiffness: [['lower_back:right', 4]], rom: [bend(48)] },
 
   { key: 'clara-v1', clientId: C.clara, therapistId: W, day: -26, hour: 10, sessionType: 'First visit', arrival: [neckRight(3)], stiffness: [['neck:right', 5]], rom: [turn('right', 62)], followUp: { response: 1, pain: [neckRight(2)] } },
   { key: 'clara-v2', clientId: C.clara, therapistId: P, day: -11, hour: 15, arrival: [neckRight(3)], stiffness: [['neck:right', 4]], rom: [turn('right', 64)], followUp: { response: 0, pain: [neckRight(3)] } },
   { key: 'clara-v3', clientId: C.clara, therapistId: P, day: -2, hour: 15, arrival: [neckRight(4)], stiffness: [['neck:right', 5]], rom: [turn('right', 60)], followUp: { response: -1, pain: [neckRight(5)], note: 'Sore this morning, more than before the visit.' } },
 
   { key: 'tilda-v1', clientId: C.tilda, therapistId: P, day: -25, hour: 13.5, sessionType: 'First visit', arrival: [glute(5)], stiffness: [['glute:left', 6]], rom: [bend(41)], followUp: { response: 1, pain: [glute(4)] } },
-  { key: 'tilda-v2', clientId: C.tilda, therapistId: P, day: -10, hour: 13.5, arrival: [glute(4)], stiffness: [['glute:left', 5]], rom: [bend(47)], followUp: { response: 1, pain: [glute(3)] } },
-  { key: 'tilda-v3', clientId: C.tilda, therapistId: P, day: -3, hour: 13.5, arrival: [glute(3)], stiffness: [['glute:left', 4]], rom: [bend(51)], followUp: { response: 1, pain: [glute(3)] } },
+  { key: 'tilda-v2', clientId: C.tilda, therapistId: P, day: -11, hour: 13.5, arrival: [glute(4)], stiffness: [['glute:left', 5]], rom: [bend(47)], followUp: { response: 1, pain: [glute(3)] } },
+  { key: 'tilda-v3', clientId: C.tilda, therapistId: P, day: -4, hour: 13.5, arrival: [glute(3)], stiffness: [['glute:left', 4]], rom: [bend(51)], followUp: { response: 1, pain: [glute(3)] } },
 
-  { key: 'yuki-v1', clientId: C.yuki, therapistId: W, day: -22, hour: 9.5, sessionType: 'First visit', arrival: [midBack(6)], stiffness: [['mid_back:centre', 6]], followUp: { response: 1, pain: [midBack(5)] } },
-  { key: 'yuki-v2', clientId: C.yuki, therapistId: W, day: -15, hour: 9.5, arrival: [midBack(5)], stiffness: [['mid_back:centre', 5]], followUp: { response: 1, pain: [midBack(4)] } },
-  { key: 'yuki-v3', clientId: C.yuki, therapistId: W, day: -6, hour: 9.5, actual: 63, arrival: [midBack(4)], stiffness: [['mid_back:centre', 5]], followUp: { response: 1, pain: [midBack(3)] } },
+  { key: 'yuki-v1', clientId: C.yuki, therapistId: W, day: -23, hour: 9.5, sessionType: 'First visit', arrival: [midBack(6)], stiffness: [['mid_back:centre', 6]], followUp: { response: 1, pain: [midBack(5)] } },
+  { key: 'yuki-v2', clientId: C.yuki, therapistId: W, day: -16, hour: 9.5, arrival: [midBack(5)], stiffness: [['mid_back:centre', 5]], followUp: { response: 1, pain: [midBack(4)] } },
+  { key: 'yuki-v3', clientId: C.yuki, therapistId: W, day: -9, hour: 9.5, actual: 63, arrival: [midBack(4)], stiffness: [['mid_back:centre', 5]], followUp: { response: 1, pain: [midBack(3)] } },
   { key: 'yuki-v4', clientId: C.yuki, therapistId: W, day: 0, hour: 9.5, arrival: [midBack(3)], stiffness: [['mid_back:centre', 4]] },
 
-  { key: 'oskar-v1', clientId: C.oskar, therapistId: W, day: -25, hour: 13.5, sessionType: 'First visit', arrival: [knee(4)], stiffness: [['knee:left', 5]], followUp: { response: 1, pain: [knee(3)] } },
-  { key: 'oskar-v2', clientId: C.oskar, therapistId: W, day: -14, hour: 13.5, arrival: [knee(4)], stiffness: [['knee:left', 5]], followUp: { response: 0, pain: [knee(4)] } },
-  { key: 'oskar-v3', clientId: C.oskar, therapistId: W, day: -4, hour: 13.5, arrival: [knee(3)], stiffness: [['knee:left', 4]], followUp: { response: 1, pain: [knee(3)] } },
-  { key: 'oskar-v4', clientId: C.oskar, therapistId: W, day: 0, hour: 13, arrival: [knee(3)], stiffness: [['knee:left', 4]] },
+  { key: 'oskar-v1', clientId: C.oskar, therapistId: W, day: -26, hour: 13.5, sessionType: 'First visit', arrival: [knee(4)], stiffness: [['knee:left', 5]], followUp: { response: 1, pain: [knee(3)] } },
+  { key: 'oskar-v2', clientId: C.oskar, therapistId: W, day: -19, hour: 13.5, arrival: [knee(4)], stiffness: [['knee:left', 5]], followUp: { response: 0, pain: [knee(4)] } },
+  { key: 'oskar-v3', clientId: C.oskar, therapistId: W, day: -12, hour: 13.5, arrival: [knee(3)], stiffness: [['knee:left', 4]], followUp: { response: 1, pain: [knee(3)] } },
+  { key: 'oskar-v4', clientId: C.oskar, therapistId: W, day: -5, hour: 13.5, arrival: [knee(3)], stiffness: [['knee:left', 4]] },
+
+  { key: 'henrik-v1', clientId: C.henrik, therapistId: P, day: -20, hour: 11.5, duration: 90, sessionType: 'First visit', arrival: [hipLeft(4)], stiffness: [['hip:left', 6]], followUp: { response: 1, pain: [hipLeft(3)] } },
+  { key: 'henrik-v2', clientId: C.henrik, therapistId: P, day: -13, hour: 11.5, duration: 90, arrival: [hipLeft(4)], stiffness: [['hip:left', 5]], followUp: { response: 0, pain: [hipLeft(4)] } },
+  { key: 'henrik-v3', clientId: C.henrik, therapistId: P, day: -6, hour: 11.5, duration: 90, arrival: [hipLeft(4)], stiffness: [['hip:left', 5]], followUp: { response: 1, pain: [hipLeft(3)] } },
+
+  { key: 'dario-v1', clientId: C.dario, therapistId: P, day: -18, hour: 15, sessionType: 'First visit', arrival: [forearm(5)], stiffness: [['forearm:right', 6]], followUp: { response: 1, pain: [forearm(4)] } },
+  { key: 'dario-v2', clientId: C.dario, therapistId: P, day: -11, hour: 15, actual: 64, arrival: [forearm(4)], stiffness: [['forearm:right', 5]], followUp: { response: 1, pain: [forearm(3)] } },
+  { key: 'dario-v3', clientId: C.dario, therapistId: P, day: -4, hour: 15, arrival: [forearm(3)], stiffness: [['forearm:right', 4]], followUp: { response: 1, pain: [forearm(3)] } },
+
+  { key: 'kofi-v1', clientId: C.kofi, therapistId: P, day: -17, hour: 9.5, sessionType: 'First visit', arrival: [upperBack(5)], stiffness: [['upper_back:centre', 6]], followUp: { response: 1, pain: [upperBack(4)] } },
+  { key: 'kofi-v2', clientId: C.kofi, therapistId: P, day: -10, hour: 9.5, arrival: [upperBack(4)], stiffness: [['upper_back:centre', 5]], followUp: { response: 1, pain: [upperBack(3)] } },
+  { key: 'kofi-v3', clientId: C.kofi, therapistId: P, day: -3, hour: 9.5, arrival: [upperBack(3)], stiffness: [['upper_back:centre', 4]], followUp: { response: 0, pain: [upperBack(3)] } },
+
+  { key: 'petra-v1', clientId: C.petra, therapistId: P, day: -15, hour: 13.5, duration: 75, sessionType: 'First visit', arrival: [neck(4)], stiffness: [['neck:left', 5]], followUp: { response: 1, pain: [neck(3)] } },
+  { key: 'petra-v2', clientId: C.petra, therapistId: P, day: -8, hour: 13.5, duration: 75, arrival: [neck(4)], stiffness: [['neck:left', 5]], followUp: { response: 0, pain: [neck(4)] } },
+  { key: 'petra-v3', clientId: C.petra, therapistId: P, day: -1, hour: 13.5, duration: 75, arrival: [neck(3)], stiffness: [['neck:left', 4]] },
+
+  { key: 'anouk-v1', clientId: C.anouk, therapistId: W, day: -20, hour: 14.5, sessionType: 'First visit', arrival: [shin(5)], stiffness: [['shin:left', 5]], followUp: { response: 1, pain: [shin(4)] } },
+  { key: 'anouk-v2', clientId: C.anouk, therapistId: W, day: -13, hour: 14.5, arrival: [shin(4)], stiffness: [['shin:left', 5]], followUp: { response: 0, pain: [shin(4)] } },
+  { key: 'anouk-v3', clientId: C.anouk, therapistId: W, day: -6, hour: 14.5, arrival: [shin(3)], stiffness: [['shin:left', 4]], followUp: { response: 1, pain: [shin(2)] } },
+
+  { key: 'bruno-v1', clientId: C.bruno, therapistId: W, day: -19, hour: 15.5, duration: 75, sessionType: 'First visit', arrival: [kneeRight(4)], stiffness: [['knee:right', 5]], followUp: { response: 0, pain: [kneeRight(4)] } },
+  { key: 'bruno-v2', clientId: C.bruno, therapistId: W, day: -12, hour: 15.5, duration: 75, arrival: [kneeRight(4)], stiffness: [['knee:right', 5]], followUp: { response: 1, pain: [kneeRight(3)] } },
+  { key: 'bruno-v3', clientId: C.bruno, therapistId: W, day: -5, hour: 15.5, duration: 75, arrival: [kneeRight(4)], stiffness: [['knee:right', 4]], followUp: { response: 1, pain: [kneeRight(3)] } },
+
+  { key: 'greta-v1', clientId: C.greta, therapistId: W, day: -18, hour: 14, sessionType: 'First visit', arrival: [hand(5)], stiffness: [['hand:right', 5]], followUp: { response: 1, pain: [hand(4)] } },
+  { key: 'greta-v2', clientId: C.greta, therapistId: W, day: -11, hour: 14, actual: 63, arrival: [hand(4)], stiffness: [['hand:right', 5]], followUp: { response: 1, pain: [hand(3)] } },
+  { key: 'greta-v3', clientId: C.greta, therapistId: W, day: -4, hour: 14, arrival: [hand(3)], stiffness: [['hand:right', 4]], followUp: { response: 1, pain: [hand(3)] } },
+
+  { key: 'mateo-v1', clientId: C.mateo, therapistId: W, day: -16, hour: 10, sessionType: 'First visit', arrival: [backLeft(4)], stiffness: [['lower_back:left', 6]], followUp: { response: 1, pain: [backLeft(3)] } },
+  { key: 'mateo-v2', clientId: C.mateo, therapistId: W, day: -9, hour: 10, arrival: [backLeft(3)], stiffness: [['lower_back:left', 5]], followUp: { response: 1, pain: [backLeft(3)] } },
+  { key: 'mateo-v3', clientId: C.mateo, therapistId: W, day: -2, hour: 10, arrival: [backLeft(3)], stiffness: [['lower_back:left', 4]], followUp: { response: 1, pain: [backLeft(2)] } },
+
+  { key: 'tobias-v1', clientId: C.tobias, therapistId: W, day: -22, hour: 10.5, duration: 90, sessionType: 'First visit', arrival: [thigh(6)], stiffness: [['thigh_back:left', 7]], followUp: { response: 1, pain: [thigh(5)] } },
+  { key: 'tobias-v2', clientId: C.tobias, therapistId: W, day: -15, hour: 10.5, duration: 90, arrival: [thigh(5)], stiffness: [['thigh_back:left', 6]], followUp: { response: 1, pain: [thigh(4)] } },
+  { key: 'tobias-v3', clientId: C.tobias, therapistId: W, day: -8, hour: 10.5, duration: 90, arrival: [thigh(4)], stiffness: [['thigh_back:left', 5]], followUp: { response: 1, pain: [thigh(3)] } },
+  { key: 'tobias-v4', clientId: C.tobias, therapistId: W, day: -1, hour: 10.5, duration: 90, arrival: [thigh(3)], stiffness: [['thigh_back:left', 4]] },
 ]
 
 export const GOALS: readonly GoalSpec[] = [
@@ -249,9 +294,11 @@ export const GOALS: readonly GoalSpec[] = [
   { id: 'goal-amina-shift', clientId: C.amina, wording: 'Get through a double shift on my feet', area: 'foot:left', status: 'active', since: 'amina-v1' },
 ]
 
-const NOON = 12 * 60
-
-/** Seeded in this order. The first five anchor the walkthrough; the rest fill two weeks of working days. */
+/**
+ * Seeded in this order. The first five anchor the walkthrough; the rest fill two weeks of working days.
+ * Everyone but Lena comes once a week: Wassana's regulars five of her working days apart, Pratana's six.
+ * A pair stays under ten days apart, so the spacing also holds when one comes round again two weeks on.
+ */
 export const BOOKINGS: readonly BookingSpec[] = [
   { id: 'appointment-noa-today', clientId: C.noa, therapistId: P, duration: 90, at: { soon: true } },
   { id: 'appointment-mira-tomorrow', clientId: C.mira, therapistId: W, duration: 60, at: { day: 1, minutes: 10 * 60 } },
@@ -263,37 +310,42 @@ export const BOOKINGS: readonly BookingSpec[] = [
   { id: 'appointment-jonas-day0', clientId: C.jonas, therapistId: P, duration: 75, sessionType: 'First visit', at: { afterNoa: 210 } },
   { id: 'appointment-theo-day0', clientId: C.theo, therapistId: P, duration: 60, at: { afterNoa: 300 } },
   { id: 'appointment-ruben-day1', clientId: C.ruben, therapistId: P, duration: 60, at: { workday: 1, minutes: 9 * 60 + 30 } },
-  { id: 'appointment-tilda-day1', clientId: C.tilda, therapistId: P, duration: 60, at: { workday: 1, minutes: NOON + 90 } },
+  { id: 'appointment-henrik-day1', clientId: C.henrik, therapistId: P, duration: 90, at: { workday: 1, minutes: 11 * 60 + 30 } },
   { id: 'appointment-marek-day2', clientId: C.marek, therapistId: P, duration: 75, at: { workday: 2, minutes: 11 * 60 } },
-  { id: 'appointment-ida-day2', clientId: C.ida, therapistId: P, duration: 60, at: { workday: 2, minutes: NOON + 180 } },
-  { id: 'appointment-clara-day3', clientId: C.clara, therapistId: P, duration: 60, at: { workday: 3, minutes: 10 * 60 } },
-  { id: 'appointment-lena-day3', clientId: C.lena, therapistId: P, duration: 60, at: { workday: 3, minutes: NOON + 120 } },
-  { id: 'appointment-ruben-day4', clientId: C.ruben, therapistId: P, duration: 60, at: { workday: 4, minutes: 9 * 60 + 30 } },
-  { id: 'appointment-ida-day4', clientId: C.ida, therapistId: P, duration: 60, at: { workday: 4, minutes: NOON + 90 } },
-  { id: 'appointment-marek-day5', clientId: C.marek, therapistId: P, duration: 75, at: { workday: 5, minutes: 10 * 60 + 30 } },
-  { id: 'appointment-tilda-day6', clientId: C.tilda, therapistId: P, duration: 60, at: { workday: 6, minutes: NOON + 90 } },
-  { id: 'appointment-clara-day7', clientId: C.clara, therapistId: P, duration: 60, at: { workday: 7, minutes: 11 * 60 } },
-  { id: 'appointment-ida-day7', clientId: C.ida, therapistId: P, duration: 60, at: { workday: 7, minutes: NOON + 180 } },
-  { id: 'appointment-ruben-day8', clientId: C.ruben, therapistId: P, duration: 60, at: { workday: 8, minutes: 9 * 60 + 30 } },
-  { id: 'appointment-lena-day8', clientId: C.lena, therapistId: P, duration: 60, at: { workday: 8, minutes: NOON + 120 } },
-  { id: 'appointment-marek-day9', clientId: C.marek, therapistId: P, duration: 75, at: { workday: 9, minutes: 10 * 60 } },
-  { id: 'appointment-theo-day9', clientId: C.theo, therapistId: P, duration: 60, at: { workday: 9, minutes: NOON + 240 } },
-  { id: 'appointment-tilda-day10', clientId: C.tilda, therapistId: P, duration: 60, at: { workday: 10, minutes: 11 * 60 } },
+  { id: 'appointment-tilda-day2', clientId: C.tilda, therapistId: P, duration: 60, at: { workday: 2, minutes: 13 * 60 + 30 } },
+  { id: 'appointment-kofi-day3', clientId: C.kofi, therapistId: P, duration: 60, at: { workday: 3, minutes: 9 * 60 + 30 } },
+  { id: 'appointment-dario-day3', clientId: C.dario, therapistId: P, duration: 60, at: { workday: 3, minutes: 15 * 60 } },
+  { id: 'appointment-clara-day4', clientId: C.clara, therapistId: P, duration: 60, at: { workday: 4, minutes: 10 * 60 } },
+  { id: 'appointment-lena-day4', clientId: C.lena, therapistId: P, duration: 60, at: { workday: 4, minutes: 12 * 60 } },
+  { id: 'appointment-petra-day5', clientId: C.petra, therapistId: P, duration: 75, at: { workday: 5, minutes: 13 * 60 + 30 } },
+  { id: 'appointment-ida-day6', clientId: C.ida, therapistId: P, duration: 60, at: { workday: 6, minutes: 11 * 60 } },
+  { id: 'appointment-ruben-day7', clientId: C.ruben, therapistId: P, duration: 60, at: { workday: 7, minutes: 9 * 60 + 30 } },
+  { id: 'appointment-henrik-day7', clientId: C.henrik, therapistId: P, duration: 90, at: { workday: 7, minutes: 14 * 60 + 30 } },
+  { id: 'appointment-marek-day8', clientId: C.marek, therapistId: P, duration: 75, at: { workday: 8, minutes: 11 * 60 } },
+  { id: 'appointment-tilda-day8', clientId: C.tilda, therapistId: P, duration: 60, at: { workday: 8, minutes: 13 * 60 + 30 } },
+  { id: 'appointment-kofi-day9', clientId: C.kofi, therapistId: P, duration: 60, at: { workday: 9, minutes: 14 * 60 + 30 } },
+  { id: 'appointment-dario-day9', clientId: C.dario, therapistId: P, duration: 60, at: { workday: 9, minutes: 15 * 60 } },
+  { id: 'appointment-lena-day10', clientId: C.lena, therapistId: P, duration: 60, at: { workday: 10, minutes: 12 * 60 } },
+  { id: 'appointment-petra-day11', clientId: C.petra, therapistId: P, duration: 75, at: { workday: 11, minutes: 13 * 60 + 30 } },
 
   { id: 'appointment-elias-day0', clientId: C.elias, therapistId: W, duration: 60, at: { workday: 0, minutes: 11 * 60 } },
-  { id: 'appointment-clara-day0', clientId: C.clara, therapistId: W, duration: 60, at: { workday: 0, minutes: NOON + 150 } },
-  { id: 'appointment-yuki-day1', clientId: C.yuki, therapistId: W, duration: 60, at: { workday: 1, minutes: NOON + 60 } },
-  { id: 'appointment-oskar-day1', clientId: C.oskar, therapistId: W, duration: 60, at: { workday: 1, minutes: NOON + 210 } },
+  { id: 'appointment-anouk-day0', clientId: C.anouk, therapistId: W, duration: 60, at: { workday: 0, minutes: 14 * 60 + 30 } },
+  { id: 'appointment-bruno-day1', clientId: C.bruno, therapistId: W, duration: 75, at: { workday: 1, minutes: 13 * 60 } },
   { id: 'appointment-amina-day2', clientId: C.amina, therapistId: W, duration: 75, at: { workday: 2, minutes: 11 * 60 } },
-  { id: 'appointment-yuki-day4', clientId: C.yuki, therapistId: W, duration: 60, at: { workday: 4, minutes: 10 * 60 } },
-  { id: 'appointment-elias-day4', clientId: C.elias, therapistId: W, duration: 60, at: { workday: 4, minutes: NOON + 120 } },
-  { id: 'appointment-oskar-day5', clientId: C.oskar, therapistId: W, duration: 60, at: { workday: 5, minutes: 9 * 60 + 30 } },
-  { id: 'appointment-amina-day5', clientId: C.amina, therapistId: W, duration: 75, at: { workday: 5, minutes: NOON + 60 } },
-  { id: 'appointment-sage-day6', clientId: C.sage, therapistId: W, duration: 45, at: { workday: 6, minutes: 11 * 60 } },
-  { id: 'appointment-yuki-day7', clientId: C.yuki, therapistId: W, duration: 60, at: { workday: 7, minutes: 10 * 60 } },
-  { id: 'appointment-elias-day7', clientId: C.elias, therapistId: W, duration: 60, at: { workday: 7, minutes: NOON + 180 } },
-  { id: 'appointment-amina-day8', clientId: C.amina, therapistId: W, duration: 75, at: { workday: 8, minutes: 11 * 60 } },
-  { id: 'appointment-oskar-day8', clientId: C.oskar, therapistId: W, duration: 60, at: { workday: 8, minutes: NOON + 120 } },
+  { id: 'appointment-greta-day2', clientId: C.greta, therapistId: W, duration: 60, at: { workday: 2, minutes: 14 * 60 } },
+  { id: 'appointment-mateo-day3', clientId: C.mateo, therapistId: W, duration: 60, at: { workday: 3, minutes: 10 * 60 } },
+  { id: 'appointment-tobias-day4', clientId: C.tobias, therapistId: W, duration: 90, at: { workday: 4, minutes: 10 * 60 + 30 } },
+  { id: 'appointment-oskar-day4', clientId: C.oskar, therapistId: W, duration: 60, at: { workday: 4, minutes: 14 * 60 } },
+  { id: 'appointment-elias-day5', clientId: C.elias, therapistId: W, duration: 60, at: { workday: 5, minutes: 11 * 60 } },
+  { id: 'appointment-anouk-day5', clientId: C.anouk, therapistId: W, duration: 60, at: { workday: 5, minutes: 14 * 60 + 30 } },
+  { id: 'appointment-yuki-day6', clientId: C.yuki, therapistId: W, duration: 60, at: { workday: 6, minutes: 9 * 60 + 30 } },
+  { id: 'appointment-bruno-day6', clientId: C.bruno, therapistId: W, duration: 75, at: { workday: 6, minutes: 13 * 60 } },
+  { id: 'appointment-amina-day7', clientId: C.amina, therapistId: W, duration: 75, at: { workday: 7, minutes: 11 * 60 } },
+  { id: 'appointment-greta-day7', clientId: C.greta, therapistId: W, duration: 60, at: { workday: 7, minutes: 14 * 60 } },
+  { id: 'appointment-mateo-day8', clientId: C.mateo, therapistId: W, duration: 60, at: { workday: 8, minutes: 10 * 60 } },
+  { id: 'appointment-clara-day8', clientId: C.clara, therapistId: W, duration: 60, at: { workday: 8, minutes: 14 * 60 + 30 } },
+  { id: 'appointment-tobias-day9', clientId: C.tobias, therapistId: W, duration: 90, at: { workday: 9, minutes: 10 * 60 + 30 } },
+  { id: 'appointment-oskar-day9', clientId: C.oskar, therapistId: W, duration: 60, at: { workday: 9, minutes: 14 * 60 } },
 ]
 
 export const NOTES: readonly NoteSpec[] = [

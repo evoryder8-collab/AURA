@@ -181,19 +181,41 @@ export type ClientSummary = {
   readonly attention: AttentionReason | null
 }
 
-/** Among areas reported lately, the one recorded most often; then the higher score, then the newer entry. */
+/**
+ * Among areas reported lately, the one recorded most often; then the higher score, then the newer entry.
+ * When it shares its latest entry with an area that scored higher there, that one leads.
+ */
 function storyArea(points: readonly AreaPoint[]): AreaKey | null {
   const newest = Math.max(...points.map((point) => time(point.observedAt)))
   const areas = new Map<AreaKey, { count: number; latest: AreaPoint }>()
   for (const point of points) areas.set(point.area, { count: (areas.get(point.area)?.count ?? 0) + 1, latest: point })
-  return (
-    [...areas.entries()]
-      .filter(([, { latest }]) => newest - time(latest.observedAt) <= STORY_DAYS * 86_400_000)
-      .sort(
-        ([, a], [, b]) => b.count - a.count || b.latest.pain - a.latest.pain || time(b.latest.observedAt) - time(a.latest.observedAt),
-      )[0]?.[0] ?? null
-  )
+  const lately = [...areas.values()]
+    .filter(({ latest }) => newest - time(latest.observedAt) <= STORY_DAYS * 86_400_000)
+    .sort((a, b) => b.count - a.count || b.latest.pain - a.latest.pain || time(b.latest.observedAt) - time(a.latest.observedAt))
+  const sameEntry = lately.filter(({ latest }) => latest.observedAt === lately[0]?.latest.observedAt)
+  return sameEntry.sort((a, b) => b.latest.pain - a.latest.pain)[0]?.latest.area ?? null
 }
+
+/** What a client's record is about right now: the reason to look at it, if any, and the one area to lead with. */
+function clientStory(state: DemoState, clientId: string, now: number) {
+  const observations = clientObservations(state, clientId).filter((item) => time(item.observedAt) <= now)
+  const confirmations = state.confirmations.filter((item) => item.clientId === clientId)
+  const points = areaPoints(observations, confirmations)
+  const attention = attentionReason({
+    visits: completedVisitRefs(state, clientId),
+    observations,
+    confirmations,
+    followUps: state.followUps.filter((item) => item.clientId === clientId),
+    nextVisitAt: nextAppointment(clientAppointments(state, clientId), now)?.startsAt,
+    now,
+  })
+  // The area a reason names is the one to show, so a screen never talks about two places at once.
+  const area = attention && 'area' in attention ? attention.area : storyArea(points)
+  return { observations, confirmations, points, attention, area }
+}
+
+/** The area the client's own screens lead with: the same one `clientSummary` gives their therapist. */
+export const mainArea = (state: DemoState, clientId: string, now: number): AreaKey | null => clientStory(state, clientId, now).area
 
 /**
  * One client at a glance, for the therapist's screens. It holds scores, dates and rule-based reasons only,
@@ -202,29 +224,20 @@ function storyArea(points: readonly AreaPoint[]): AreaKey | null {
 export function clientSummary(state: DemoState, clientId: string, now: number): ClientSummary | null {
   const client = getClient(state, clientId)
   if (!client) return null
-  const visits = completedVisitRefs(state, clientId)
-  const nextVisit = nextAppointment(clientAppointments(state, clientId), now) ?? null
-  const healthShared = healthDataShared(client)
-  const base = { client, healthShared, nextVisit, visitCount: visits.length }
-  const observations = healthShared ? clientObservations(state, clientId).filter((item) => time(item.observedAt) <= now) : []
-  if (!observations.length) return { ...base, area: null, areaLabel: null, trend: null, lastRecordedAt: null, attention: null }
-
-  const confirmations = state.confirmations.filter((item) => item.clientId === clientId)
-  const attention = attentionReason({
-    visits,
-    observations,
-    confirmations,
-    followUps: state.followUps.filter((item) => item.clientId === clientId),
-    nextVisitAt: nextVisit?.startsAt,
-    now,
-  })
-  const points = areaPoints(observations, confirmations)
-  // The area a reason names is the one to show, so the summary never talks about two places at once.
-  const area = attention && 'area' in attention ? attention.area : storyArea(points)
+  const base = {
+    client,
+    nextVisit: nextAppointment(clientAppointments(state, clientId), now) ?? null,
+    visitCount: completedVisitRefs(state, clientId).length,
+  }
+  if (!healthDataShared(client)) {
+    return { ...base, healthShared: false, area: null, areaLabel: null, trend: null, lastRecordedAt: null, attention: null }
+  }
+  const { observations, confirmations, points, attention, area } = clientStory(state, clientId, now)
   const range = { from: new Date(practiceDayStart(now, -SUMMARY_DAYS)).toISOString() }
   const trendOf = (key: AreaKey) => painTrend(areaSeries(observations, confirmations, key, range))
   return {
     ...base,
+    healthShared: true,
     area,
     areaLabel: area && sharedLabel(area, trendOf),
     trend: area && trendOf(area),

@@ -7,11 +7,10 @@
   align-items: flex-start;
   gap: var(--s-3);
   padding: var(--s-3) var(--s-4);
-  border: 1px solid color-mix(in srgb, var(--strip) 28%, transparent);
   border-radius: var(--r-md);
-  background: color-mix(in srgb, var(--strip) 7%, transparent);
+  background: color-mix(in srgb, var(--strip) 13%, rgba(14, 18, 44, 0.7));
   color: var(--text-soft);
-  font-size: 14.5px;
+  font-size: 15px;
 }
 
 .status-strip > svg {

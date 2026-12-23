@@ -1,0 +1,549 @@
+/* The hero curve. Everything that moves is a transform or an opacity. */
+
+.journey {
+  --head: 0px;
+  --bloom: 1.05; /* on a phone the light lands near the edge of the screen */
+  position: relative;
+  margin: 0;
+  color: var(--text);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.journey--wide {
+  --bloom: 1.5;
+}
+
+.journey--empty {
+  padding: var(--s-6) 0;
+  color: var(--text-dim);
+}
+
+.journey__sense,
+.journey__pad {
+  position: absolute;
+  inset: 0;
+}
+
+.journey__sense {
+  pointer-events: none;
+}
+
+.journey__pad {
+  z-index: 5;
+  border-radius: 20px;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.journey__svg {
+  position: absolute;
+  inset: 0;
+  max-width: none;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Heat behind the plot, melting away at both sides so it never reads as a box. */
+.journey__wash {
+  position: absolute;
+  inset: 0 0 auto;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 40%, #000 58%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 40%, #000 58%, transparent);
+}
+
+.journey__base {
+  stroke: rgba(214, 222, 255, 0.16);
+}
+
+/* ---------- The curve ---------- */
+
+.journey__under {
+  opacity: 0;
+  transition: opacity 300ms var(--ease);
+}
+
+.journey[data-playing] .journey__under {
+  opacity: 0.24;
+}
+
+.journey__window {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transform: translateX(calc(var(--head) - 100%));
+}
+
+.journey__window--light {
+  mix-blend-mode: screen;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 46px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 46px), transparent);
+}
+
+.journey__window > svg {
+  transform: translateX(calc(100% - var(--head)));
+}
+
+.journey__dot {
+  fill: #fff;
+  opacity: 0;
+  transform: scale(0);
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    transform 420ms cubic-bezier(0.3, 1.9, 0.5, 1),
+    opacity 160ms linear;
+}
+
+.journey__dot--alone {
+  fill: currentColor;
+}
+
+.journey__dot[data-lit] {
+  opacity: 1;
+  transform: none;
+}
+
+.journey__stem {
+  opacity: 0;
+  transform: scaleY(0);
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition:
+    transform 620ms var(--ease),
+    opacity 300ms linear;
+}
+
+.journey__stem[data-lit] {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- First and latest ---------- */
+
+.journey__start {
+  position: absolute;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 3px 13px 4px;
+  border-radius: 20px;
+  color: #160f2b;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.3;
+  white-space: nowrap;
+  transform-origin: 20px 100%;
+  transition:
+    transform 460ms cubic-bezier(0.3, 1.6, 0.5, 1),
+    opacity 200ms linear;
+}
+
+.journey__start b {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.journey[data-phase='waiting'] .journey__start {
+  opacity: 0;
+  transform: scale(0.4);
+}
+
+.journey[data-reading] .journey__start {
+  opacity: 0;
+}
+
+/* The latest score: one living light. */
+.journey__latest {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #fff 12%, color-mix(in srgb, var(--heat) 62%, #fff) 46%, var(--heat) 100%);
+  opacity: 0;
+  transform: scale(0.2);
+  transition:
+    transform 700ms cubic-bezier(0.3, 1.9, 0.5, 1),
+    opacity 160ms linear;
+}
+
+.journey__latest::before {
+  content: '';
+  position: absolute;
+  inset: -26px;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--heat) 62%, transparent), color-mix(in srgb, var(--heat) 18%, transparent) 55%, transparent);
+  animation: journey-breathe 2.8s ease-in-out infinite alternate;
+}
+
+.journey__latest[data-lit] {
+  opacity: 1;
+  transform: none;
+}
+
+/* The landing: one soft bloom, then stillness. */
+.journey__latest[data-lit]::after {
+  content: '';
+  position: absolute;
+  inset: -44px;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--heat) 80%, #fff), color-mix(in srgb, var(--heat) 30%, transparent) 45%, transparent);
+  animation: journey-land 900ms var(--ease) both;
+}
+
+@keyframes journey-land {
+  from {
+    opacity: 0.9;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 0;
+    transform: scale(var(--bloom));
+  }
+}
+
+@keyframes journey-breathe {
+  from {
+    opacity: 0.55;
+    transform: scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+.journey__readout {
+  position: absolute;
+  display: grid;
+  gap: 1px;
+  justify-content: center;
+  justify-items: center;
+  line-height: 1;
+  white-space: nowrap;
+  transition: opacity 200ms linear;
+}
+
+.journey__score {
+  font-family: var(--font-display);
+  font-size: 46px;
+  font-weight: 760;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+}
+
+.journey__word {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--text-soft);
+  transition: opacity 260ms linear;
+}
+
+.journey--wide .journey__readout {
+  justify-content: start;
+  justify-items: start;
+}
+
+/* On a phone the number counts alone and gets its word when it lands, so a long word never runs off the edge. */
+.journey[data-phase='running']:not(.journey--wide) .journey__word {
+  opacity: 0;
+}
+
+.journey--wide .journey__score {
+  font-size: 64px;
+}
+
+.journey--wide .journey__word {
+  font-size: 18px;
+}
+
+.journey[data-phase='waiting'] .journey__readout {
+  opacity: 0;
+}
+
+.journey[data-reading] .journey__readout {
+  opacity: 0;
+}
+
+/* ---------- Words, dates, visits ---------- */
+
+.journey__level {
+  position: absolute;
+  transform: translateY(-50%);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text-dim);
+  opacity: 0.72;
+  white-space: nowrap;
+  transition:
+    opacity 180ms linear,
+    color 180ms linear;
+}
+
+.journey--wide .journey__level {
+  font-size: 15px;
+}
+
+/* While the light travels, the figure beside it says the level in words; the scale returns when it rests. */
+.journey__level[data-hidden],
+.journey[data-phase='running'] .journey__level,
+.journey[data-phase='waiting'] .journey__level {
+  opacity: 0;
+}
+
+.journey[data-reading] .journey__level[data-now] {
+  opacity: 1;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.journey__gap {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  color: var(--text-dim);
+  font-size: 14px;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.journey__date {
+  position: absolute;
+  color: var(--text-dim);
+  font-size: 14px;
+  line-height: 20px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.journey__visit {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  width: 40px;
+  margin-left: -20px;
+  opacity: 0;
+  transform: translateY(8px) scale(0.7);
+  transform-origin: 50% 0;
+  transition:
+    transform 520ms cubic-bezier(0.3, 1.5, 0.5, 1),
+    opacity 220ms linear;
+}
+
+.journey__visit[data-lit] {
+  opacity: 1;
+  transform: none;
+}
+
+.journey__visit .portrait {
+  --size: var(--face);
+  height: var(--face);
+  border-radius: 50%;
+}
+
+.journey__visit i {
+  width: 6px;
+  height: 6px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: rgba(223, 230, 255, 0.75);
+}
+
+/* ---------- The light that draws ---------- */
+
+.journey__comet {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.journey__comet > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 11px;
+  height: 11px;
+  margin: -5.5px 0 0 -5.5px;
+  will-change: transform;
+}
+
+.journey__comet > span:not(.journey__glow)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #fff;
+  opacity: calc((1 - var(--step)) * (1 - var(--step)) * 0.7);
+  transform: scale(calc(1 - var(--step) * 0.6));
+}
+
+.journey__comet > .journey__glow {
+  width: 108px;
+  height: 108px;
+  margin: -54px 0 0 -54px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.85), color-mix(in srgb, currentColor 70%, transparent) 22%, color-mix(in srgb, currentColor 22%, transparent) 55%, transparent);
+}
+
+/* ---------- Reading one entry ---------- */
+
+.journey__light {
+  position: absolute;
+  top: 44px;
+  left: -1px;
+  z-index: 2;
+  width: 2px;
+  border-radius: 1px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.25));
+  pointer-events: none;
+}
+
+.journey__light::after {
+  content: '';
+  position: absolute;
+  inset: 0 -22px;
+  background: linear-gradient(90deg, transparent, rgba(214, 224, 255, 0.16), transparent);
+}
+
+.journey__spot {
+  position: absolute;
+  top: -9px;
+  left: -9px;
+  z-index: 5; /* above the shadow of the reading */
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 34%, currentColor 40%);
+  box-shadow: 0 0 22px 4px currentColor;
+  pointer-events: none;
+}
+
+.journey__reading {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  display: flex;
+  width: max-content;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  min-height: 50px;
+  padding: 6px 16px 6px 7px;
+  border-radius: 25px;
+  background: rgba(46, 55, 110, 0.97);
+  box-shadow: 0 1px 0 rgba(224, 232, 255, 0.24) inset, 0 16px 34px -12px rgba(2, 3, 16, 0.85);
+  pointer-events: none;
+}
+
+.journey__reading > b {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 38px;
+  height: 38px;
+  border-radius: 19px;
+  color: #160f2b;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.journey__reading-text {
+  display: grid;
+  gap: 1px;
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--text-soft);
+}
+
+.journey__reading-text strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  color: var(--text);
+}
+
+/* ---------- One entry ---------- */
+
+/* A single score has no story to plot: it is shown as the light it is. */
+.journey-first {
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 2px var(--s-5);
+  margin: 0;
+  padding: var(--s-4) 0 var(--s-3) var(--s-2);
+  border-radius: 20px;
+}
+
+.journey-first__light {
+  position: relative;
+  grid-row: 1 / 4;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  margin-right: var(--s-2);
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 28%, #fff 4%, color-mix(in srgb, var(--heat) 60%, #fff) 34%, var(--heat) 82%);
+  color: #160f2b;
+  font-family: var(--font-display);
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  transition:
+    transform 900ms cubic-bezier(0.3, 1.5, 0.5, 1),
+    opacity 300ms linear;
+}
+
+.journey-first__light::before {
+  content: '';
+  position: absolute;
+  inset: -38px;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--heat) 46%, transparent) 40%, color-mix(in srgb, var(--heat) 14%, transparent) 70%, transparent);
+}
+
+.journey-first[data-phase='waiting'] .journey-first__light {
+  opacity: 0;
+  transform: scale(0.4);
+}
+
+.journey-first strong {
+  align-self: end;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.journey-first span {
+  font-size: 15.5px;
+  line-height: 1.35;
+  color: var(--text-soft);
+}
+
+.journey-first small {
+  align-self: start;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--text-dim);
+}
+
+/* Without motion the replay steps from entry to entry: the light alone, no tail. */
+@media (prefers-reduced-motion: reduce) {
+  .journey__comet span:nth-child(n + 3) {
+    display: none;
+  }
+}

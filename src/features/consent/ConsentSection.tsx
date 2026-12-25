@@ -33,7 +33,7 @@ const CONSENT_CHOICES: ReadonlyArray<{ key: ConsentKey; title: string; allows: s
   {
     key: 'aiProcessing',
     title: 'AI writing help',
-    allows: 'AI can help word written summaries. It never decides what your records show. That stays with your therapist.',
+    allows: 'AI can help word written summaries. It never decides what your records show. This demo does not use it.',
   },
 ]
 

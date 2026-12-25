@@ -91,7 +91,7 @@ export function SmallCharts() {
               <Spark label={title} points={entries} />
             </div>
           ))}
-          <Spark label="Full width" points={JOURNEYS.down!.entries} style={{ width: '100%', height: 90 }} />
+          <Spark label="With its ends" points={JOURNEYS.down!.entries} ends={['First entry', 'Today']} style={{ width: '100%', height: 150 }} />
         </At>
       </Section>
       <Section id="index" title="IndexArc">

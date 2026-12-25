@@ -212,6 +212,23 @@ describe('the smaller charts', () => {
     expect(container.querySelectorAll('[data-rising]')).toHaveLength(1)
   })
 
+  it('gives everyone a named row with their latest score when they are too many to stand side by side', () => {
+    const many = Array.from({ length: 24 }, (_, index) => ({ id: `p${index}`, name: `Person ${index}`, first: 6, latest: index % 7 }))
+    const { container } = render(<CometField label="24 clients" groups={[many.slice(0, 20), many.slice(20)]} />)
+    expect([...container.querySelectorAll('.field__name')].map((name) => name.textContent)).toEqual(many.map((one) => one.name))
+    expect([...container.querySelectorAll('.field__head')].map((head) => head.textContent)).toEqual(many.map((one) => String(one.latest)))
+  })
+
+  it('bridges days without an entry with dots, never with the line', () => {
+    const gap = [...ENTRIES, { id: 'later', at: START + 30 * DAY, value: 3 }]
+    const { container, rerender } = render(<Spark label="Neck pain" points={gap} />)
+    expect(container.querySelector('.spark__bridge')?.getAttribute('d')?.match(/M/g)).toHaveLength(1)
+    rerender(<Spark label="Neck pain" points={ENTRIES} ends={['2 Nov', 'Today']} />)
+    expect(container.querySelector('.spark__bridge')).toHaveAttribute('d', '')
+    expect(container.querySelector('.spark__first')).toHaveTextContent('7')
+    expect(container.querySelector('.spark__last')).toHaveTextContent('2')
+  })
+
   it('adds up gifted minutes and leaves out visits without any', () => {
     render(<MinutesGift parts={[{ id: 'a', name: 'Ada', minutes: 35 }, { id: 'b', name: 'Bo', minutes: 10 }, { id: 'c', name: 'Cy', minutes: 0 }]} />)
     expect(screen.getByText('45', { selector: '.visually-hidden' })).toBeInTheDocument()

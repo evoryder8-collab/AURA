@@ -433,13 +433,19 @@
 /* ---------- Overall pattern, for the therapist ---------- */
 
 .pattern {
-  grid-template-columns: 136px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-4);
 }
 
-.pattern > .answer__head,
-.pattern__body > :is(.pattern__made, ul, details) {
+.pattern > .answer__head {
   grid-column: 1 / -1;
+}
+
+/* The dial is open at the bottom: what follows it moves up into that gap. */
+.pattern .index-arc {
+  justify-self: center;
+  width: 200px;
+  margin-bottom: -28px;
 }
 
 .pattern__body {
@@ -617,16 +623,6 @@
   .split > .chart > div {
     grid-area: auto;
     min-height: 1.35em;
-  }
-
-  .pattern {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .pattern .index-arc {
-    justify-self: center;
-    width: 180px;
-    margin-bottom: -28px;
   }
 }
 
@@ -856,6 +852,11 @@
   .pattern {
     grid-template-columns: 240px minmax(0, 1fr);
     column-gap: var(--s-8);
+  }
+
+  .pattern .index-arc {
+    width: 240px;
+    margin-bottom: 0;
   }
 
   .pattern__body {

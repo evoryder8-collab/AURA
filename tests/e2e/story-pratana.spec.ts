@@ -65,9 +65,8 @@ test('a 90-minute booking with Pratana crosses zero, finishes at 102 minutes and
 
   // Mira sees it once, attributed to Pratana, with the running total.
   await signInAs(page, 'client', IDS.mira, '/client/home')
-  await expect(page.locator('.bonus')).toContainText(EXTRA_SENTENCE)
+  await expect(page.locator('.extra-care')).toContainText(EXTRA_SENTENCE)
   await page.reload()
-  await expect(page.locator('.bonus')).toContainText(EXTRA_SENTENCE)
-  await expect(page.locator('.bonus')).toContainText('57 free extra minutes in all')
-  await expect(page.locator('.bonus')).toContainText('+57')
+  await expect(page.locator('.extra-care')).toContainText(EXTRA_SENTENCE)
+  await expect(page.locator('.extra-care')).toContainText(/57\s*free extra minutes/)
 })

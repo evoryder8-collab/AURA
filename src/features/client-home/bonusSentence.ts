@@ -17,7 +17,7 @@ export function bonusSentence(
   const when = day === 'Today' || day === 'Yesterday' ? day.toLocaleLowerCase() : `on ${day}`
   const owner = therapist.possessive ? therapist.possessive : `${therapist.preferredName}’s`
   const gave = `${therapist.preferredName} gave you ${minutesLabel(credit.minutes).replace('minute', 'extra minute')} ${when}`
-  if (total === credit.minutes) return `${gave} — the first extra care from ${therapist.preferredName} across your visits.`
+  if (total === credit.minutes) return `${gave}, the first extra care from ${therapist.preferredName} across your visits.`
   return `${gave}, bringing ${owner} total to ${minutesLabel(total)} across your visits.`
 }
 

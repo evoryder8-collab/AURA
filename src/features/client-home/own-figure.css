@@ -1,0 +1,33 @@
+/*
+ * The box is a window onto a figure `--zoom` times as tall. `--top` brings the glowing place to the middle, and the
+ * figure fades out only on a side where it goes on beyond the window.
+ */
+.own-figure {
+  --zoom: 1.7;
+  --focus: 0.4;
+  --at: 48%;
+  --top: clamp(100% - 100% * var(--zoom), var(--at) - var(--focus) * var(--zoom) * 100%, 0%);
+  --above: min(26%, var(--top) * -1.6);
+  --below: min(34%, (100% * var(--zoom) - 100% + var(--top)) * 1.6);
+  position: relative;
+  -webkit-mask: linear-gradient(180deg, transparent, #000 var(--above), #000 calc(100% - var(--below)), transparent);
+  mask: linear-gradient(180deg, transparent, #000 var(--above), #000 calc(100% - var(--below)), transparent);
+}
+
+.own-figure[data-whole] {
+  --zoom: 1;
+}
+
+.own-figure .body-stage {
+  position: absolute;
+  top: var(--top);
+  /* No wider than the window: a tall, narrow one shows a smaller figure instead of cutting an arm. */
+  width: 100%;
+  height: calc(100% * var(--zoom));
+  min-height: 0;
+}
+
+/* The card it stands on brings its own light. */
+.own-figure .body-stage__pool {
+  display: none;
+}

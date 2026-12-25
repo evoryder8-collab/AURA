@@ -9,6 +9,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEMO_CLIENT_IDS, DEMO_THERAPIST_IDS } from '@/data/demo/fixtures'
+import { SUMMARY_DAYS } from '@/data/demo/selectors'
 import { useDemoStore } from '@/data/demo/store'
 import {
   areaSeries,
@@ -121,7 +122,7 @@ describe('Gaps: chart legend, chart and PDF agree on GAP_DAYS', () => {
     expect(pdf.segments.length).toBe(screenRuns)
   })
 
-  it('regression: the client home "Last six weeks" sparkline draws one line across a stretch the progress chart marks "No entries" (Clara)', () => {
+  it('regression: the client home curve draws one line across a stretch the progress chart marks "No entries" (Clara)', () => {
     const { container } = renderPage(createElement(ClientHomePage), {
       path: '/client/home',
       url: '/client/home',
@@ -132,13 +133,13 @@ describe('Gaps: chart legend, chart and PDF agree on GAP_DAYS', () => {
       state.observations.filter((item) => item.clientId === DEMO_CLIENT_IDS.clara),
       state.confirmations,
       'neck:right',
-      { from: iso(NOW - 42 * DAY_MS) },
+      { from: iso(NOW - SUMMARY_DAYS * DAY_MS) },
     )
     const times = series.map((point) => Date.parse(point.observedAt))
     const innerGaps = findGaps(times, { from: times[0] as number, to: times.at(-1) as number, startsAtFirstEntry: false })
     // The seeded story must contain at least one gap for this to prove anything; its count follows the fixtures.
     expect(innerGaps.length).toBeGreaterThan(0)
-    const d = container.querySelector('.trend__chart path')?.getAttribute('d') ?? ''
+    const d = container.querySelector('.home-hero .spark path[stroke]')?.getAttribute('d') ?? ''
     expect(d.match(/M/g)?.length).toBe(innerGaps.length + 1)
   })
 })
@@ -355,24 +356,22 @@ describe('What holds', () => {
     expect(classifyPattern([...rows].reverse())).toEqual(classifyPattern(rows))
   })
 
-  it('holds: home chip, sparkline and progress chart show the same latest left-shoulder score (Mira)', () => {
-    const { container } = renderPage(createElement(ClientHomePage), {
+  it('holds: the home answer, its curve and the progress chart show the same latest left-shoulder score (Mira)', () => {
+    renderPage(createElement(ClientHomePage), {
       path: '/client/home',
       url: '/client/home',
       auth: demoAuth('client', DEMO_CLIENT_IDS.mira),
     })
-    const chip = normal(within(screen.getByRole('group', { name: 'Recently recorded areas' })).getByText('Left shoulder').parentElement?.textContent)
-    const card = container.querySelector('.trend')?.getAttribute('aria-label') ?? ''
+    const hero = screen.getByRole('region', { name: /^Left shoulder/ })
     const state = useDemoStore.getState()
-    const all = painSeries(
+    const latest = painSeries(
       state.observations.filter((item) => item.clientId === DEMO_CLIENT_IDS.mira),
       state.confirmations,
       'shoulder:left',
       { from: 0, to: NOW, startsAtFirstEntry: false },
       [],
-    )
-    const latest = all.at(-1)?.pain
-    expect(chip).toContain(`Last ${latest}/10`)
-    expect(card).toContain(`Left shoulder: ${latest} out of 10`)
+    ).at(-1)?.pain
+    expect(normal(within(hero).getByRole('heading').textContent)).toMatch(new RegExp(`(to|at|and|,) ?${latest}( now| out of 10)?$`))
+    expect(within(hero).getByRole('img', { name: /Left shoulder pain/ }).getAttribute('aria-label')).toContain(`${latest}`)
   })
 })

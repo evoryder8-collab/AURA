@@ -1,4 +1,4 @@
-import { cleanup, screen } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -70,7 +70,7 @@ const renderHome = (clientId: string) =>
 const renderVisits = (clientId: string) =>
   renderPage(createElement(VisitsPage), { path: '/client/visits', url: '/client/visits', auth: demoAuth('client', clientId) })
 
-const nextVisitHero = () => screen.getByText('Your next visit').closest('section')
+const nextVisitHero = () => screen.getByRole('region', { name: 'Your next visit' })
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -150,7 +150,7 @@ describe('FINDINGS: session timing, Bonus Care and follow-ups', () => {
       .some((link) => link.getAttribute('href')?.endsWith(id))
     visits.unmount()
     renderHome(noa)
-    const onHome = screen.queryByRole('link', { name: /How do you feel after your visit/ }) !== null
+    const onHome = screen.queryByRole('heading', { name: /How do you feel after your visit/ }) !== null
 
     expect({ onHome, onVisits }).toEqual({ onHome: onVisits, onVisits: onHome })
   })
@@ -351,7 +351,7 @@ describe('CHECKED: behaviour that holds', () => {
     const credit = latestBonusCredit(summary)
     if (!credit) throw new Error('missing credit')
     expect(bonusSentence(credit, summary, { preferredName: 'Wassana' }, NOW.getTime())).toBe(
-      'Wassana gave you 1 extra minute yesterday — the first extra care from Wassana across your visits.',
+      'Wassana gave you 1 extra minute yesterday, the first extra care from Wassana across your visits.',
     )
   })
 
@@ -361,18 +361,17 @@ describe('CHECKED: behaviour that holds', () => {
     runSession(id, start, plus(start, 95))
     store().confirmBonus(id, 5)
     const first = renderHome(noa)
-    expect(screen.getByRole('link', { name: /How do you feel after your visit with Pratana/ })).toHaveAttribute(
-      'href',
-      `/client/follow-up/${id}`,
-    )
+    const ask = screen.getByRole('region', { name: 'How do you feel after your visit with Pratana?' })
+    const answers = within(ask).getAllByRole('link')
+    expect(answers.map((link) => link.textContent)).toEqual(['Much better', 'A little better', 'About the same', 'A little worse', 'Much worse'])
+    for (const link of answers) expect(link).toHaveAttribute('href', `/client/follow-up/${id}`)
     first.unmount()
     store().recordFollowUp({ appointmentId: id, response: 1, selections: [] })
     store().recordFollowUp({ appointmentId: id, response: -1, selections: [] })
     expect(store().followUps.filter((item) => item.appointmentId === id)).toHaveLength(1)
     renderHome(noa)
-    expect(screen.queryByRole('link', { name: /How do you feel after your visit/ })).toBeNull()
-    const card = screen.getByRole('list', { name: 'Free extra care by therapist' })
+    expect(screen.queryByRole('heading', { name: /How do you feel after your visit/ })).toBeNull()
     // Noa's 23 minutes so far and the 5 just confirmed.
-    expect(card).toHaveTextContent('+28 minutes')
+    expect(screen.getByRole('region', { name: 'Free extra care' })).toHaveTextContent('gave you 5 extra minutes yesterday, bringing her total to 28 minutes')
   })
 })

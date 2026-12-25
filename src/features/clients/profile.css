@@ -61,6 +61,11 @@
     width: 100%;
   }
 
+  /* Other phones' typefaces run wider than Apple's: the words wrap before the page does. */
+  .profile__actions .button {
+    white-space: normal;
+  }
+
   .profile__actions {
     gap: 4px;
   }
@@ -160,6 +165,7 @@
 
 .profile__details {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-5);
 }
 

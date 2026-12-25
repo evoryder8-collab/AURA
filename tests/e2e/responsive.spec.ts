@@ -20,6 +20,21 @@ const THERAPIST_PAGES = [
   '/therapist/settings',
 ]
 
+/** Most phones have a wider typeface than a Mac: with it, a word that cannot wrap pushes the page sideways. */
+async function useWideTypeface(page: Page) {
+  await page.addInitScript(() => {
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync('* { font-family: "DejaVu Sans", Verdana, sans-serif !important; }')
+    document.adoptedStyleSheets = [sheet]
+  })
+}
+
+/** A new address after the # alone loads nothing, so the page is loaded afresh: its own code is there before it is measured. */
+async function openAfresh(page: Page, hash: string) {
+  await page.goto(`/AURA/#${hash}`)
+  await page.reload({ waitUntil: 'networkidle' })
+}
+
 async function expectNoSideScroll(page: Page, label: string) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(overflow, `${label} scrolls sideways by ${overflow}px`).toBeLessThanOrEqual(1)
@@ -28,18 +43,17 @@ async function expectNoSideScroll(page: Page, label: string) {
 for (const size of SIZES) {
   test(`no sideways scrolling on any main screen · ${size.name}`, async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height })
+    if (size.width < 768) await useWideTypeface(page)
     await freshDemo(page)
     await expectNoSideScroll(page, 'entrance')
     await signInAs(page, 'client', IDS.mira, '/client/home')
     for (const hash of CLIENT_PAGES) {
-      await page.goto(`/AURA/#${hash}`)
-      await page.waitForLoadState('networkidle')
+      await openAfresh(page, hash)
       await expectNoSideScroll(page, `${hash} @ ${size.width}`)
     }
     await signInAs(page, 'therapist', IDS.wassana, '/therapist/today')
     for (const hash of THERAPIST_PAGES) {
-      await page.goto(`/AURA/#${hash}`)
-      await page.waitForLoadState('networkidle')
+      await openAfresh(page, hash)
       await expectNoSideScroll(page, `${hash} @ ${size.width}`)
     }
   })

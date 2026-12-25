@@ -62,6 +62,7 @@ export function DayRibbon({
     18,
   )
   const present = now >= open && now <= close
+  const during = sorted.some((item) => now >= item.start && now < item.start + item.minutes * 60_000)
   const hoursOf = (item: DayBooking) => `${fmtTime(item.start)} to ${fmtTime(item.start + item.minutes * 60_000)}`
   const lasts = (item: DayBooking) => fmtTime(item.start + item.minutes * 60_000)
   const Block = onSelect ? 'button' : 'div'
@@ -98,7 +99,7 @@ export function DayRibbon({
                 </Block>
               )
             })}
-            {present ? <span className="day__now" style={{ left: `${share(now) * 100}%` }} aria-hidden="true" /> : null}
+            {present ? <span className="day__now" data-over={during || undefined} style={{ left: `${share(now) * 100}%` }} aria-hidden="true" /> : null}
           </div>
           <div className="day__hours" aria-hidden="true">
             {ticks.map((tick) => (

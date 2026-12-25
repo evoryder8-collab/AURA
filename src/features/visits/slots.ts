@@ -1,4 +1,5 @@
 import type { AppointmentStatus, DemoAppointment } from '@/data/demo/model'
+import { dayKey } from '@/lib/formatting/time'
 
 /** Opening hours in the practice time zone, as minutes after midnight. A visit must finish by closing. */
 export const OPENING_MINUTES = 9 * 60
@@ -20,6 +21,13 @@ export const serviceName = (sessionType: string) => sessionType.replace(/\s*·\s
 /** Statuses that no longer hold a place in anyone's day. */
 const RELEASED: ReadonlySet<AppointmentStatus> = new Set(['cancelled', 'declined'])
 export const holdsTime = (appointment: Pick<DemoAppointment, 'status'>) => !RELEASED.has(appointment.status)
+
+/** Its session timer is on. */
+export const isRunning = (appointment: DemoAppointment) => Boolean(appointment.session && !appointment.session.finishedAt)
+
+/** Whether its step at the practice is the thing to do now: on the day itself, or while its timer runs. */
+export const isDue = (appointment: DemoAppointment, now: number) =>
+  isRunning(appointment) || dayKey(appointment.startsAt) === dayKey(now)
 
 export const overlaps = (aStart: number, aEnd: number, bStart: number, bEnd: number) => aStart < bEnd && bStart < aEnd
 

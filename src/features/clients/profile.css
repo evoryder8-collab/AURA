@@ -168,6 +168,10 @@
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
     align-items: start;
   }
+
+  .profile__details > :only-child {
+    grid-column: 1 / -1;
+  }
 }
 
 .profile__latest li {
@@ -347,6 +351,11 @@
   justify-self: start;
 }
 
+/* Its icon stands under the first letter of the note. */
+.profile__note-list li > .button--ghost {
+  margin-left: -16px;
+}
+
 .profile__note-by {
   font-size: 15px;
   color: var(--text-dim);
@@ -367,6 +376,8 @@
 @media (min-width: 1000px) {
   .profile__notes {
     grid-template-columns: minmax(300px, 0.8fr) minmax(0, 1.2fr);
+    /* The spare height beside the form goes below the notes, not between the filter and the first one. */
+    grid-template-rows: auto 1fr;
     align-items: start;
   }
 

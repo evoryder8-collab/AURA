@@ -71,6 +71,23 @@ describe('Today at a glance', () => {
     expect(hero.getByRole('link', { name: 'Begin arrival' })).toHaveAttribute('href', `/therapist/arrival/${visit.id}`)
   })
 
+  it('puts reading up on the client before their arrival while the visit is still days away', () => {
+    const { visit, summary } = nextUp()
+    vi.setSystemTime(Date.parse(visit.startsAt) - 26 * 3_600_000)
+    useDemoStore.setState((state) => ({ appointments: state.appointments.filter((item) => item.id === visit.id) }))
+    today(pratana)
+    const hero = within(screen.getByRole('region', { name: summary.client.displayName }))
+    expect(hero.getAllByRole('link').map((link) => link.textContent?.trim())).toEqual(['Full record', 'Begin arrival'])
+  })
+
+  it('says when the last visit ended once the day is over', () => {
+    const { visit } = nextUp()
+    useDemoStore.setState((state) => ({ appointments: state.appointments.filter((item) => item.id === visit.id) }))
+    vi.setSystemTime(Date.parse(visit.startsAt) + 8 * 3_600_000)
+    today(pratana)
+    expect(screen.getByRole('heading', { name: /^1 visit today, the last until \d\d:\d\d$/ })).toBeInTheDocument()
+  })
+
   it('keeps every health detail out of the hero, the day and the news when the client has not shared them', () => {
     const { summary } = nextUp()
     useDemoStore.getState().updateConsent(summary.client.id, 'healthData', false)

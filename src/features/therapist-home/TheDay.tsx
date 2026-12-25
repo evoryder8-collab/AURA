@@ -44,13 +44,14 @@ export function TheDay({ appointments, nextId, state, now }: { appointments: rea
   })
   const day = relativeDay(first.startsAt, now)
   const count = `${shown.length} ${shown.length === 1 ? 'visit' : 'visits'}`
-  const until = fmtTime(Math.max(...shown.map(endOf)))
+  const until = Math.max(...shown.map(endOf))
   const finished = bookings.every((item) => item.state === 'done')
+  const todays = finished ? `All done for today, ${count}` : until > now ? `${count} today, until ${fmtTime(until)}` : `${count} today, the last until ${fmtTime(until)}`
   return (
     <section className="card the-day" aria-labelledby="day-title">
       <div className="today__head">
         <h2 id="day-title" className="title-md">
-          {today.length ? (finished ? `All done for today, ${count}` : `${count} today, until ${until}`) : `Nothing booked today, ${count} ${day === 'Tomorrow' ? 'tomorrow' : `on ${day}`}`}
+          {today.length ? todays : `Nothing booked today, ${count} ${day === 'Tomorrow' ? 'tomorrow' : `on ${day}`}`}
         </h2>
         <Link to="/therapist/calendar" className="today__link">
           Calendar

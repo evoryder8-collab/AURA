@@ -65,7 +65,7 @@ export function Story({
         {attention && attention.kind !== 'higher_since_visit'
           ? attentionText(attention)
           : lastVisit
-            ? `${sinceVisit ? changeAmount(sinceVisit) : 'No new entries'} since the last visit ${dayPhrase(lastVisit.startsAt, now)}`
+            ? `${sinceVisit ? changeAmount(sinceVisit) : 'No new entries'} since the last visit ${unbroken(dayPhrase(lastVisit.startsAt, now))}`
             : 'No visits yet'}
       </p>
       {others.length ? <p className="story__also">Also {list.format(others.map(unbroken))}</p> : null}

@@ -114,6 +114,12 @@ button.day__block:active {
   filter: brightness(1.12);
 }
 
+/* A block's words stand in front of the present. */
+.day__block > :not(.visually-hidden) {
+  position: relative;
+  z-index: 3;
+}
+
 /* The present: a standing light, not a label. */
 .day__now {
   position: absolute;
@@ -130,6 +136,15 @@ button.day__block:active {
   position: absolute;
   inset: 0 -14px;
   background: radial-gradient(closest-side, rgba(255, 255, 255, 0.5), transparent);
+}
+
+/* Across a visit it is bright only at its ends, so the words it passes stay readable. */
+.day__now[data-over] {
+  background: linear-gradient(#fff 14px, rgba(255, 255, 255, 0.26) 14px calc(100% - 14px), #fff calc(100% - 14px));
+}
+
+.day__now[data-over]::after {
+  opacity: 0.4;
 }
 
 .day__hours {

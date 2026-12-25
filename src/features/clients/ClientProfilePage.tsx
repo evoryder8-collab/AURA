@@ -87,7 +87,7 @@ export function ClientProfilePage() {
             )}
           </p>
           <div className="profile__actions">
-            {nextVisit && own ? <VisitAction appointment={nextVisit} /> : null}
+            {nextVisit && own ? <VisitAction appointment={nextVisit} now={now} /> : null}
             <Link className="button button--secondary button--lg" to={`/therapist/clients/${client.id}/report`}>
               <Stethoscope size={20} aria-hidden="true" /> Prepare report for a doctor
             </Link>

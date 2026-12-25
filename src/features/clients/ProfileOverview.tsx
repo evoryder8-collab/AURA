@@ -85,11 +85,11 @@ export function ProfileOverview({ summary, state, therapistId, now, onHistory }:
       ) : null}
 
       <div className="profile__details">
-        <section className="card" aria-labelledby="latest-areas">
-          <h2 id="latest-areas" className="title-md">
-            Latest by area, last 30 days
-          </h2>
-          {healthShared ? (
+        {healthShared ? (
+          <section className="card" aria-labelledby="latest-areas">
+            <h2 id="latest-areas" className="title-md">
+              Latest by area, last 30 days
+            </h2>
             <ul className="list profile__latest">
               {latest.map((point) => (
                 <li key={point.area}>
@@ -106,13 +106,11 @@ export function ProfileOverview({ summary, state, therapistId, now, onHistory }:
               ))}
               {latest.length ? null : <li>No discomfort recorded in the last 30 days.</li>}
             </ul>
-          ) : (
-            <p className="muted">{client.preferredName} keeps health details private.</p>
-          )}
-          <button type="button" className="link-button" onClick={onHistory}>
-            Full history
-          </button>
-        </section>
+            <button type="button" className="link-button" onClick={onHistory}>
+              Full history
+            </button>
+          </section>
+        ) : null}
 
         <section className="card profile__quiet" aria-label="Care and record">
           <p>

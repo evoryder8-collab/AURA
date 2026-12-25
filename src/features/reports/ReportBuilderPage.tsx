@@ -1,5 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { AlertTriangle, ChevronLeft, Lock, Send, Users, X } from 'lucide-react'
+import { clsx } from 'clsx'
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/design-system/Button'
@@ -162,6 +163,7 @@ function Builder({ client, therapistId, saved }: { client: DemoClient; therapist
   const body = useBodyAssets(client.figure)
   const id = useId()
   const errorsRef = useRef<HTMLDivElement>(null)
+  const finishRef = useRef<HTMLDivElement>(null)
   const [now] = useState(() => new Date())
   const [confirming, setConfirming] = useState(false)
   const photoAccess = useConsentGuard(client)('view_photo')
@@ -336,7 +338,7 @@ function Builder({ client, therapistId, saved }: { client: DemoClient; therapist
         <p className="lead">Check what goes in, read the preview, then ask {client.preferredName} to agree. Nothing is shared before that.</p>
       </header>
 
-      <div className="report-status card" role="status" aria-live="polite">
+      <div className={clsx('report-status', status === 'consented' && 'card')} role="status" aria-live="polite">
         {!saved ? <p>New report, not saved yet.</p> : null}
         {status === 'draft' ? <p>Draft. {client.preferredName} hasn’t been asked yet.</p> : null}
         {status === 'awaiting_consent' ? (
@@ -535,12 +537,16 @@ function Builder({ client, therapistId, saved }: { client: DemoClient; therapist
               Preview
             </h2>
             <p>What {client.preferredName} and {draft.recipient.trim() ? recipientInSentence(draft.recipient, 'the') : 'the doctor'} will read.</p>
+            {/* On a phone the whole paper lies between the parts and the buttons. Wide screens show them side by side. */}
+            <button type="button" className="link-button report-skip" onClick={() => finishRef.current?.focus()}>
+              Skip to the buttons
+            </button>
           </div>
           {/* Photographs appear only to someone the progress photos would show them to. */}
           <ReportPreview view={photoAccess.allowed ? preview : { ...preview, photos: null }} body={body} label="Live preview of the report" />
         </section>
 
-        <div className="report-finish">
+        <div className="report-finish" ref={finishRef} tabIndex={-1}>
           {showErrors && problems.length ? (
             <div className="report-errors" role="alert" tabIndex={-1} ref={errorsRef}>
               <p>

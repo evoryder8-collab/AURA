@@ -60,6 +60,8 @@ export const RESPONSES: ResponseVisit[] = ([1, 2, 0, null, -1, 1, 2, -2, 0, 1, 1
   return { id: `r${index}`, at: day(80 - index * 6), value, word: value === null ? 'No reply' : WORDS[value], who: person.name, portrait: person.portrait }
 })
 
+export const GOAL = [2, 3, 4, 4, 6, 7, 8].map((value, index) => ({ id: `goal-${index}`, at: day(50 - index * 8), value }))
+
 export const STIFFNESS: LevelPoint[] = [7, 7, 6, 6, 4, 3].map((value, index) => ({ id: `s${index}`, at: day(42 - index * 7), value, who: TEAM[index % 2]!.name }))
 
 const at = (hour: number, minute = 0) => Date.parse('2026-12-22T00:00:00Z') + (hour - 1) * 3_600_000 + minute * 60_000

@@ -3,7 +3,8 @@ import type { CSSProperties } from 'react'
 import { Portrait } from '@/components/ui/Portrait'
 import type { DemoPortrait } from '@/data/demo/model'
 import { fmtDay, fmtShortDate } from '@/lib/formatting/time'
-import { useReveal, useWidth } from './motion'
+import { plotSize, useReveal, useWidth } from './motion'
+import { Reading } from './Reading'
 import { useColumns } from './scrub'
 import { placeLabels } from './text'
 import './charts.css'
@@ -20,51 +21,64 @@ export type ResponseVisit = {
   readonly portrait?: DemoPortrait | undefined
 }
 
-const STEP = 33
-const MIDDLE = 78
 const GUTTER = 62
 
 /** How someone felt the day after each visit: the light rises when it was better and sinks when it was worse. */
-export function ResponseStrip({ label, visits, className }: { label: string; visits: readonly ResponseVisit[]; className?: string }) {
+export function ResponseStrip({
+  label,
+  visits,
+  summary,
+  className,
+}: {
+  label: string
+  visits: readonly ResponseVisit[]
+  /** What the line above the picture says at rest; touching a visit replaces it with that visit. Without it, the latest visit stands there. */
+  summary?: string | undefined
+  className?: string
+}) {
   const { ref, phase } = useReveal<HTMLDivElement>({ duration: 1200 })
   const width = useWidth(ref, 320)
+  const { narrow, tall } = plotSize(width)
+  // A narrow strip gives its whole width to the visits; the words stand above and below them.
+  const gutter = narrow ? 0 : GUTTER
+  const reach = Math.round(tall * 0.52)
+  const middle = reach + (narrow ? 14 : 0)
+  const step = reach * 0.42
+  const height = middle + reach + (narrow ? 14 : 0)
   const { index, plot } = useColumns({
     label,
     count: visits.length,
-    width: width - GUTTER,
+    width: width - gutter,
     describe: (position) => sentence(visits[position] as ResponseVisit),
   })
   const read = visits[index ?? visits.length - 1]
   if (!read) return <p className="muted">No visits yet</p>
-  const slot = (width - GUTTER) / visits.length
-  const dates = placeLabels(newestFirst(visits.map((visit, position) => ({ key: visit.id, text: fmtShortDate(visit.at), x: slot * (position + 0.5) }))), width - GUTTER + 8, 14, 8)
-  const faces = slot >= 30
+  const slot = (width - gutter) / visits.length
+  const dates = placeLabels(newestFirst(visits.map((visit, position) => ({ key: visit.id, text: fmtShortDate(visit.at), x: slot * (position + 0.5) }))), width - gutter + (narrow ? 0 : 8), 14, 8)
+  const faces = !narrow && slot >= 30
   return (
     <div className={clsx('chart', className)} data-phase={phase}>
-      <p className="chart__reading" aria-hidden="true">
-        <strong>{read.word}</strong>
-        <span>
-          The day after {fmtDay(read.at)}, with {read.who}
-        </span>
-      </p>
+      <Reading summary={summary} active={index !== null} title={read.word}>
+        {fmtDay(read.at)}, with {read.who}
+      </Reading>
       <div ref={ref}>
-        <div className="chart__plot response" {...plot} style={{ height: MIDDLE * 2 + (faces ? 62 : 28), '--orb': `${Math.min(22, slot * 0.72)}px` } as CSSProperties}>
-          <span className="response__line" style={{ top: MIDDLE, right: GUTTER - 8 }} />
+        <div className="chart__plot response" {...plot} style={{ height: height + (faces ? 62 : 28), '--orb': `${Math.min(22, slot * 0.72)}px` } as CSSProperties}>
+          <span className="response__line" style={{ top: middle, right: Math.max(0, gutter - 8) }} />
           {visits.map((visit, position) => (
             <span
               key={visit.id}
               className="chart__column response__visit"
               data-active={position === index || undefined}
               data-way={visit.value === null ? 'none' : visit.value > 0 ? 'up' : visit.value < 0 ? 'down' : 'same'}
-              style={{ left: slot * position, width: slot, '--i': position, '--rise': `${-(visit.value ?? 0) * STEP}px`, '--middle': `${MIDDLE}px` } as CSSProperties}
+              style={{ left: slot * position, width: slot, '--i': position, '--rise': `${-(visit.value ?? 0) * step}px`, '--middle': `${middle}px` } as CSSProperties}
             >
-              {visit.value ? <i className="response__beam" style={{ height: Math.abs(visit.value) * STEP }} /> : null}
+              {visit.value ? <i className="response__beam" style={{ height: Math.abs(visit.value) * step }} /> : null}
               <i className="response__light" />
             </span>
           ))}
           {faces
             ? visits.map((visit, position) => (
-                <span key={visit.id} className="chart__face" style={{ left: slot * (position + 0.5), top: MIDDLE * 2 + 8 }}>
+                <span key={visit.id} className="chart__face" style={{ left: slot * (position + 0.5), top: height + 8 }}>
                   <Portrait name={visit.who} portrait={visit.portrait} size="xs" />
                 </span>
               ))
@@ -74,13 +88,15 @@ export function ResponseStrip({ label, visits, className }: { label: string; vis
               {date.text}
             </span>
           ))}
-          <span className="chart__scale" style={{ top: MIDDLE - STEP * 1.6 }}>
+          <span className="chart__scale" style={narrow ? { top: 8, left: 0, right: 'auto' } : { top: middle - step * 1.6 }}>
             Better
           </span>
-          <span className="chart__scale" style={{ top: MIDDLE }}>
-            Same
-          </span>
-          <span className="chart__scale" style={{ top: MIDDLE + STEP * 1.6 }}>
+          {narrow ? null : (
+            <span className="chart__scale" style={{ top: middle }}>
+              Same
+            </span>
+          )}
+          <span className="chart__scale" style={narrow ? { top: height - 8, left: 0, right: 'auto' } : { top: middle + step * 1.6 }}>
             Worse
           </span>
         </div>

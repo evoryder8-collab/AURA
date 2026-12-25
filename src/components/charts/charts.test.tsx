@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AnimatedNumber, CometTracks, DayRibbon, IndexArc, JourneyCurve, LevelBars, MinutesGift, MovementArc, ResponseStrip, Spark } from '.'
+import { AnimatedNumber, CometTracks, DayRibbon, GoalPath, IndexArc, JourneyCurve, LevelBars, MinutesGift, MovementArc, ReplayButton, ResponseStrip, Spark } from '.'
 import { useReveal } from './motion'
 
 const DAY = 86_400_000
@@ -37,6 +37,12 @@ describe('JourneyCurve', () => {
     expect(slider()).toHaveAttribute('aria-valuetext', expect.stringContaining('5 out of 10'))
   })
 
+  it('reports the light only as landed when nothing is drawn, so a figure beside it stands on the latest entry', () => {
+    const onTravel = vi.fn()
+    render(<JourneyCurve label="Left shoulder pain" entries={ENTRIES} onTravel={onTravel} />)
+    expect(onTravel).toHaveBeenLastCalledWith(null)
+  })
+
   it('describes the whole period, visits and silences included', () => {
     render(
       <JourneyCurve
@@ -64,8 +70,8 @@ describe('JourneyCurve', () => {
 })
 
 describe('the entrance', () => {
-  function Probe({ onFrame }: { onFrame: (progress: number) => void }) {
-    const { ref, phase } = useReveal<HTMLDivElement>({ onFrame })
+  function Probe({ onFrame, ready }: { onFrame: (progress: number) => void; ready?: boolean }) {
+    const { ref, phase } = useReveal<HTMLDivElement>({ onFrame, ...(ready === undefined ? {} : { ready }) })
     return <div ref={ref} data-testid="probe" data-phase={phase} />
   }
   let watch = vi.fn()
@@ -81,6 +87,14 @@ describe('the entrance', () => {
     expect(screen.getByTestId('probe')).toHaveAttribute('data-phase', 'waiting')
     expect(watch).toHaveBeenCalled()
     expect(onFrame).toHaveBeenLastCalledWith(0)
+  })
+
+  it('holds the start until what it plays with is ready', () => {
+    const { rerender } = render(<Probe onFrame={vi.fn()} ready={false} />)
+    expect(screen.getByTestId('probe')).toHaveAttribute('data-phase', 'waiting')
+    expect(watch).not.toHaveBeenCalled()
+    rerender(<Probe onFrame={vi.fn()} ready />)
+    expect(watch).toHaveBeenCalledTimes(1)
   })
 
   it('is born finished under reduced motion', () => {
@@ -122,6 +136,53 @@ describe('the smaller charts', () => {
   it('gives levels with their scale', () => {
     render(<LevelBars label="Stiffness" ends={['Supple', 'Very stiff']} points={[{ id: 'a', at: START, value: 7 }, { id: 'b', at: START + DAY, value: 3 }]} />)
     expect(screen.getByRole('slider', { name: 'Stiffness' })).toHaveAttribute('aria-valuetext', '3 out of 10, Tue 3 Nov')
+  })
+
+  it('says its summary at rest and the entry while it is read', () => {
+    const { container } = render(
+      <LevelBars label="Stiffness" summary="Felt by touch, 10 is very stiff" ends={['Supple', 'Very stiff']} points={[{ id: 'a', at: START, value: 7 }, { id: 'b', at: START + DAY, value: 3 }]} />,
+    )
+    const line = () => container.querySelector('.chart__reading')
+    expect(line()).toHaveTextContent('Felt by touch, 10 is very stiff')
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Stiffness' }), { key: 'ArrowLeft' })
+    expect(line()).toHaveTextContent('7 out of 10')
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Stiffness' }), { key: 'Escape' })
+    expect(line()).toHaveTextContent('Felt by touch, 10 is very stiff')
+  })
+
+  it('climbs towards a goal: the first and latest rating at rest, the read one while stepping', () => {
+    const points = [2, 5, 8].map((value, index) => ({ id: `g${index}`, at: START + index * 7 * DAY, value }))
+    const { container, rerender } = render(<GoalPath label="Ease" points={points} />)
+    const values = () => [...container.querySelectorAll('.goal-path__value')].map((item) => item.textContent)
+    const slider = screen.getByRole('slider', { name: 'Ease' })
+    expect(slider).toHaveAttribute('aria-valuetext', expect.stringContaining('8 out of 10'))
+    expect(values()).toEqual(['2', '8'])
+    // Easier is higher.
+    const tops = [...container.querySelectorAll('circle')].map((dot) => Number(dot.getAttribute('cy')))
+    expect(tops[0]).toBeGreaterThan(tops[1]!)
+    fireEvent.keyDown(slider, { key: 'ArrowLeft' })
+    expect(slider).toHaveAttribute('aria-valuetext', expect.stringContaining('5 out of 10'))
+    expect(values()).toEqual(['5'])
+
+    rerender(<GoalPath label="Ease" points={[]} />)
+    expect(screen.getByText('Not rated yet')).toBeVisible()
+  })
+
+  it('prints the words of the replay control when asked, and always names it', () => {
+    const onToggle = vi.fn()
+    const { rerender } = render(<ReplayButton text label="Play again" playing={false} onToggle={onToggle} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Play again' }))
+    expect(onToggle).toHaveBeenCalledOnce()
+    expect(screen.getByText('Play again')).toBeVisible()
+    rerender(<ReplayButton label="Play again" playing onToggle={onToggle} />)
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
+  })
+
+  it('lets the caller say when a difference is too small to count', () => {
+    const row = { id: 'turn', label: 'Turning left', change: 'About the same', detail: 'First on 10 Nov', first: { place: 0.55, text: '55°' }, latest: { place: 0.52, text: '52°' }, polarity: 'same' as const }
+    const { container } = render(<CometTracks label="Then and now" rows={[row]} />)
+    expect(container.querySelector('li')).toHaveAttribute('data-direction', 'same')
+    expect(screen.getByRole('button')).toHaveTextContent('55° to 52°')
   })
 
   it('marks the direction of a change and opens its detail', () => {

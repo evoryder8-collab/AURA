@@ -26,14 +26,15 @@ export type RevealPhase = 'waiting' | 'running' | 'done'
  * The one entrance every chart shares. It waits until a quarter of the element is on screen, then
  * runs once from 0 to 1, eased; `onFrame` receives that value and `phase` drives CSS transitions.
  * With reduced motion (or no IntersectionObserver) the chart is born finished. Change `replay` to
- * run it again, for example when the data changes.
+ * run it again, for example when the data changes. `ready: false` holds the start back.
  */
 export function useReveal<E extends Element>({
   duration = 1200,
   ease = easeOut,
   onFrame,
   replay,
-}: { duration?: number; ease?: ((t: number) => number) | undefined; onFrame?: (progress: number) => void; replay?: string | number | undefined } = {}): {
+  ready = true,
+}: { duration?: number; ease?: ((t: number) => number) | undefined; onFrame?: (progress: number) => void; replay?: string | number | undefined; ready?: boolean } = {}): {
   ref: RefObject<E | null>
   phase: RevealPhase
   progress: RefObject<number>
@@ -61,6 +62,7 @@ export function useReveal<E extends Element>({
     }
     show(0)
     setPhase('waiting')
+    if (!ready) return
     let stop: (() => void) | undefined
     const observer = new IntersectionObserver(
       (entries) => {
@@ -80,7 +82,7 @@ export function useReveal<E extends Element>({
       observer.disconnect()
       stop?.()
     }
-  }, [duration, ease, replay])
+  }, [duration, ease, replay, ready])
 
   return { ref, phase, progress }
 }
@@ -101,6 +103,9 @@ export function useWidth<E extends Element>(ref: RefObject<E | null>, fallback: 
   }, [ref])
   return width
 }
+
+/** How tall the small charts stand for the width they are given; a narrow one also gives up the words beside its scale. */
+export const plotSize = (width: number) => ({ narrow: width < 240, tall: width < 240 ? 74 : width < 400 ? 150 : 190 })
 
 /** Runs `frame` with 0 to 1 while `playing`, then calls `onEnd`; stopping early calls nothing. */
 export function usePlayback(playing: boolean, duration: number, frame: (t: number) => void, onEnd?: () => void) {

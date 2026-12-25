@@ -3,6 +3,7 @@ import { Card } from '@/components/design-system/Card'
 import {
   CometTracks,
   DayRibbon,
+  GoalPath,
   IndexArc,
   JourneyCurve,
   LevelBars,
@@ -13,7 +14,7 @@ import {
   Spark,
 } from '@/components/charts'
 import { At, Section } from './gallery-frame'
-import { DAY, GIFT, JOURNEYS, MOVES, NOW, RESPONSES, ROWS, STIFFNESS, STORY } from './gallery-data'
+import { DAY, GIFT, GOAL, JOURNEYS, MOVES, NOW, RESPONSES, ROWS, STIFFNESS, STORY } from './gallery-data'
 
 export function Journeys() {
   const [playing, setPlaying] = useState(false)
@@ -80,6 +81,14 @@ export function SmallCharts() {
         </At>
         <At id="levels-one" width={288}>
           <LevelBars label="One measure" points={STIFFNESS.slice(0, 1)} ends={['Supple', 'Very stiff']} />
+        </At>
+      </Section>
+      <Section id="goal" title="GoalPath">
+        <At id="goal-phone" width={170}>
+          <GoalPath label="Garden for an hour" summary="Up from 2 to 8, where 10 is easy" points={GOAL} />
+        </At>
+        <At id="goal-wide" width={440}>
+          <GoalPath label="Garden for an hour" points={GOAL} />
         </At>
       </Section>
       <Section id="spark" title="Spark">

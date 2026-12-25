@@ -88,7 +88,7 @@
 
 .index-arc__number {
   font-family: var(--font-display);
-  font-size: 68px;
+  font-size: min(68px, 29cqw);
   font-weight: 750;
   line-height: 1;
   letter-spacing: -0.045em;

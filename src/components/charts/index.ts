@@ -1,6 +1,7 @@
 export { AnimatedNumber } from './AnimatedNumber'
 export { CometTracks, type CometRow } from './CometTracks'
 export { DayRibbon, type DayBooking } from './DayRibbon'
+export { GoalPath, type GoalRating } from './GoalPath'
 export { IndexArc } from './IndexArc'
 export { JourneyCurve } from './JourneyCurve'
 export type { JourneyEntry, JourneyVisit } from './journey-layout'

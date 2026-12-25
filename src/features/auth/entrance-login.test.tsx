@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { vi } from 'vitest'
-import { createDemoTherapists } from '@/data/demo/fixtures'
+import { createDemoState, createDemoTherapists } from '@/data/demo/fixtures'
 import { AuthContext, type AuthState } from './auth-context'
 import { getIdentityAge } from './identity'
 import { LoginPage } from './LoginPage'
@@ -94,6 +94,19 @@ describe('LoginPage in the synthetic demo', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Wassana Schlaepfer' }),
     ).toBeInTheDocument()
+  })
+
+  it('offers clients only the people with a story, while everyone else signs in by typing their name', async () => {
+    const { clients } = createDemoState()
+    const { user } = renderLogin('/login/client')
+    const offered = within(screen.getByRole('group', { name: 'Fictional demo people' })).getAllByRole('button')
+    expect(offered.map((button) => button.textContent?.replace(/, age.*|\d+.*/, '').trim())).toEqual(clients.filter((client) => client.hasStory).map((client) => client.displayName))
+
+    const { displayName: name = '', dateOfBirth = '' } = clients.find((client) => !client.hasStory) ?? {}
+    await user.type(screen.getByLabelText('Your full name'), name)
+    await user.type(screen.getByLabelText('Your age'), ageOf(dateOfBirth))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(screen.getByRole('heading', { level: 1, name })).toBeInTheDocument()
   })
 
   it('checks the sign-in details and announces a wrong username', async () => {

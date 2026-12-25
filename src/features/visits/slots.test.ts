@@ -40,6 +40,18 @@ describe('practice time zone', () => {
     expect(zonedParts('2026-11-23T23:30:00.000Z', NEW_YORK)).toMatchObject({ dayKey: '2026-11-23', minutes: 18 * 60 + 30 })
   })
 
+  it.each(['Europe/Zurich', 'America/New_York', 'Pacific/Auckland', 'Australia/Lord_Howe', 'Asia/Kolkata', 'UTC'])('agrees with the platform at every quarter hour around each clock change in %s', (timeZone) => {
+    const format = new Intl.DateTimeFormat('sv-SE', { timeZone, dateStyle: 'short', timeStyle: 'short' })
+    // Clocks change on these days in at least one of the zones; asking twice reads the remembered offset.
+    for (const day of ['2026-03-07', '2026-03-28', '2026-04-04', '2026-09-26', '2026-10-03', '2026-10-24', '2026-10-31']) {
+      for (let quarter = 0; quarter < 3 * 96; quarter += 1) {
+        const at = Date.parse(`${day}T00:00:00Z`) + quarter * 15 * 60_000
+        const { dayKey, minutes } = zonedParts(at, timeZone)
+        expect(`${dayKey} ${clockTime(minutes)}`).toBe(format.format(at))
+      }
+    }
+  })
+
   it('turns local wall-clock time into UTC on both sides of a clock change', () => {
     expect(new Date(zonedTimeToUtc('2026-11-24', 9 * 60, ZURICH)).toISOString()).toBe('2026-11-24T08:00:00.000Z')
     expect(new Date(zonedTimeToUtc('2026-07-14', 9 * 60, ZURICH)).toISOString()).toBe('2026-07-14T07:00:00.000Z')

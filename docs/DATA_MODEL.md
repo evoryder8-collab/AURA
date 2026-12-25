@@ -18,7 +18,7 @@ Conventions:
 
 The migration files are the executable authority. This document describes their intended domain and security boundaries.
 
-## Synthetic demo store (state version 4) and the connected schema
+## Synthetic demo store (state version 5) and the connected schema
 
 The published demo runs on the local store in `src/data/demo/store.ts` (IndexedDB key `aura-demo-state-v2`, a name kept so records from earlier builds are found). Its records map onto this schema as follows; the connected adapters for these workflows are not built yet, which is why connected navigation hides them.
 
@@ -35,7 +35,7 @@ The published demo runs on the local store in `src/data/demo/store.ts` (IndexedD
 | `reports` | Doctor report draft; from sending onwards, the content frozen for the client (photos by id only); client consent for recipient + purpose + photos | `handoff_exports`, `handoff_export_approvals`, `consents` |
 | `photos` | Downscaled JPEG kept only in this browser | `progress_photos` in private storage |
 
-The seeded story is generated around the moment the demo first loads. On every load, each seeded upcoming booking from an earlier practice day with nothing done for it (still confirmed, no arrival or session, and no observation, confirmation, assessment, follow-up, Bonus Care credit or note pointing at it) comes round again. The five bookings of the walkthrough take their slot in the current day's story; the ones that only fill the week return at the same weekday and time two weeks on. Either way the next opening is used when that slot is taken, and a booking that only fills the week makes room for one of the five. A seeded upcoming booking that a saved record never had is added under the same rule. No other record moves: past visits, clients, consents, notes and reports stay exactly as saved.
+The seeded story is generated around the moment the demo first loads. On every load, each seeded upcoming booking from an earlier practice day with nothing done for it (still confirmed, no arrival or session, and no observation, confirmation, assessment, follow-up, Bonus Care credit or note pointing at it) comes round again. The five bookings of the walkthrough take their slot in the current day's story; the ones that only fill the week return at the same weekday and time two weeks on. Either way the next opening is used when that slot is taken, and a booking that only fills the week makes room for one of the five. One that would come before Noa's visit on her day moves two weeks on as well. A seeded upcoming booking of a story that a saved record never had is added under the same rule. No other record moves: past visits, clients, consents, notes and reports stay exactly as saved.
 
 When the story itself changes, `STATE_VERSION` in `store.ts` goes up. A record of another version gets the new story and keeps what a person made on that device: `auditEvents`, and the `photos` and `consents` of clients who are still in the story. A withdrawn consent stays withdrawn. Logs, visits, notes and reports from the older story are not carried over.
 

@@ -28,7 +28,7 @@ const STORE_NAME = 'demo-state'
 /** The key keeps its first name, so a record saved by any earlier build is still found and carried over. */
 export const DEMO_STORAGE_KEY = 'aura-demo-state-v2'
 /** Raised when the demo story changes; `carryOver` says what an older record keeps. */
-export const STATE_VERSION = 4
+export const STATE_VERSION = 5
 
 const dbPromise =
   typeof indexedDB === 'undefined'
@@ -221,6 +221,7 @@ export const useDemoStore = create<DemoStore>()(
                 email: input.email || `${id}@aura-demo.invalid`,
                 phone: input.phone || '+00 000 000 0000',
                 synthetic: true,
+                hasStory: false,
                 intakeStatus: 'pending',
                 active: true,
                 assignedTherapistIds: [therapistId],

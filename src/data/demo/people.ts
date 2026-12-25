@@ -32,6 +32,28 @@ export const DEMO_CLIENT_IDS = {
   greta: 'demo-client-greta',
   mateo: 'demo-client-mateo',
   tobias: 'demo-client-tobias',
+  saskia: 'demo-client-saskia',
+  emeka: 'demo-client-emeka',
+  ingrid: 'demo-client-ingrid',
+  luca: 'demo-client-luca',
+  noor: 'demo-client-noor',
+  hugo: 'demo-client-hugo',
+  renata: 'demo-client-renata',
+  piotr: 'demo-client-piotr',
+  maeve: 'demo-client-maeve',
+  stellan: 'demo-client-stellan',
+  carmen: 'demo-client-carmen',
+  casper: 'demo-client-casper',
+  bettina: 'demo-client-bettina',
+  rafael: 'demo-client-rafael',
+  ayumi: 'demo-client-ayumi',
+  leif: 'demo-client-leif',
+  zora: 'demo-client-zora',
+  viktor: 'demo-client-viktor',
+  priya: 'demo-client-priya',
+  anselm: 'demo-client-anselm',
+  delphine: 'demo-client-delphine',
+  idris: 'demo-client-idris',
 } as const
 
 const P = DEMO_THERAPIST_IDS.amara
@@ -40,8 +62,8 @@ const C = DEMO_CLIENT_IDS
 
 type Person = readonly [id: string, preferredName: string, surname: string, dateOfBirth: string, figure: BodyFigure, therapistIds: readonly string[]]
 
-/** Every person is invented. The care team on each line is the one record of who sees whom. */
-const PEOPLE: readonly Person[] = [
+/** The people with a story to walk through (`story.ts`). The sign-in page offers these, and only these. */
+const STORY_PEOPLE: readonly Person[] = [
   [C.mira, 'Mira', 'Ellison', '1992-04-12', 'female', [P, W]],
   [C.noa, 'Noa', 'Lindqvist', '1987-09-23', 'female', [P]],
   [C.sage, 'Sage', 'Okafor', '1979-01-30', 'male', [W]],
@@ -50,6 +72,10 @@ const PEOPLE: readonly Person[] = [
   [C.lena, 'Lena', 'Hofmeyr', '1984-11-09', 'female', [P, W]],
   [C.amina, 'Amina', 'Rahimzade', '1990-06-21', 'female', [W]],
   [C.jonas, 'Jonas', 'Winterfeld', '1998-02-14', 'male', [P]],
+]
+
+/** The people who fill the rest of the practice with short records. */
+const REGULAR_PEOPLE: readonly Person[] = [
   [C.ida, 'Ida', 'Solheimer', '1973-05-27', 'female', [P]],
   [C.ruben, 'Ruben', 'Castellane', '1969-10-05', 'male', [P]],
   [C.clara, 'Clara', 'Montrose', '1981-07-19', 'female', [P, W]],
@@ -66,7 +92,32 @@ const PEOPLE: readonly Person[] = [
   [C.greta, 'Greta', 'Hollenweg', '1955-07-15', 'female', [W]],
   [C.mateo, 'Mateo', 'Arrendal', '1989-11-28', 'male', [W]],
   [C.tobias, 'Tobias', 'Renholt', '1974-06-02', 'male', [W]],
+  [C.saskia, 'Saskia', 'Wendelmoor', '1979-03-08', 'female', [P]],
+  [C.emeka, 'Emeka', 'Thornavale', '1985-06-19', 'male', [P]],
+  [C.ingrid, 'Ingrid', 'Falkenrath', '1960-11-02', 'female', [P]],
+  [C.luca, 'Luca', 'Perrinvale', '1994-01-27', 'male', [P]],
+  [C.noor, 'Noor', 'Halvessen', '1988-08-14', 'female', [P]],
+  [C.hugo, 'Hugo', 'Blackwenner', '1967-04-05', 'male', [P]],
+  [C.renata, 'Renata', 'Quillfeather', '1972-12-16', 'female', [P]],
+  [C.piotr, 'Piotr', 'Zelmarek', '1981-05-30', 'male', [P]],
+  [C.maeve, 'Maeve', 'Tarrowin', '1999-09-21', 'female', [P]],
+  [C.stellan, 'Stellan', 'Ostrevik', '1955-02-11', 'male', [P]],
+  [C.carmen, 'Carmen', 'Vellaroja', '1983-07-07', 'female', [P]],
+  [C.casper, 'Casper', 'Windelaar', '1992-10-10', 'male', [P]],
+  [C.bettina, 'Bettina', 'Krahenfeld', '1964-10-23', 'female', [W]],
+  [C.rafael, 'Rafael', 'Dornavant', '1978-03-15', 'male', [W]],
+  [C.ayumi, 'Ayumi', 'Sorrelwood', '1991-12-09', 'female', [W]],
+  [C.leif, 'Leif', 'Grantholm', '1959-05-26', 'male', [W]],
+  [C.zora, 'Zora', 'Pellingrove', '1986-01-18', 'female', [W]],
+  [C.viktor, 'Viktor', 'Almsreiter', '1970-08-31', 'male', [W]],
+  [C.priya, 'Priya', 'Lanterngate', '1995-04-24', 'female', [W]],
+  [C.anselm, 'Anselm', 'Rookhaven', '1952-09-13', 'male', [W]],
+  [C.delphine, 'Delphine', 'Marchevaux', '1980-11-06', 'female', [W]],
+  [C.idris, 'Idris', 'Colvenmoor', '1987-06-28', 'male', [W]],
 ]
+
+/** Every person is invented. The care team on each line is the one record of who sees whom. */
+const PEOPLE = [...STORY_PEOPLE, ...REGULAR_PEOPLE]
 
 const assignedTo = (therapistId: string) => PEOPLE.filter(([, , , , , team]) => team.includes(therapistId)).map(([id]) => id)
 
@@ -120,6 +171,7 @@ export function createDemoClients(created: string, joined: string): DemoClient[]
     email: `${preferredName.toLocaleLowerCase()}@aura-demo.invalid`,
     phone: '+00 000 000 0000',
     synthetic: true,
+    hasStory: STORY_PEOPLE.some(([storyId]) => storyId === id),
     intakeStatus: id === C.jonas ? 'pending' : 'complete',
     active: true,
     assignedTherapistIds: [...therapistIds],

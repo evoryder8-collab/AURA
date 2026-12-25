@@ -1,0 +1,175 @@
+/* A list of clients: one tap-sized row each, with hairlines instead of boxes. */
+.client-list {
+  container-type: inline-size;
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.client-list > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.client-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'face name scores'
+    'face line line'
+    'face next spark';
+  align-items: center;
+  gap: 2px var(--s-3);
+  min-height: 84px;
+  padding: 14px 0;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.client-row > .portrait {
+  --size: 44px;
+  grid-area: face;
+  align-self: start;
+}
+
+/* On a phone the reason runs the full width under the name and the scores. */
+.client-row__who {
+  display: contents;
+}
+
+.client-row__who strong {
+  grid-area: name;
+  font-size: 18px;
+  font-weight: 680;
+  line-height: 1.2;
+  letter-spacing: -0.018em;
+}
+
+.client-row__line {
+  grid-area: line;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--text-dim);
+  text-wrap: pretty;
+}
+
+.client-row[data-attention] .client-row__line {
+  color: var(--text);
+}
+
+.client-row__scores {
+  grid-area: scores;
+  display: grid;
+  justify-items: end;
+}
+
+.client-row__change {
+  display: none;
+  margin-top: 5px;
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.client-row .client-row__spark {
+  grid-area: spark;
+  width: 88px;
+  height: 30px;
+}
+
+.client-row__next {
+  grid-area: next;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.client-row__day {
+  font-weight: 600;
+  color: var(--text-soft);
+}
+
+.client-row__with {
+  color: var(--text-dim);
+}
+
+@container (max-width: 879px) {
+  .client-row__with[data-own] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (hover: hover) {
+  .client-row:hover .client-row__who strong {
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 4px;
+    text-decoration-color: var(--text-dim);
+  }
+}
+
+@container (min-width: 520px) {
+  .client-row {
+    grid-template-columns: auto minmax(0, 1fr) clamp(110px, 26cqw, 220px) 108px;
+    grid-template-areas:
+      'face name spark scores'
+      'face line spark scores'
+      'face next spark scores';
+    column-gap: var(--s-5);
+  }
+
+  .client-row .client-row__spark {
+    width: 100%;
+    height: 48px;
+  }
+
+  .client-row__change {
+    display: block;
+  }
+}
+
+@container (min-width: 880px) {
+  .client-row {
+    grid-template-columns: auto minmax(0, 1fr) clamp(110px, 24cqw, 340px) 118px 148px;
+    grid-template-areas: 'face who spark scores next';
+    gap: 0 var(--s-5);
+    min-height: 82px;
+    padding: 12px 0;
+  }
+
+  .client-row > .portrait {
+    --size: 48px;
+    align-self: center;
+  }
+
+  .client-row__who {
+    grid-area: who;
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .client-row__who > * {
+    grid-area: auto;
+  }
+
+  .client-row__who strong {
+    grid-area: auto;
+    font-size: 19px;
+  }
+
+  .client-row__next {
+    display: grid;
+    gap: 2px;
+  }
+
+  .client-row__day {
+    font-size: 16px;
+    color: var(--text);
+  }
+}

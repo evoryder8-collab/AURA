@@ -13,32 +13,27 @@ const CONSENT_CHOICES: ReadonlyArray<{ key: ConsentKey; title: string; allows: s
   {
     key: 'healthData',
     title: 'Health details',
-    allows:
-      'Lets AURA keep the pain scores, notes and measurements you and your therapists record, so you can both see how things change over time.',
+    allows: 'Keeps your pain scores, notes and measurements where you and your therapists can see them. Turned off, your therapists cannot.',
   },
   {
     key: 'reminders',
     title: 'Reminders',
-    allows:
-      'Lets AURA remind you about upcoming visits and ask how you feel the day after one. This demo never sends messages.',
+    allows: 'About your visits, and how you feel the day after one. This demo never sends messages.',
   },
   {
     key: 'photography',
     title: 'Progress photos',
-    allows:
-      'Lets you and your therapist take posture photos to compare over time. While it is off, the camera stays closed and saved photos are hidden.',
+    allows: 'You and your therapist can take posture photos. Turned off, the camera stays closed and saved photos are hidden.',
   },
   {
     key: 'handoff',
     title: 'Reports for your doctor',
-    allows:
-      'Lets your therapist prepare a summary for a doctor or other professional. You still agree to each report before it can be shared.',
+    allows: 'Your therapist can prepare a summary for a doctor or other professional. You still agree to each one before it is shared.',
   },
   {
     key: 'aiProcessing',
     title: 'AI writing help',
-    allows:
-      'Lets AURA use AI to help word written summaries. AI never decides what your records show; that stays with your therapist’s professional judgment.',
+    allows: 'AI can help word written summaries. It never decides what your records show. That stays with your therapist.',
   },
 ]
 
@@ -73,9 +68,7 @@ export function ConsentSection({ client }: { client: DemoClient }) {
             <li key={key} className="consent-row">
               <div className="consent-row__copy">
                 <strong id={titleId}>{title}</strong>
-                <p id={allowsId} className="small muted">
-                  {allows}
-                </p>
+                <p id={allowsId}>{allows}</p>
               </div>
               <button
                 type="button"

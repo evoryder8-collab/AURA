@@ -63,38 +63,42 @@ export function FollowUpPage() {
 
   return (
     <main id="main-content" className="follow">
-      <header className="follow__top">
-        <Link to="/client/home" className="icon-button" aria-label="Close">
-          <X size={22} aria-hidden="true" />
-        </Link>
-        <h1>How do you feel compared with before your visit?</h1>
-        <p>
-          You saw {therapist?.preferredName ?? 'your therapist'} {dayPhrase(appointment.startsAt)}.
-        </p>
-      </header>
+      <div className="follow__ask">
+        <header className="follow__top">
+          <Link to="/client/home" className="icon-button" aria-label="Close">
+            <X size={22} aria-hidden="true" />
+          </Link>
+          <h1>How do you feel compared with before your visit?</h1>
+          <p>
+            You saw {therapist?.preferredName ?? 'your therapist'} {dayPhrase(appointment.startsAt)}.
+          </p>
+        </header>
 
-      <div className="follow__faces" role="radiogroup" aria-label="How you feel compared with before your visit" data-chosen={response !== null || undefined}>
-        {RESPONSES.map((value) => (
-          <label key={value}>
-            <input
-              type="radio"
-              name="response"
-              checked={response === value}
-              onChange={() => {
-                setResponse(value)
-                setError('')
-              }}
-            />
-            <FeelingFace response={value} size={60} />
-            <span>{responseLabel(value)}</span>
-          </label>
-        ))}
+        <div className="follow__faces" role="radiogroup" aria-label="How you feel compared with before your visit" data-chosen={response !== null || undefined}>
+          {RESPONSES.map((value) => (
+            <label key={value}>
+              <input
+                type="radio"
+                name="response"
+                checked={response === value}
+                onChange={() => {
+                  setResponse(value)
+                  setError('')
+                }}
+              />
+              <FeelingFace response={value} size={60} />
+              <span>{responseLabel(value)}</span>
+            </label>
+          ))}
+        </div>
       </div>
 
       <div className="follow__more">
         {points.length ? (
           <section className="follow__areas" aria-labelledby="follow-areas">
-            <h2 id="follow-areas">And {points.length > 1 ? 'these spots' : 'this spot'} now, if you like</h2>
+            <h2 id="follow-areas">
+              And {points.length > 1 ? 'these spots' : 'this spot'} now? <small>Optional</small>
+            </h2>
             {points.map((point) => {
               const label = areaLabel(point.region, point.side)
               return (

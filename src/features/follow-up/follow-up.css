@@ -29,6 +29,11 @@
   color: var(--text-soft);
 }
 
+.follow__ask {
+  display: grid;
+  gap: var(--s-6);
+}
+
 /* ---------- Five faces ---------- */
 
 .follow__faces {
@@ -114,6 +119,7 @@
   color: var(--text-dim);
   font-size: 15.5px;
   font-weight: 450;
+  letter-spacing: 0;
   white-space: nowrap;
 }
 
@@ -162,24 +168,30 @@
 /* A wide screen: the question and the faces on the left, the spots and the note on the right. */
 @media (min-width: 1000px) {
   .follow:not(.follow--done) {
-    grid-template: 'top more' auto 'faces more' 1fr 'save save' auto / minmax(0, 1fr) minmax(0, 1fr);
-    column-gap: var(--s-12);
-    width: min(100%, 1120px);
-    padding-top: 64px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-content: center;
+    column-gap: 72px;
+    width: min(100%, 1160px);
+    padding-block: 72px;
+  }
+
+  .follow__top h1 {
+    font-size: 42px;
   }
 
   .follow__more {
-    grid-area: more;
-    align-content: start;
     padding-top: 60px;
   }
 
-  .follow__faces {
-    align-self: start;
+  .follow__faces .feeling {
+    width: 72px;
   }
 
-  .follow__save .button {
-    justify-self: end;
-    width: 320px;
+  .follow__save {
+    position: static;
+    grid-column: 2;
+    margin: 0;
+    padding: 0;
+    background: none;
   }
 }

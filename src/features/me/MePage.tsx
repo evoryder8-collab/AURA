@@ -1,22 +1,27 @@
-import { LogOut, Settings } from 'lucide-react'
+import { Check, LogOut, Settings } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Badge } from '@/components/design-system/Badge'
 import { Button } from '@/components/design-system/Button'
 import { Card } from '@/components/design-system/Card'
 import { Portrait } from '@/components/ui/Portrait'
 import { clientAppointments, clientBonus } from '@/data/demo/selectors'
 import { useDemoStore } from '@/data/demo/store'
 import { therapistsForClient } from '@/data/demo/team'
+import type { BodyFigure } from '@/domain/care'
 import { useAuth } from '@/features/auth/auth-context'
+import { bodyPicture } from '@/features/body/views'
 import { ConsentSection } from '@/features/consent/ConsentSection'
 import { ProgressPhotos } from '@/features/photos/ProgressPhotos'
 import { ClientReportsList } from '@/features/reports/ClientReportsList'
 import { ResetDemoData } from '@/features/settings/ResetDemoData'
-import { fmtDate } from '@/lib/formatting/time'
+import { fmtDate, minutesLabel } from '@/lib/formatting/time'
 import './me.css'
 
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
+const FIGURES: ReadonlyArray<{ figure: BodyFigure; label: string }> = [
+  { figure: 'female', label: 'Female' },
+  { figure: 'male', label: 'Male' },
+]
 
+/** Who cares for this client, what AURA may do with their records, and which body it draws. */
 export function MePage() {
   const auth = useAuth()
   const navigate = useNavigate()
@@ -24,6 +29,7 @@ export function MePage() {
   const therapists = useDemoStore((state) => state.therapists)
   const appointments = useDemoStore((state) => state.appointments)
   const bonusCredits = useDemoStore((state) => state.bonusCredits)
+  const setFigure = useDemoStore((state) => state.setFigure)
   const client = clients.find((item) => item.id === auth.demoClientId)
 
   const signOut = async () => {
@@ -46,49 +52,41 @@ export function MePage() {
   }
 
   const team = therapistsForClient({ therapists, clients }, client.id)
-  const completed = clientAppointments({ appointments }, client.id).filter(
-    (item) => item.status === 'completed',
-  )
-  const bonus = clientBonus({ bonusCredits }, client.id)
-  const nameOf = (therapistId: string) => therapists.find((item) => item.id === therapistId)
+  const completed = clientAppointments({ appointments }, client.id).filter((item) => item.status === 'completed')
+  const extra = new Map(clientBonus({ bonusCredits }, client.id).byTherapist.map((item) => [item.therapistId, item.minutes]))
 
   return (
-    <div className="page me-page">
-      <header className="me-hero rise">
-        <p className="eyebrow">Your profile</p>
-        <h1 className="title-xl">{client.displayName}</h1>
-        <div className="row row--wrap">
-          <Badge tone="gold">Synthetic demo client</Badge>
-          <span className="small muted">
-            Known as {client.preferredName} · with AURA since {fmtDate(client.createdAt)}
-          </span>
-        </div>
+    <div className="page me">
+      <header className="me__hero">
+        <h1>{client.displayName}</h1>
+        <p>
+          Fictional demo client, with AURA since <span className="nowrap">{fmtDate(client.createdAt)}</span>
+        </p>
       </header>
 
-      <div className="me-columns">
-        <div className="me-column">
+      <div className="me__columns">
+        <div className="me__column">
           <Card as="section" title="Your care team" aria-label="Your care team">
             {team.length ? (
-              <ul className="list me-team">
+              <ul className="me__team">
                 {team.map((therapist) => {
-                  const visits = completed.filter(
-                    (item) => item.therapistId === therapist.id,
-                  ).length
+                  const visits = completed.filter((item) => item.therapistId === therapist.id).length
+                  const minutes = extra.get(therapist.id) ?? 0
                   return (
-                    <li key={therapist.id} className="me-team__member">
-                      <Portrait
-                        name={therapist.displayName}
-                        portrait={therapist.portrait}
-                        size="md"
-                      />
-                      <div className="me-team__copy">
+                    <li key={therapist.id}>
+                      <Portrait name={therapist.displayName} portrait={therapist.portrait} size="md" />
+                      <p>
                         <strong>{therapist.displayName}</strong>
-                        <span className="small muted">{therapist.professionalTitle}</span>
-                        <span className="small">{therapist.specialties.join(' · ')}</span>
-                      </div>
-                      <span className="me-team__visits small">
-                        <span className="num">{plural(visits, 'visit', 'visits')}</span> together
-                      </span>
+                        <span>{therapist.professionalTitle.replace(' · ', ', ')}</span>
+                        <span className="me__shared">
+                          {visits} {visits === 1 ? 'visit' : 'visits'}
+                          {minutes > 0 ? (
+                            <>
+                              , <b className="nowrap">{minutesLabel(minutes).replace('minute', 'free extra minute')}</b>
+                            </>
+                          ) : null}
+                        </span>
+                      </p>
                     </li>
                   )
                 })}
@@ -98,74 +96,45 @@ export function MePage() {
             )}
           </Card>
 
-          <Card as="section" title="Free extra care" aria-label="Free extra care" tone="gold">
-            <p className="me-bonus__total">
-              <span className="num">+{bonus.lifetimeMinutes}</span>
-              <span className="me-bonus__unit">
-                free {bonus.lifetimeMinutes === 1 ? 'minute' : 'minutes'}
-              </span>
-            </p>
-            <p className="small muted">
-              Time your therapists added beyond what you booked, at no charge, across all your visits.
-            </p>
-            {bonus.byTherapist.length ? (
-              <ul className="list me-bonus__list">
-                {bonus.byTherapist.map((item) => {
-                  const therapist = nameOf(item.therapistId)
-                  const name = therapist?.displayName ?? 'A former therapist'
-                  return (
-                    <li key={item.therapistId} className="me-bonus__row">
-                      <Portrait name={name} portrait={therapist?.portrait} size="xs" />
-                      <span className="me-bonus__name">{name}</span>
-                      <span className="small">
-                        <strong className="num">{`${item.minutes}\u00a0min`}</strong>
-                        <span className="muted">
-                          {' '}
-                          on {plural(item.visits, 'visit', 'visits')}
-                        </span>
-                      </span>
-                    </li>
-                  )
-                })}
-              </ul>
-            ) : (
-              <p className="small muted">No extra time has been recorded yet.</p>
-            )}
-          </Card>
+          <ProgressPhotos client={client} />
 
           {/* The reports list brings its own heading and explanation. */}
           <Card as="div">
             <ClientReportsList clientId={client.id} />
           </Card>
+
+          <Card as="section" title="Body shown" aria-label="Body shown">
+            <p className="muted">Which figure AURA draws for you. It changes nothing else.</p>
+            <div className="me__figures" role="group" aria-label="Body shown">
+              {FIGURES.map(({ figure, label }) => (
+                <button key={figure} type="button" aria-pressed={client.figure === figure} onClick={() => setFigure(client.id, figure)}>
+                  <img src={bodyPicture(figure, 'front.webp')} alt="" draggable={false} />
+                  <span>
+                    {client.figure === figure ? <Check size={18} strokeWidth={2.8} aria-hidden="true" /> : null}
+                    {label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </Card>
         </div>
 
-        <div className="me-column">
-          <ProgressPhotos client={client} />
-
+        <div className="me__column">
           <Card as="section" title="Consent" aria-label="Consent">
-            <p className="small muted me-section-lead">
-              Choose what AURA may do with your records. You can change these at any time.
-            </p>
+            <p className="muted">You decide what AURA may do with your records, and you can change your mind at any time.</p>
             <ConsentSection client={client} />
           </Card>
 
           <Card as="section" title="Account and demo" aria-label="Account and demo">
-            <div className="stack">
-              <div className="row row--wrap">
-                <Link className="button button--secondary button--md" to="/client/settings">
-                  <Settings size={16} aria-hidden="true" /> Settings
-                </Link>
-                <Button
-                  variant="ghost"
-                  icon={<LogOut size={16} aria-hidden="true" />}
-                  onClick={() => void signOut()}
-                >
-                  Sign out
-                </Button>
-              </div>
-              <hr className="divider me-divider" />
-              <ResetDemoData />
+            <div className="me__account">
+              <Link className="button button--secondary button--md" to="/client/settings">
+                <Settings size={18} aria-hidden="true" /> Settings
+              </Link>
+              <Button variant="secondary" icon={<LogOut size={18} aria-hidden="true" />} onClick={() => void signOut()}>
+                Sign out
+              </Button>
             </div>
+            <ResetDemoData />
           </Card>
         </div>
       </div>

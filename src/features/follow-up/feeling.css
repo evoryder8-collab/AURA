@@ -23,6 +23,12 @@
   stroke-linecap: round;
 }
 
+.feeling path[data-open] {
+  fill: #10142f;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
 .feeling ellipse {
   fill: #10142f;
 }

@@ -96,7 +96,7 @@ describe('PhotoCapture', () => {
     expect(screen.getByRole('dialog', { name: 'Progress photo' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /before you start/i })).toBeInTheDocument()
     expect(
-      screen.getByText(/stored only in this browser for the synthetic demo/i),
+      screen.getByText(/kept only in this browser/i),
     ).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /turn on camera/i }))
 

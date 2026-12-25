@@ -151,7 +151,7 @@
 /* With room, extra minutes and feelings each stand in a column of their own. */
 @media (min-width: 700px) {
   .past li {
-    grid-template: 'who day extra felt' auto 'who length extra felt' auto / auto minmax(0, 1fr) auto 156px;
+    grid-template: 'who day extra felt' auto 'who length extra felt' auto / auto minmax(0, 1fr) auto 172px;
   }
 
   .past li:has(.past__ask) {

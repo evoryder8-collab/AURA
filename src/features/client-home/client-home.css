@@ -84,6 +84,8 @@
 .home-hero__curve {
   display: grid;
   align-self: end;
+  /* The dates stay clear of the figure's hand. */
+  padding-right: 8px;
 }
 
 .home-hero__curve .spark {

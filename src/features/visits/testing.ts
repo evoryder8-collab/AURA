@@ -5,8 +5,7 @@ import { createDemoState } from '@/data/demo/fixtures'
 import { useDemoStore } from '@/data/demo/store'
 import { AuthContext, type AuthState } from '@/features/auth/auth-context'
 
-/** Monday 23 Nov 2026, 08:00 on the test machine's clock; fixtures and slots both follow it. */
-export const TEST_NOW = new Date(2026, 10, 23, 8, 0, 0)
+export { TEST_NOW } from '@/test/now'
 
 /** One booking each for Noa, Mira and Sage: a quiet week these tests can count, instead of the demo's full one. */
 const QUIET_WEEK = new Set(['appointment-noa-today', 'appointment-mira-tomorrow', 'appointment-sage-later'])

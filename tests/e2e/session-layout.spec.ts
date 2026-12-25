@@ -131,7 +131,11 @@ for (const size of [
     if (size.width <= 480) {
       // No room for labels beside the body: each point carries its score, and the names are listed under it.
       await expect(figure.locator('.body-dot', { hasText: '6' })).toHaveCount(1)
-      await expect(stage.getByRole('listitem', { includeHidden: true }).filter({ hasText: 'Right calf' })).toContainText('on the back')
+      // It opens face down, where the calf is; face up, the list says which side it is on.
+      const calf = stage.getByRole('listitem', { includeHidden: true }).filter({ hasText: 'Right calf' })
+      await expect(calf).not.toContainText('on the back')
+      await page.getByRole('button', { name: /Flip to face up/ }).click()
+      await expect(calf).toContainText('on the back')
     }
     await expect(async () => {
       const dots = await Promise.all((await figure.locator('.body-dot').all()).map(boxOf))

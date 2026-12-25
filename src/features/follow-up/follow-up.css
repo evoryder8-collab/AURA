@@ -165,6 +165,16 @@
   margin-top: var(--s-3);
 }
 
+/* Wider than a phone the button simply follows the note. */
+@media (min-width: 600px) {
+  .follow__save {
+    position: static;
+    margin: 0;
+    padding: 0 0 var(--s-6);
+    background: none;
+  }
+}
+
 /* A wide screen: the question and the faces on the left, the spots and the note on the right. */
 @media (min-width: 1000px) {
   .follow:not(.follow--done) {
@@ -188,10 +198,7 @@
   }
 
   .follow__save {
-    position: static;
     grid-column: 2;
-    margin: 0;
     padding: 0;
-    background: none;
   }
 }

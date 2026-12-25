@@ -132,8 +132,13 @@
   margin-top: var(--s-2);
 }
 
-/* On a phone the face speaks for itself; its words stay for screen readers. */
-@media (max-width: 699px) {
+/* The list stands on phones and in a narrow laptop column alike, so its rows follow its own width. */
+.past {
+  container: past / inline-size;
+}
+
+/* Where it is narrow the face speaks for itself; its words stay for screen readers. */
+@container past (max-width: 499.98px) {
   .past__felt span {
     position: absolute;
     width: 1px;
@@ -149,7 +154,7 @@
 }
 
 /* With room, extra minutes and feelings each stand in a column of their own. */
-@media (min-width: 700px) {
+@container past (min-width: 500px) {
   .past li {
     grid-template: 'who day extra felt' auto 'who length extra felt' auto / auto minmax(0, 1fr) auto 172px;
   }

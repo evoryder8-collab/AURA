@@ -81,4 +81,9 @@
   .next-visit {
     --face: 116px;
   }
+
+  /* A tall card would otherwise grow the face into the words. */
+  .next-visit .therapist-face img {
+    height: min(178%, 330px);
+  }
 }

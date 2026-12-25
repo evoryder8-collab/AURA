@@ -89,3 +89,8 @@ test('the frosted glass of the bottom bar survives the production build', async 
   await signInAs(page, 'client', IDS.mira, '/client/home')
   await expect(page.locator('.tabbar')).toHaveCSS('backdrop-filter', /blur/)
 })
+
+test('with reduced motion a change of size is drawn at once, not at its old value first', async ({ page }) => {
+  await freshDemo(page)
+  await expect(page.locator('main').first()).toHaveCSS('transition-property', 'none')
+})

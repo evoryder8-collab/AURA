@@ -1130,8 +1130,8 @@ h3 {
     animation-duration: 0.01ms !important;
     animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    transition-delay: 0s !important;
+    /* Not a very short one: that would draw every change of size or place at its old value first. */
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }

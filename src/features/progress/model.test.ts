@@ -3,8 +3,6 @@ import type { CareObservation, RomMeasurement } from '@/domain/care'
 import {
   DAY_MS,
   emptyAnswer,
-  findGaps,
-  lineSegments,
   painSeries,
   rangeWindow,
   romGroups,
@@ -39,27 +37,6 @@ const visit = (id: string, daysAgo: number, therapistName = 'Pratana'): Visit =>
 })
 
 const window: TimeWindow = { from: at(30, 0), to: NOW, startsAtFirstEntry: false }
-
-describe('findGaps', () => {
-  it('marks every stretch longer than eight days, including the end of the window', () => {
-    const gaps = findGaps([at(28), at(26), at(17), at(15)], window)
-    expect(gaps.map((gap) => Math.round((gap.to - gap.from) / DAY_MS))).toEqual([9, 15])
-    expect(gaps.at(-1)?.trailing).toBe(true)
-    expect(gaps.every((gap) => gap.label === 'No entries')).toBe(true)
-  })
-
-  it('does not mark a weekly rhythm', () => {
-    expect(findGaps([at(29), at(22), at(15), at(8), at(1)], window)).toEqual([])
-  })
-})
-
-describe('lineSegments', () => {
-  it('never bridges a gap', () => {
-    const points = [at(28), at(26), at(17), at(15)].map((time) => ({ at: time }))
-    const segments = lineSegments(points, findGaps(points.map((point) => point.at), window))
-    expect(segments.map((segment) => segment.length)).toEqual([2, 2])
-  })
-})
 
 describe('rangeWindow', () => {
   const visits = [40, 33, 26, 19, 12, 5, 1].map((daysAgo, index) => visit(`v${index}`, daysAgo))

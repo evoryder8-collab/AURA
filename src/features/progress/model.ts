@@ -4,7 +4,6 @@
  */
 import {
   areaSeries,
-  isGap,
   movementLabel,
   movementPhrase,
   ROM_MOVEMENTS,
@@ -127,42 +126,6 @@ export function rangeWindow(
 }
 
 export const inWindow = (at: number, window: TimeWindow) => at >= window.from && at <= window.to
-
-// ---------- Gaps ----------
-
-export type Gap = { readonly from: number; readonly to: number; readonly label: string; readonly trailing?: boolean }
-
-/**
- * Stretches inside the window longer than `GAP_DAYS` without a single entry: before the
- * first, between two, and after the last. The chart never draws a line across one.
- */
-export function findGaps(times: readonly number[], window: TimeWindow, label = 'No entries'): Gap[] {
-  const sorted = times.filter((at) => inWindow(at, window)).sort((a, b) => a - b)
-  const edges = [window.from, ...sorted, window.to]
-  const gaps: Gap[] = []
-  for (let index = 1; index < edges.length; index += 1) {
-    const from = edges[index - 1] as number
-    const to = edges[index] as number
-    if (isGap(from, to)) gaps.push({ from, to, label, ...(index === edges.length - 1 ? { trailing: true } : {}) })
-  }
-  return gaps
-}
-
-/** Splits consecutive points into runs that a line may join: never across a gap. */
-export function lineSegments<T extends { readonly at: number }>(points: readonly T[], gaps: readonly Gap[]): T[][] {
-  const segments: T[][] = []
-  let current: T[] = []
-  for (const point of points) {
-    const previous = current.at(-1)
-    if (previous && gaps.some((gap) => gap.from < point.at && gap.to > previous.at)) {
-      segments.push(current)
-      current = []
-    }
-    current.push(point)
-  }
-  if (current.length) segments.push(current)
-  return segments
-}
 
 // ---------- Pain: the headline series ----------
 

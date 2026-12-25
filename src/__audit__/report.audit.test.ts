@@ -13,9 +13,10 @@ import {
   type CareObservation,
   type DoctorReport,
 } from '@/domain/care'
+import { layoutJourney } from '@/components/charts/journey-layout'
 import { ArrivalPage } from '@/features/arrival/ArrivalPage'
 import { ClientHomePage } from '@/features/client-home/ClientHomePage'
-import { findGaps, lineSegments, painSeries } from '@/features/progress/model'
+import { painSeries } from '@/features/progress/model'
 import { ProgressExplorer } from '@/features/progress/ProgressExplorer'
 import { chartLayout } from '@/features/reports/geometry'
 import { reportInputs } from '@/features/reports/inputs'
@@ -30,6 +31,10 @@ const NOA = DEMO_CLIENT_IDS.noa
 const PRATANA = DEMO_THERAPIST_IDS.amara
 const NOW = new Date('2026-11-23T15:00:00.000Z')
 const DEVICE_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone
+
+/** How many runs of line the curve on the Progress page really draws. */
+const curveRuns = (points: ReadonlyArray<{ key: string; at: number; pain: number }>) =>
+  layoutJourney({ entries: points.map(({ key, at, pain }) => ({ id: key, at, value: pain })), visits: [], now: TEST_NOW.getTime(), width: 340, height: 272 }).runs.length
 
 function homeLog(id: string, observedAt: string, pain: number, clientId = MIRA): CareObservation {
   return {
@@ -103,7 +108,7 @@ describe('report and cross-screen audit', () => {
 
     const window = { from: Date.parse(from), to: Date.parse(to), startsAtFirstEntry: false }
     const points = painSeries(observations, [], 'shoulder:left', window, [])
-    const progressRuns = lineSegments(points, findGaps(points.map((point) => point.at), window)).length
+    const progressRuns = curveRuns(points)
 
     const chart = viewFor(report({ dateFrom: from, dateTo: to }), observations).painCharts![0]!
     const reportRuns = chartLayout(chart, from, to, 507, 132).segments.length
@@ -132,7 +137,7 @@ describe('report and cross-screen audit', () => {
     const state = useDemoStore.getState()
     const window = { from: TEST_NOW.getTime() - 42 * 86_400_000, to: TEST_NOW.getTime(), startsAtFirstEntry: false }
     const points = painSeries(state.observations.filter((item) => item.clientId === MIRA), [], 'shoulder:left', window, [])
-    const progressRuns = lineSegments(points, findGaps(points.map((point) => point.at), window)).length
+    const progressRuns = curveRuns(points)
     expect({ trendRuns }).toEqual({ trendRuns: progressRuns })
   })
 

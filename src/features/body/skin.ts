@@ -155,7 +155,7 @@ void main() {
     float same = 1.0 - smoothstep(0.55, 0.92, max(limb.x, limb.y));
     float power = uSpotNormal[i].w * (1.0 + uBreath * 0.10);
     float w = exp(-d2 * 0.88) * smoothstep(8.0, 2.0, d2) * facing * same;
-    vec3 hue = mix(uSpotColor[i], vec3(dot(uSpotColor[i], vec3(0.3, 0.5, 0.2))), 0.45 * uSpotLimb[i].w);
+    vec3 hue = mix(uSpotColor[i], vec3(dot(uSpotColor[i], vec3(0.3, 0.5, 0.2))), 0.12 * uSpotLimb[i].w);
     tint += hue * w * power;
     heat += w * power;
     heart += w * exp(-d2 * 2.6) * power * power * (0.85 + 0.45 * uSpotLimb[i].z) * (1.0 - 0.6 * uSpotLimb[i].w);
@@ -169,7 +169,7 @@ void main() {
     float form = 0.70 + 0.30 * smoothstep(0.0, 1.0, dot(light, vec3(0.3, 0.45, 0.25)));
     vec3 deep = pow(hue, vec3(1.75));
     vec3 ember = mix(deep * 0.72, mix(deep, hue, 0.35), smoothstep(0.15, 0.85, cover));
-    float core = min(heart * 0.80, 0.85);
+    float core = 0.85 * (1.0 - exp(-1.15 * heart));
     ember = mix(ember, hue * 0.60 + vec3(0.42, 0.33, 0.20), core);
     color = mix(color, ember * mix(form, 1.0, core), cover * 0.94);
   }

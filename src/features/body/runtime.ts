@@ -180,7 +180,7 @@ export async function createBodyRuntime(
       if (!anchor) return
       const radius = heatRadius(spot.pain)
       uniforms.uSpot.value[index]?.set(...anchor.position, radius)
-      uniforms.uSpotNormal.value[index]?.set(...anchor.normal, heatIntensity(spot.pain) * spot.strength * (1 - 0.42 * spot.muted) * (1 + 0.25 * spot.selected))
+      uniforms.uSpotNormal.value[index]?.set(...anchor.normal, heatIntensity(spot.pain) * spot.strength * (1 - 0.3 * spot.muted) * (1 + 0.25 * spot.selected))
       uniforms.uSpotLimb.value[index]?.set(...limbOf(anchor), spot.selected, spot.muted)
       uniforms.uSpotColor.value[index]?.set(painRamp(spot.pain))
     })

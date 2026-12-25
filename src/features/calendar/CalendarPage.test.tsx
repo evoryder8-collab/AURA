@@ -60,6 +60,19 @@ describe('Therapist calendar', () => {
     expect(screen.getAllByRole('group', { name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/ })).toHaveLength(7)
   })
 
+  it('writes a name short for a narrow column, once for a screen reader, and returns to the visit when its sheet closes', async () => {
+    const user = userEvent.setup()
+    useWideScreen()
+    show(pratana)
+    const visit = screen.getAllByRole('button', { name: /Noa/ })[0] as HTMLElement
+    expect(visit.querySelector('.cal-block__name--short')).toHaveTextContent(/^Noa \S\.$/)
+    expect(visit).toHaveAccessibleName(/^(?!.*Noa.*Noa).*Noa \S{3,}/)
+    visit.focus()
+    await user.keyboard('{Enter}')
+    await user.keyboard('{Escape}')
+    await vi.waitFor(() => expect(visit).toHaveFocus())
+  })
+
   it('opens the wide week at the working day, whatever the time of the night', () => {
     useWideScreen()
     vi.setSystemTime(new Date(2026, 10, 23, 23, 30))

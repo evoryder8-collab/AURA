@@ -70,6 +70,11 @@ export function useColumns({ label, count, width, describe }: { label: string; c
       onPointerUp: () => {
         pressed.current = false
       },
+      // The finger turned out to be scrolling the page.
+      onPointerCancel: () => {
+        pressed.current = false
+        setIndex(null)
+      },
       onPointerLeave: (event: PointerEvent<HTMLElement>) => {
         if (event.pointerType === 'mouse') setIndex(null)
       },

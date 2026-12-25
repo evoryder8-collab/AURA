@@ -1,9 +1,11 @@
 import { clsx } from 'clsx'
 import { useId } from 'react'
+import { splitAtGaps } from '@/domain/care'
 import { fmtDay, fmtShortDate } from '@/lib/formatting/time'
 import { drawnCurve, samplePath } from './curve'
 import { plotSize, useReveal, useWidth } from './motion'
 import { Reading } from './Reading'
+import { RunFade } from './RunFade'
 import { useColumns } from './scrub'
 import { placeDates, textWidth } from './text'
 import './charts.css'
@@ -37,9 +39,11 @@ export function GoalPath({ label, points, summary, className }: { label: string;
   const slot = room / points.length
   const floor = TOP + tall
   const steps = points.map((point, position) => ({ ...point, x: slot * (position + 0.5), y: floor - (Math.min(10, Math.max(0, point.value)) / 10) * tall }))
-  const path = samplePath(drawnCurve(steps, narrow ? 7 : 14))
+  const runs = splitAtGaps(steps, (step) => step.at)
+  const paths = runs.map((run) => samplePath(drawnCurve(run, narrow ? 7 : 14)))
+  const bridges = runs.slice(1).map((run, position) => `M${runs[position]?.at(-1)?.x} ${runs[position]?.at(-1)?.y}L${run[0]?.x} ${run[0]?.y}`)
   const end = steps.at(-1) as (typeof steps)[number]
-  const line = { d: path, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, stroke: `url(#${id}-light)` }
+  const line = { d: paths.join(''), fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, stroke: `url(#${id}-light)` }
   const dates = placeDates(points.map((point, position) => ({ key: point.id, text: fmtShortDate(point.at), x: slot * (position + 0.5) })), room, narrow)
   return (
     <div className={clsx('chart', className)} data-phase={phase}>
@@ -62,8 +66,14 @@ export function GoalPath({ label, points, summary, className }: { label: string;
                   <stop offset="0" stopColor="#6fa8ff" stopOpacity="0.34" />
                   <stop offset="1" stopColor="#6fa8ff" stopOpacity="0" />
                 </linearGradient>
+                <RunFade id={`${id}-soft`} runs={runs} width={room} height={floor} reach={slot} />
               </defs>
-              {path ? <path d={`${path}L${end.x} ${floor}L${steps[0]?.x} ${floor}Z`} fill={`url(#${id}-under)`} /> : null}
+              <g mask={`url(#${id}-soft)`}>
+                {paths.map((path, position) =>
+                  path ? <path key={position} d={`${path}L${runs[position]?.at(-1)?.x} ${floor}L${runs[position]?.[0]?.x} ${floor}Z`} fill={`url(#${id}-under)`} /> : null,
+                )}
+              </g>
+              <path d={bridges.join('')} className="goal-path__bridge" />
               <path {...line} strokeWidth={16} strokeOpacity={0.12} />
               <path {...line} strokeWidth={narrow ? 5 : 6} />
               {steps.slice(0, -1).map((step) => (

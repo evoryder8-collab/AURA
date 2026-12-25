@@ -6,6 +6,8 @@ import { isSoftwareRenderer } from '@/lib/webgl/renderer'
  * 2D canvas, so several figures share one context, one compiled shader and one copy of the textures.
  */
 export type SharedGpu = {
+  /** False while the browser has taken the graphics away; the watcher hears when they return. */
+  available: () => boolean
   /** Draws `scene` at the canvas's pixel size, supersampled by `scale`. */
   draw: (scene: Scene, camera: Camera, target: CanvasRenderingContext2D, scale: number) => void
   release: () => void
@@ -53,9 +55,11 @@ export function acquireGpu(watcher: Watcher): SharedGpu {
   renderer ??= open()
   const gpu = renderer
   watchers.add(watcher)
+  const available = () => !gpu.getContext().isContextLost()
   return {
+    available,
     draw(scene, camera, target, scale) {
-      if (gpu.getContext().isContextLost()) return
+      if (!available()) return
       const { width, height } = target.canvas
       const limit = gpu.capabilities.maxTextureSize
       const fit = Math.min(scale, limit / width, limit / height)

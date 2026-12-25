@@ -63,6 +63,15 @@ describe('Session Mode timing', () => {
     expect(screen.getByRole('timer')).toHaveTextContent('+05:00')
   })
 
+  it('moves on to Finish when Start is used, so the keyboard keeps its place', async () => {
+    vi.useRealTimers()
+    renderPage(<SessionModePage />, { path: '/therapist/session/:appointmentId', url: `/therapist/session/${bookNinety()}`, auth: demoAuth('therapist', pratana) })
+    const user = userEvent.setup()
+    screen.getByRole('button', { name: 'Start session' }).focus()
+    await user.keyboard('{Enter}')
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Finish' })).toHaveFocus())
+  })
+
   it('keeps sessions of other therapists’ unassigned clients closed', () => {
     renderPage(<SessionModePage />, {
       path: '/therapist/session/:appointmentId',

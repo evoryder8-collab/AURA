@@ -32,6 +32,15 @@ describe('JourneyCurve', () => {
     expect(onCursor).toHaveBeenLastCalledWith(null)
   })
 
+  it('lets go of the entry when the finger on it turns out to be scrolling the page', () => {
+    const { container } = render(<JourneyCurve label="Left shoulder pain" entries={ENTRIES} />)
+    fireEvent.pointerDown(slider(), { pointerType: 'touch', clientX: 0 })
+    expect(slider()).toHaveAttribute('aria-valuetext', expect.stringContaining('7 out of 10'))
+    fireEvent.pointerCancel(slider(), { pointerType: 'touch' })
+    expect(slider()).toHaveAttribute('aria-valuetext', expect.stringContaining('2 out of 10'))
+    expect(container.querySelector('.journey__reading')).toBeNull()
+  })
+
   it('follows a cursor it is given', () => {
     const { rerender } = render(<JourneyCurve label="Left shoulder pain" entries={ENTRIES} cursor={ENTRIES[0]!.at} />)
     expect(slider()).toHaveAttribute('aria-valuetext', expect.stringContaining('7 out of 10'))
@@ -73,6 +82,18 @@ describe('JourneyCurve', () => {
     render(<JourneyCurve label="Left shoulder pain" entries={ENTRIES.slice(0, 1)} />)
     expect(screen.getByRole('img', { name: 'Left shoulder pain, one entry: 7 out of 10, strong, Mon 2 Nov, logged at home' })).toBeVisible()
     expect(screen.queryByRole('slider')).not.toBeInTheDocument()
+  })
+
+  it('follows the width of its card again after a single entry has stood in its place', () => {
+    const observed: Element[] = []
+    const Original = globalThis.ResizeObserver
+    vi.stubGlobal('ResizeObserver', class extends Original { override observe(element: Element) { observed.push(element) } })
+    const { container, rerender } = render(<JourneyCurve label="Left shoulder pain" entries={ENTRIES} />)
+    rerender(<JourneyCurve label="Left shoulder pain" entries={ENTRIES.slice(0, 1)} />)
+    rerender(<JourneyCurve label="Left shoulder pain" entries={ENTRIES} />)
+    expect(observed.at(-1)).toBe(container.querySelector('figure.journey'))
+    expect(observed.filter((element) => element.matches('figure.journey'))).toHaveLength(2)
+    vi.unstubAllGlobals()
   })
 
   it('says when there is nothing yet', () => {
@@ -187,6 +208,20 @@ describe('the smaller charts', () => {
 
     rerender(<GoalPath label="Ease" points={[]} />)
     expect(screen.getByText('Not rated yet')).toBeVisible()
+  })
+
+  it('leads over a long silence between ratings with dots, never with the path, and lets go when the page scrolls', () => {
+    const points = [2, 5, 8].map((value, index) => ({ id: `r${index}`, at: START + (index === 2 ? 20 : index * 7) * DAY, value }))
+    const { container } = render(<GoalPath label="Ease" points={points} />)
+    expect(container.querySelector('.goal-path__bridge')?.getAttribute('d')?.match(/M/g)).toHaveLength(1)
+    const path = [...container.querySelectorAll('path[stroke-width]')].at(-1)?.getAttribute('d') ?? ''
+    expect(path.match(/M/g)).toHaveLength(1)
+
+    const slider = screen.getByRole('slider', { name: 'Ease' })
+    fireEvent.pointerDown(slider, { pointerType: 'touch', clientX: 0 })
+    expect(slider).toHaveAttribute('aria-valuetext', expect.stringContaining('2 out of 10'))
+    fireEvent.pointerCancel(slider, { pointerType: 'touch' })
+    expect(slider).toHaveAttribute('aria-valuetext', expect.stringContaining('8 out of 10'))
   })
 
   it('prints the words of the replay control when asked, and always names it', () => {

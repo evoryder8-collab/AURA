@@ -124,7 +124,7 @@ export function BodyStage({
           return
         }
         runtimeRef.current = runtime
-        setLive({ figure, ready: true })
+        setLive({ figure, ready: runtime.available() })
       })
       .catch(() => {
         // No WebGL or no model: the picture stays.

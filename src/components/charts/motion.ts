@@ -90,17 +90,27 @@ export function useReveal<E extends Element>({
 /** The element's content width, kept current; `fallback` stands in until it is measured (and in tests). */
 export function useWidth<E extends Element>(ref: RefObject<E | null>, fallback: number) {
   const [width, setWidth] = useState(fallback)
+  const watched = useRef<{ element: E; stop: () => void } | null>(null)
+  // A chart may swap its element, for example from one entry to a curve, so it is looked up after every render.
   useLayoutEffect(() => {
     const element = ref.current
-    if (!element) return
+    if (!element || element === watched.current?.element) return
+    watched.current?.stop()
     const measure = () => {
       if (element.clientWidth > 0) setWidth(element.clientWidth)
     }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(element)
-    return () => observer.disconnect()
-  }, [ref])
+    watched.current = { element, stop: () => observer.disconnect() }
+  })
+  useLayoutEffect(
+    () => () => {
+      watched.current?.stop()
+      watched.current = null
+    },
+    [],
+  )
   return width
 }
 

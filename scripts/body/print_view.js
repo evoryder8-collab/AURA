@@ -38,9 +38,9 @@ void main() {
   vec3 map = texture(uNormalMap, vMap).xyz * 2.0 - 1.0;
   vec3 smoothN = normalize(vN);
   vec3 n = normalize(mix(mat3(normalize(vT), normalize(vB), smoothN) * map, smoothN, vHem));
-  vec2 data = texture(uDataMap, vMap).rg;
+  vec3 data = texture(uDataMap, vMap).rgb;
   float cloth = step(0.5, vCloth);
-  vec3 base = mix(mix(vec3(0.80, 0.755, 0.715), vec3(0.30, 0.285, 0.29), data.g * (1.0 - cloth)), vec3(0.40, 0.45, 0.54), cloth);
+  vec3 base = mix(mix(vec3(0.80, 0.755, 0.715) * mix(vec3(1.0), vec3(0.90, 0.72, 0.72), data.b), vec3(0.30, 0.285, 0.29), data.g * (1.0 - cloth)), vec3(0.40, 0.45, 0.54), cloth);
   float key = dot(n, normalize(vec3(-0.55, 0.62, 0.56))) * 0.5 + 0.5;
   float light = 0.30 + 0.92 * key * key;
   float ao = mix(1.0, mix(data.r, 0.85, vHem), 0.9);

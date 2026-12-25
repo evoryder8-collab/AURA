@@ -162,10 +162,12 @@ export function clearOfLabels(
   const covered = (at: Point) =>
     labels.some((label) => Math.abs(at.x - label.x) < label.width / 2 + CLEAR && Math.abs(at.y - label.y) < label.height / 2 + CLEAR)
   if (!covered(point)) return point
+  // On a very small stage the letter can start closer to the edge than any spot it may slide to.
+  const from = { x: Math.min(bounds.width - CLEAR, Math.max(CLEAR, point.x)), y: Math.min(bounds.height - CLEAR, Math.max(CLEAR, point.y)) }
   for (let step = 4; step <= Math.max(bounds.width, bounds.height); step += 4) {
     // Towards the head first: a label with no room beside its marker already sits towards the feet.
     for (const way of [1, -1]) {
-      const at = { x: point.x + axis.x * step * way, y: point.y + axis.y * step * way }
+      const at = { x: from.x + axis.x * step * way, y: from.y + axis.y * step * way }
       const onStage = at.x >= CLEAR && at.x <= bounds.width - CLEAR && at.y >= CLEAR && at.y <= bounds.height - CLEAR
       if (onStage && !covered(at)) return at
     }

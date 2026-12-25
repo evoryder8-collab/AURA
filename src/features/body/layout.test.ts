@@ -168,6 +168,12 @@ describe('side letters', () => {
     expect(moved.y).toBeGreaterThan(high.y + high.height / 2)
     expect(moved.y).toBeLessThan(stage.height)
   })
+
+  it('still gets out when it starts at the very edge of a tiny stage', () => {
+    const wide = { x: 141, y: 49, width: 170, height: 58 }
+    const moved = clearOfLabels({ x: 158, y: 12 }, { x: -1, y: 0 }, [wide], { width: 288, height: 333 })
+    expect(Math.abs(moved.x - wide.x)).toBeGreaterThan(wide.width / 2)
+  })
 })
 
 describe('labels that do not fit', () => {

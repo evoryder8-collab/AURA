@@ -239,23 +239,25 @@ def decimate(part, target, name):
 def submerge(skin, cloths):
     """Presses the covered skin of the light mesh below the cloth, wherever the coarser triangles let it through."""
     trees = [BVHTree.FromPolygons(c.V.tolist(), c.T.tolist()) for c in cloths]
-    covered = skin.T[skin.under[skin.T].min(1) > 0.001]
-    corners = np.unique(covered)
-    pairs = [covered, covered[:, [0, 1]], covered[:, [1, 2]], covered[:, [2, 0]], corners[:, None]]
+    spots = np.array([(i, j, 3 - i - j) for i in range(4) for j in range(4 - i)]) / 3       # ten to a triangle, corners included
+    under = skin.under[skin.T]
+    near = np.nonzero(under.max(1) > 0.0015)[0]
+    tri, spot = np.nonzero(under[near] @ spots.T > 0.0015)
+    corners = skin.T[near[tri]]
     for step in range(12):
         push, through = np.zeros_like(skin.V), 0
-        for group in pairs:          # triangle centres, edge middles, corners
-            for ids, p in zip(group, skin.V[group].mean(1)):
-                for tree in trees:
-                    at, n, _, _ = tree.find_nearest(p, 0.02)
-                    if at is None:
-                        continue
-                    above = (p - np.array(at)) @ np.array(n)
-                    if above > -0.0006:
-                        through += 1
-                        shift = -np.array(n) * (above + 0.0015)
-                        deeper = (push[ids] ** 2).sum(1) < shift @ shift
-                        push[ids[deeper]] = shift
+        for ids, p in zip(corners, np.einsum("nk,nkc->nc", spots[spot], skin.V[corners])):
+            ids = ids[skin.under[ids] > 0]
+            for tree in trees:
+                at, n, _, _ = tree.find_nearest(p, 0.02)
+                if at is None:
+                    continue
+                above = (p - np.array(at)) @ np.array(n)
+                if above > -0.0006:
+                    through += 1
+                    shift = -np.array(n) * (above + 0.0015)
+                    deeper = (push[ids] ** 2).sum(1) < shift @ shift
+                    push[ids[deeper]] = shift
         print(f"  skin through the cloth at {through} points")
         if not through:
             return
@@ -377,7 +379,13 @@ def grow(image, mask, steps):
 
 HAIR_ROOTS = 0.0065       # metres over which the hair turns away from the skin
 HAIR_FADE = {"female": 0.010, "male": 0.014}       # metres over which the hairline comes in
-BROW = {"female": (0.62, 0.0040, 0.0105), "male": (0.90, 0.0058, 0.0070)}       # strength, half thickness, arch
+BROW = {"female": (0.60, 0.0031, 0.0112), "male": (0.90, 0.0058, 0.0070)}       # strength, half thickness, arch
+
+# Her mouth: half its width, how far below the eyes the lips meet, and the borders of the lips from the middle to the corner.
+LIP_HALF, LIP_DROP = 0.0205, 0.066
+LIP_AT = [0, 0.13, 0.25, 0.50, 0.73, 0.86, 1.0]
+LIP_TOP = [0.0106, 0.0110, 0.0114, 0.0100, 0.0077, 0.0052, -0.0008]
+LIP_BOTTOM = [-0.0110, -0.0110, -0.0108, -0.0097, -0.0072, -0.0040, -0.0020]
 
 
 def pigment(P, kind, edge, lash, marks, flow, in_bun):
@@ -400,6 +408,15 @@ def pigment(P, kind, edge, lash, marks, flow, in_bun):
     return np.maximum.reduce([grown, strength * brow, 0.62 * lash])
 
 
+def lips(P, marks):
+    """1 on her lips: a cupid's bow above, a fuller curve below, both measured on the sculpt."""
+    across = np.abs(P[:, 0]) / LIP_HALF
+    z = P[:, 2] - (marks["eye"][2] - LIP_DROP)
+    top = np.interp(across, LIP_AT, LIP_TOP) - z
+    bottom = z - np.interp(across, LIP_AT, LIP_BOTTOM)
+    return smoothstep(-0.0004, 0.0012, np.minimum(top, bottom)) * (1 - smoothstep(0.94, 1.02, across)) * (P[:, 1] < -0.12)
+
+
 def seat_hair(dense):
     """At the hairline the hair takes the normal and occlusion of the skin it leaves, so no line shows where they cross."""
     skin = np.nonzero(dense["kind"] == SKIN)[0]
@@ -417,7 +434,7 @@ def seat_hair(dense):
 
 
 def dense_layer(dense, kind, marks, flow, bun_from):
-    """Per texel of one kind of surface: normal (3), occlusion, hair pigment."""
+    """Per texel of one kind of surface: normal (3), occlusion, hair pigment, lip tint."""
     T = dense["T"][dense["kind"][dense["T"][:, 0]] == kind]
     owner, bary = rasterise(dense["UV"][dense["kind"][dense["T"][:, 0]] == kind], SIZE)
     mask, vals = sample(np.column_stack([dense["N"], dense["V"], dense["ao"], dense["edge"], dense["lash"]]), T, owner, bary)
@@ -433,13 +450,14 @@ def dense_layer(dense, kind, marks, flow, bun_from):
         slope -= (slope * n[cap]).sum(1, keepdims=True) * n[cap]
         n[cap] -= slope * smoothstep(0.0, 0.010, edge[cap])[:, None]
         n /= np.linalg.norm(n, axis=1, keepdims=True)
-    field = np.zeros((SIZE, SIZE, 5), np.float32)
-    field[mask] = np.column_stack([n, ao, pigment(P, kind, edge, lash, marks, flow, in_bun)])
+    field = np.zeros((SIZE, SIZE, 6), np.float32)
+    red = lips(P, marks) if kind == SKIN and flow.figure == "female" else np.zeros(len(P))
+    field[mask] = np.column_stack([n, ao, pigment(P, kind, edge, lash, marks, flow, in_bun), red])
     return grow(field, mask, 3)
 
 
 def textures(dense, light, marks, flow, bun_from):
-    """Tangent-space normal map and the data map (R occlusion, G hair pigment).
+    """Tangent-space normal map and the data map (R occlusion, G hair pigment, B lip tint).
 
     Under a hem the skin runs on below the cloth in the same place of the atlas, so each kind of surface is
     baked on its own and laid over the one below, one texel past its edge."""
@@ -447,7 +465,7 @@ def textures(dense, light, marks, flow, bun_from):
     seat_hair(dense)
     B = np.cross(light["N"], light["tangent"]) * light["hand"][:, None]
     B /= np.maximum(np.linalg.norm(B, axis=1), 1e-9)[:, None]
-    image, done = np.zeros((SIZE, SIZE, 5), np.float32), np.zeros((SIZE, SIZE), bool)
+    image, done = np.zeros((SIZE, SIZE, 6), np.float32), np.zeros((SIZE, SIZE), bool)
     for kind in (SKIN, FABRIC, HAIR):
         field = dense_layer(dense, kind, marks, flow, bun_from)
         T = light["T"][light["kind"][light["T"][:, 0]] == kind]
@@ -466,7 +484,7 @@ def textures(dense, light, marks, flow, bun_from):
         done |= wide
     image = grow(image, done, 8)
     image[..., :3] /= np.maximum(np.linalg.norm(image[..., :3], axis=2, keepdims=True), 1e-6)
-    return image[..., :3], np.pad(image[..., 3:], ((0, 0), (0, 0), (0, 1)))
+    return image[..., :3], image[..., 3:]
 
 
 def build(parts, marks, flow):

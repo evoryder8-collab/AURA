@@ -29,7 +29,8 @@ LID_MEET = 0.10           # closed-lid line, as a fraction from the lower margin
 LID_RADIUS = 0.0125       # lids rest on a dome this far from the eye centre
 LID_PIVOT = 0.008
 LID_SMOOTH = {"female": (70, 0.0), "male": (320, 0.016)}       # passes, and metres round the eye: his sculpt has deep folds past the lids
-RELIEF_BACK, RELIEF_FRONT = 1.1, 0.45      # how much the sculpted muscle relief is raised, 0 = as sculpted
+LIPS = (0.0205, 1.4672)   # her mouth on the posed figure: half its width, and the height where the lips meet
+RELIEF = {"female": (1.0, 0.15), "male": (1.1, 0.45)}      # how much the sculpted muscles are raised at the back and the front, 0 = as sculpted
 
 
 def rot(axis, deg):
@@ -292,7 +293,7 @@ def vertex_normals(V, F):
     return out / np.maximum(np.linalg.norm(out, axis=1), 1e-20)[:, None]
 
 
-def deepen(V, F, E, limb, marks):
+def deepen(V, F, E, limb, marks, figure):
     """Raises the sculpted muscle relief (forms a few centimetres wide) so blades, spine groove, trapezius and
     calves read at phone size. Strongest on the back; head, hands and feet keep their own shape, and so nearly do
     elbows and knees, whose small hollows would turn into dark pits."""
@@ -305,7 +306,8 @@ def deepen(V, F, E, limb, marks):
     for joint, width in (("elbow", 0.060), ("knee", 0.075)):
         off = np.linalg.norm(np.column_stack([np.abs(V[:, 0]), V[:, 1:]]) - marks[joint], axis=1)
         where = where * (1 - 0.85 * np.exp(-((off / width) ** 4)))
-    gain = RELIEF_FRONT + (RELIEF_BACK - RELIEF_FRONT) * ramp(-0.35, 0.35, N[:, 1])
+    back, front = RELIEF[figure]
+    gain = front + (back - front) * ramp(-0.35, 0.35, N[:, 1])
     return V + N * (form * gain * where)[:, None]
 
 
@@ -331,6 +333,61 @@ def plain_chest(V, F, E):
         own = own * own * (3 - 2 * own)
         V = V.copy()
         V[patch] += frame[:, 2] * ((1 - own) * (bow(q[patch] / 0.03) @ fit - q[patch, 2]))[:, None]
+    return V
+
+
+def step(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def womanly(V, limb):
+    """Her proportions: the source gives the woman a man's neck and shoulders. A smooth map of space, the same on both
+    sides, that keeps her height, stance and hands where they are. Heights are those of the posed figure."""
+    side = np.where(V[:, 0] < 0, -1.0, 1.0)
+    x, y, z = np.abs(V[:, 0]), V[:, 1].copy(), V[:, 2].copy()
+    arm = np.clip(limb[:, 0] + limb[:, 1], 0, 1)
+    trunk = 1 - arm
+
+    # Bust: the volume comes in from the sides to a modest, rounded form that is fullest towards the middle.
+    front = step(-0.03, -0.09, y) * trunk
+    level = np.exp(-(((z - 1.185) / 0.052) ** 4))
+    y -= 0.012 * front * np.exp(-((x / 0.075) ** 4) - ((z - 1.172) / 0.036) ** 2)
+    y += 0.018 * front * level * step(0.080, 0.135, x)
+    x -= 0.022 * front * level * step(0.050, 0.125, x)
+    x -= 0.004 * trunk * level * step(0.085, 0.120, x)
+
+    # Arms slimmer, most at the shoulder; they stay against the body down to the armhole.
+    axis = np.stack([np.interp(z, [0.818, 1.07, 1.30], [0.275, 0.195, 0.150]), np.interp(z, [0.818, 1.07, 1.30], [-0.04, 0.03, 0.004])], 1)
+    slim = 0.13 * arm * step(0.98, 1.12, z)
+    x, y = x - slim * (x - axis[:, 0]), y - slim * (y - axis[:, 1])
+
+    # Shoulders narrower and sloping; the arms follow and come back to their place at the hands.
+    x -= arm * np.interp(z, [0.70, 0.84, 1.16], [0.006, 0.008, 0.026]) + 0.019 * trunk * step(0.040, 0.150, x) * step(1.17, 1.29, z)
+    z -= 0.020 * step(0.035, 0.150, x) * step(1.05, 1.29, z) + 0.013 * step(0.115, 0.180, x) * step(1.21, 1.32, z)
+
+    # Neck slim and long, narrowing jaw, small chin.
+    width = np.interp(z, [1.36, 1.38, 1.40, 1.415, 1.43, 1.445, 1.46, 1.48, 1.505, 1.53, 1.56],
+                      [1, 1, 0.975, 0.930, 0.885, 0.850, 0.845, 0.880, 0.94, 0.98, 1])
+    x -= (1 - width) * 0.075 * np.tanh(x / 0.075)
+    y -= 0.005 * step(-0.03, 0.02, y) * np.exp(-(((z - 1.43) / 0.035) ** 2)) * step(0.09, 0.05, x)
+    chin = np.exp(-(((z - 1.432) / 0.020) ** 2) - (x / 0.045) ** 2) * step(-0.08, -0.12, y)
+    x, y, z = x * (1 - 0.14 * chin), y + 0.004 * chin, z + 0.006 * chin
+    lips = np.exp(-(((z - LIPS[1]) / 0.012) ** 4) - (x / 0.021) ** 4) * step(-0.12, -0.14, y)
+    corner = np.exp(-(((x - LIPS[0]) / 0.008) ** 2) - ((z - LIPS[1]) / 0.012) ** 2) * step(-0.10, -0.12, y)
+    y, z = y - 0.0016 * lips, z + 0.16 * lips * (z - LIPS[1]) + 0.0012 * corner
+    return np.column_stack([side * x, y, z])
+
+
+def round_lips(V, E):
+    """Her lips and chin rounded from side to side: the sculpt folds them along the middle."""
+    x, z = np.abs(V[:, 0]), V[:, 2]
+    here = np.exp(-((x / 0.005) ** 4)) * step(0.028, 0.022, np.abs(z - LIPS[1] + 0.008)) * step(-0.12, -0.13, V[:, 1])
+    run = np.abs(V[E[:, 0]] - V[E[:, 1]])
+    rows = E[(run[:, 0] > 2 * run[:, 2]) & (here[E] > 0.001).all(1)]
+    here = here * np.isin(np.arange(len(V)), rows)
+    V = V.copy()
+    V[:, 1] += here * (relax(V[:, 1:2], rows, 30)[:, 0] - V[:, 1])
     return V
 
 
@@ -412,7 +469,11 @@ def load(figure, level):
         posed[k] = v - (np.array([0, 0, floor]) if isinstance(v, np.ndarray) else floor)
     posed["eye"] = centres[0] - [0, 0, floor]
     limb = np.stack([sum(Wd[:, names.index(f"{b}.{s}")] for b in part) for part in (("arm", "forearm", "hand"), ("thigh", "shin", "foot")) for s in "LR"], 1)
-    P = deepen(plain_chest(P, F, E), F, E, limb, posed)
+    if figure == "female":
+        P = round_lips(womanly(P, limb), E)
+        for k in ("shoulder", "elbow", "wrist", "knuckle"):
+            posed[k] = womanly(posed[k][None], np.array([[1.0, 0, 0, 0]]))[0]
+    P = deepen(plain_chest(P, F, E), F, E, limb, posed, figure)
     return dict(V=P, F=F, UV=UV, island=island, limb=limb, lash=lash, marks=posed, bun_uv=(scale_rot[-1], shift[-1]))
 
 

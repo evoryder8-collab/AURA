@@ -21,17 +21,17 @@ SHORTS = {
 }
 # A racer-back sports top, drawn like a pattern: neckline and armhole as (x, z) points of a smooth curve, for the
 # front and for the back. Both meet over the shoulder, so a strap is one piece; between the straps the blades stay bare.
-SHOULDER = {"neck": [(0.066, 1.385), (0.066, 1.42), (0.066, 1.60)], "arm": [(0.099, 1.385), (0.099, 1.42), (0.099, 1.60)]}
+SHOULDER = {"neck": [(0.062, 1.375), (0.062, 1.42), (0.062, 1.60)], "arm": [(0.092, 1.375), (0.092, 1.42), (0.092, 1.60)]}
 TOP = {"female": dict(
     lower=(1.096, 1.098, 1.112), soften=320, tent=900,
-    front=dict(neck=[(0.0, 1.262), (0.030, 1.267), (0.052, 1.290), (0.062, 1.325), *SHOULDER["neck"]],
-               arm=[(0.30, 1.171), (0.18, 1.172), (0.148, 1.177), (0.126, 1.194), (0.112, 1.223), (0.105, 1.262), (0.101, 1.312), *SHOULDER["arm"]]),
-    back=dict(neck=[(0.0, 1.296), (0.014, 1.301), (0.034, 1.325), (0.054, 1.355), *SHOULDER["neck"]],
-              arm=[(0.30, 1.171), (0.17, 1.172), (0.110, 1.177), (0.066, 1.193), (0.043, 1.222), (0.038, 1.258), (0.050, 1.300), (0.078, 1.346), *SHOULDER["arm"]]))}
+    front=dict(neck=[(0.0, 1.258), (0.029, 1.263), (0.049, 1.286), (0.058, 1.320), *SHOULDER["neck"]],
+               arm=[(0.30, 1.156), (0.18, 1.157), (0.143, 1.159), (0.122, 1.172), (0.106, 1.203), (0.097, 1.248), (0.094, 1.304), *SHOULDER["arm"]]),
+    back=dict(neck=[(0.0, 1.290), (0.014, 1.295), (0.033, 1.319), (0.051, 1.347), *SHOULDER["neck"]],
+              arm=[(0.30, 1.156), (0.17, 1.157), (0.108, 1.164), (0.064, 1.183), (0.042, 1.215), (0.037, 1.252), (0.048, 1.292), (0.073, 1.336), *SHOULDER["arm"]]))}
 # Hairline height above the eyes by direction round the head, degrees from straight ahead (0) to the nape (180).
 HAIRLINE = {
     "female": dict(at=[0, 18, 36, 52, 64, 76, 90, 106, 122, 140, 160, 180],
-                   z=[0.066, 0.065, 0.058, 0.044, 0.026, 0.004, 0.006, 0.000, -0.030, -0.052, -0.058, -0.060]),
+                   z=[0.057, 0.055, 0.046, 0.031, 0.013, -0.004, 0.000, -0.003, -0.030, -0.052, -0.058, -0.060]),
     "male": dict(at=[0, 12, 24, 36, 47, 57, 66, 74, 82, 93, 106, 122, 140, 160, 180],
                  z=[0.070, 0.072, 0.075, 0.075, 0.068, 0.052, 0.030, 0.006, -0.014, -0.002, 0.000, -0.026, -0.042, -0.046, -0.046]),
 }
@@ -314,7 +314,7 @@ def beside(x, z, points):
 def top_sdf(V, limb, marks, figure):
     c = TOP[figure]
     x, z = np.abs(V[:, 0]), V[:, 2]
-    behind = smoothstep(-0.03, 0.03, V[:, 1])
+    behind = smoothstep(-0.06, 0.03, V[:, 1])
     side = lambda s: np.maximum(beside(x, z, s["arm"]), -beside(x, z, s["neck"]))  # noqa: E731
     trunk = np.maximum(ring_height(V, c["lower"], 0.13) - z, z - marks["neck"] - 0.06)       # the ears are above a strap too
     sdf = np.maximum(side(c["front"]) * (1 - behind) + side(c["back"]) * behind, trunk)

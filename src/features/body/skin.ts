@@ -59,6 +59,7 @@ out vec4 outColor;
 const vec3 SKIN = vec3(0.560, 0.348, 0.240);
 const vec3 CLOTH = vec3(0.026, 0.040, 0.092);
 const vec3 HAIR = vec3(0.036, 0.022, 0.018);
+const vec3 LIPS = vec3(0.84, 0.56, 0.58);
 
 const vec3 KEY = normalize(vec3(-0.64, 0.66, 0.44));
 const vec3 FILL = normalize(vec3(0.55, 0.05, 0.80));
@@ -95,13 +96,13 @@ void main() {
   vec3 map = texture(uNormalMap, vMap).xyz * 2.0 - 1.0;
   vec3 smoothN = normalize(vNormalR);
   vec3 n = normalize(mix(mat3(normalize(vTangentR), normalize(vBitangentR), smoothN) * map, smoothN, vBody.w));
-  vec2 data = texture(uDataMap, vMap).rg;
+  vec3 data = texture(uDataMap, vMap).rgb;
   float cloth = step(0.5, vBody.z);
   float hair = data.g * (1.0 - cloth);
   float skin = (1.0 - cloth) * (1.0 - hair);
   float ao = mix(data.r, 0.85, vBody.w);
 
-  vec3 base = mix(mix(SKIN, HAIR, hair), CLOTH, cloth);
+  vec3 base = mix(mix(SKIN * mix(vec3(1.0), LIPS, data.b), HAIR, hair), CLOTH, cloth);
   vec3 wrap = mix(vec3(0.12), vec3(0.30, 0.13, 0.07), skin);
 
   // Occlusion tinted by the skin it bounces off; direct light also fades in the deepest folds.
@@ -143,7 +144,7 @@ void main() {
   // score has a fuller, brighter heart, so it reads as hotter and not only as wider.
   vec3 tint = vec3(0.0);
   float heat = 0.0;
-  float heart = 0.0;
+  float core = 0.0;
   for (int i = 0; i < ${MAX_SPOTS}; i++) {
     if (i >= uCount) break;
     vec3 away = vPos - uSpot[i].xyz;
@@ -154,11 +155,14 @@ void main() {
     vec2 limb = abs(vBody.xy - uSpotLimb[i].xy);
     float same = 1.0 - smoothstep(0.55, 0.92, max(limb.x, limb.y));
     float power = uSpotNormal[i].w * (1.0 + uBreath * 0.10);
-    float w = exp(-d2 * 0.88) * smoothstep(8.0, 2.0, d2) * facing * same;
+    float own = smoothstep(8.0, 2.0, d2) * facing * same;
+    float w = exp(-d2 * 0.88) * own;
     vec3 hue = mix(uSpotColor[i], vec3(dot(uSpotColor[i], vec3(0.3, 0.5, 0.2))), 0.12 * uSpotLimb[i].w);
     tint += hue * w * power;
     heat += w * power;
-    heart += w * exp(-d2 * 2.6) * power * power * (0.85 + 0.45 * uSpotLimb[i].z) * (1.0 - 0.6 * uSpotLimb[i].w);
+    // The score sets how bright the heart is, never its slope: levelled off after the falloff it would turn into a disc.
+    float heart = 0.85 * (1.0 - exp(-1.15 * power * power * (0.85 + 0.45 * uSpotLimb[i].z) * (1.0 - 0.6 * uSpotLimb[i].w)));
+    core += (1.0 - core) * heart * exp(-d2 * 1.7) * own;
   }
   // The film curve would pull the glow towards yellow, so the glow is laid over the finished surface.
   color = film(color);
@@ -169,7 +173,6 @@ void main() {
     float form = 0.70 + 0.30 * smoothstep(0.0, 1.0, dot(light, vec3(0.3, 0.45, 0.25)));
     vec3 deep = pow(hue, vec3(1.75));
     vec3 ember = mix(deep * 0.72, mix(deep, hue, 0.35), smoothstep(0.15, 0.85, cover));
-    float core = 0.85 * (1.0 - exp(-1.15 * heart));
     ember = mix(ember, hue * 0.60 + vec3(0.42, 0.33, 0.20), core);
     color = mix(color, ember * mix(form, 1.0, core), cover * 0.94);
   }

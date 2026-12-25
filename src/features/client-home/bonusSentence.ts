@@ -15,8 +15,9 @@ export function bonusSentence(
   const total = summary.byTherapist.find((item) => item.therapistId === credit.therapistId)?.minutes ?? credit.minutes
   const when = dayPhrase(credit.visitDate, now).replaceAll(' ', '\u00a0')
   const owner = therapist.possessive ? therapist.possessive : `${therapist.preferredName}’s`
-  const gave = `${therapist.preferredName} gave you ${minutesLabel(credit.minutes).replace('minute', 'extra minute')} ${when}`
-  if (total === credit.minutes) return `${gave}, the first extra care from ${therapist.preferredName} across your visits.`
+  const minutes = minutesLabel(credit.minutes).replace('minute', 'extra minute')
+  if (total === credit.minutes) return `${therapist.preferredName} gave you your first ${minutes.replace(/^1\s/, '')} ${when}.`
+  const gave = `${therapist.preferredName} gave you ${minutes} ${when}`
   return `${gave}, bringing ${owner} total to ${minutesLabel(total)} across your visits.`
 }
 

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card } from '@/components/design-system/Card'
+import { Portrait } from '@/components/ui/Portrait'
 import { clientAppointments, clientBonus, clientObservations, followUpOpen, getClient, getTherapist, nextAppointment } from '@/data/demo/selectors'
 import { useDemoStore } from '@/data/demo/store'
 import { useAuth } from '@/features/auth/auth-context'
@@ -74,6 +75,11 @@ export function ClientHomePage() {
           ) : (
             <Card as="section" className="home__unbooked" aria-label="Your next visit">
               <h2>Nothing booked yet</h2>
+              <span className="home__faces" aria-hidden="true">
+                {state.therapists.map((item) => (
+                  <Portrait key={item.id} name={item.displayName} portrait={item.portrait} size="lg" />
+                ))}
+              </span>
               <Link className="button button--secondary button--md" to="/client/visits/book">
                 Book a visit
               </Link>

@@ -41,6 +41,11 @@
   line-height: 1.2;
 }
 
+/* The therapists to choose from stand here only where the card is tall. */
+.home__faces {
+  display: none;
+}
+
 /* ---------- How am I doing ---------- */
 
 .home-hero {
@@ -324,6 +329,22 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 1fr;
     grid-auto-rows: auto;
+  }
+
+  .home__unbooked {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    padding: var(--s-6);
+  }
+
+  .home__unbooked h2 {
+    font-size: 28px;
+  }
+
+  .home__faces {
+    display: flex;
+    gap: var(--s-3);
   }
 
   .home-hero {

@@ -344,14 +344,14 @@ describe('CHECKED: behaviour that holds', () => {
     )
   })
 
-  it('the sentence says "1 extra minute", "yesterday", and "the first" correctly', () => {
+  it('the sentence says "extra minute", "yesterday", and "your first" correctly', () => {
     const base = { clientId: 'c', bookedMinutes: 60, actualMinutes: 61, confirmedAt: '2026-11-23T11:00:00.000Z' }
     const credits = confirmBonusCredit([], { ...base, appointmentId: 'a', therapistId: 'w', minutes: 1, visitDate: daysAgoAt(1, 10).toISOString() })
     const summary = bonusSummary(credits, 'c')
     const credit = latestBonusCredit(summary)
     if (!credit) throw new Error('missing credit')
     expect(bonusSentence(credit, summary, { preferredName: 'Wassana' }, NOW.getTime())).toBe(
-      'Wassana gave you 1 extra minute yesterday, the first extra care from Wassana across your visits.',
+      'Wassana gave you your first extra minute yesterday.',
     )
   })
 

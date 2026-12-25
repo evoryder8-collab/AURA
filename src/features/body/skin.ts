@@ -1,4 +1,4 @@
-import { Color, GLSL3, Matrix3, ShaderMaterial, Vector3, Vector4 } from 'three'
+import { Color, GLSL3, Matrix3, ShaderMaterial, Vector2, Vector3, Vector4 } from 'three'
 import { MAX_SPOTS } from './heat'
 import type { BodyModel } from './model'
 
@@ -13,6 +13,20 @@ const VERTEX = /* glsl */ `
 in vec4 tangent;
 in vec4 body;
 uniform mat3 uTurn;
+#ifdef JOINTS
+in vec4 skinIndex;
+in vec4 skinWeight;
+uniform vec4 uJoints[JOINTS * 3];       // three rows per joint
+uniform vec4 uLit[(JOINTS + 3) / 4];     // four joints each
+in vec4 fromShift;        // how skin and cloth have settled at the angles before and after this one: metres / uReach, and shade
+in vec3 fromNormal;
+in vec4 toShift;
+in vec3 toNormal;
+uniform vec2 uSettled;    // how much of each
+uniform float uReach;
+out float vLit;
+out float vShade;
+#endif
 out vec3 vPos;
 out vec3 vNormalR;
 out vec3 vTangentR;
@@ -25,12 +39,32 @@ void main() {
   vPos = position;
   vMap = uv;
   vBody = body;
-  vAcross = (uTurn * position).x;
   vSurface = normal;
+#ifdef JOINTS
+  vec4 rows[3] = vec4[3](vec4(0.0), vec4(0.0), vec4(0.0));
+  vLit = 0.0;
+  for (int i = 0; i < 4; i++) {
+    int joint = int(skinIndex[i]);
+    for (int row = 0; row < 3; row++) rows[row] += skinWeight[i] * uJoints[joint * 3 + row];
+    vLit += skinWeight[i] * uLit[joint / 4][joint % 4];
+  }
+  mat3 bone = transpose(mat3(rows[0].xyz, rows[1].xyz, rows[2].xyz));
+  vec4 shift = fromShift * uSettled.x + toShift * uSettled.y;
+  vShade = shift.w;
+  vec3 at = uTurn * (bone * (position + shift.xyz * uReach) + vec3(rows[0].w, rows[1].w, rows[2].w));
+  vNormalR = uTurn * bone * (normal + fromNormal * uSettled.x + toNormal * uSettled.y);
+  vTangentR = uTurn * bone * tangent.xyz;
+  vAcross = at.x;
+  // A mirrored figure also turns its bitangents over.
+  vBitangentR = cross(vNormalR, vTangentR) * tangent.w * determinant(uTurn);
+  gl_Position = projectionMatrix * vec4(at, 1.0);
+#else
+  vAcross = (uTurn * position).x;
   vNormalR = uTurn * normal;
   vTangentR = uTurn * tangent.xyz;
   vBitangentR = cross(vNormalR, vTangentR) * tangent.w;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+#endif
 }`
 
 const FRAGMENT = /* glsl */ `
@@ -54,6 +88,10 @@ uniform float uBreath;
 uniform vec4 uRipple;                   // centre, progress 0..1 (negative: none)
 uniform vec4 uHover;                    // centre, strength
 uniform vec3 uHoverNormal;
+#ifdef JOINTS
+in float vLit;      // 1 on the part that moves
+in float vShade;    // how much lighter or darker than at rest
+#endif
 out vec4 outColor;
 
 const vec3 SKIN = vec3(0.560, 0.348, 0.240);
@@ -61,8 +99,14 @@ const vec3 CLOTH = vec3(0.026, 0.040, 0.092);
 const vec3 HAIR = vec3(0.036, 0.022, 0.018);
 const vec3 LIPS = vec3(0.84, 0.56, 0.58);
 
+#ifdef JOINTS
+uniform mat3 uLamps;      // the lamps stay over the figure when it is watched from above
+#define KEY (uLamps * normalize(vec3(-0.64, 0.66, 0.44)))
+#define FILL (uLamps * normalize(vec3(0.55, 0.05, 0.80)))
+#else
 const vec3 KEY = normalize(vec3(-0.64, 0.66, 0.44));
 const vec3 FILL = normalize(vec3(0.55, 0.05, 0.80));
+#endif
 
 // Light bleeds past the terminator, red furthest: the cheap half of subsurface scattering.
 vec3 wrapped(float nl, vec3 wrap) {
@@ -101,6 +145,9 @@ void main() {
   float hair = data.g * (1.0 - cloth);
   float skin = (1.0 - cloth) * (1.0 - hair);
   float ao = mix(data.r, 0.85, vBody.w);
+#ifdef JOINTS
+  ao = clamp(ao + vShade, 0.0, 1.0);
+#endif
 
   vec3 base = mix(mix(SKIN * mix(vec3(1.0), LIPS, data.b), HAIR, hair), CLOTH, cloth);
   vec3 wrap = mix(vec3(0.12), vec3(0.30, 0.13, 0.07), skin);
@@ -190,6 +237,9 @@ void main() {
     color += vec3(1.0, 0.86, 0.66) * wave * pow(1.0 - t, 1.5) * 0.42;
   }
 
+#ifdef JOINTS
+  color *= vLit;
+#endif
   color = min(color, 1.0);
   color = mix(color * 12.92, 1.055 * pow(max(color, 1e-5), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, color));
   // A half-step of noise hides 8-bit banding in the slow gradients.
@@ -197,8 +247,14 @@ void main() {
   outColor = vec4(color, 1.0);
 }`
 
-export function createSkin(model: BodyModel) {
+/** With `joints` the figure is posed: three rows per joint in `uJoints`, and how much light each joint's skin keeps in `uLit`. */
+export function createSkin(model: BodyModel, joints = 0) {
   const uniforms = {
+    uJoints: { value: new Float32Array(joints * 12) },
+    uLit: { value: new Float32Array(Math.ceil(joints / 4) * 4).fill(1) },
+    uSettled: { value: new Vector2() },
+    uReach: { value: 0 },
+    uLamps: { value: new Matrix3() },
     uNormalMap: { value: model.normalMap },
     uDataMap: { value: model.dataMap },
     uTurn: { value: new Matrix3() },
@@ -212,6 +268,7 @@ export function createSkin(model: BodyModel) {
     uHover: { value: new Vector4(0, 0, 0, 0) },
     uHoverNormal: { value: new Vector3(0, 0, 1) },
   }
-  const material = new ShaderMaterial({ glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms })
+  const defines = joints ? { JOINTS: joints } : {}
+  const material = new ShaderMaterial({ glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, defines })
   return { material, uniforms }
 }

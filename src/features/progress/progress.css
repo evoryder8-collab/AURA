@@ -359,10 +359,11 @@
   font-size: 23px;
 }
 
+/* Every movement gets a picture large enough to recognise the person in it: side by side only where that fits. */
 .movements {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--s-5) var(--s-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: var(--s-6) var(--s-6);
 }
 
 .movements section {
@@ -370,64 +371,12 @@
   display: grid;
   grid-row: span 2;
   grid-template-rows: subgrid;
-  gap: 4px;
-}
-
-.movements .movement {
-  align-content: start;
+  gap: var(--s-3);
 }
 
 .movements :is(h3, h4) {
-  font-size: 17px;
+  font-size: 18px;
   line-height: 1.2;
-}
-
-.movements .movement__facts {
-  flex-direction: column;
-  align-items: start;
-  gap: 4px;
-}
-
-.movements .movement__degrees {
-  font-size: 38px;
-}
-
-.movements .movement__facts ul {
-  gap: 0;
-  font-size: 15px;
-}
-
-.movements .movement__caption {
-  font-size: 15px;
-  text-wrap: pretty;
-}
-
-/* Two side by side on a phone: "First" and "Typical" already say what a second line of words would. */
-.movements[data-shared] .movement__caption {
-  display: none;
-}
-
-/* One movement alone: the picture beside its numbers. */
-.movements[data-count='1'] {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.movements[data-count='1'] .movement {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 54%);
-  grid-template-rows: 1fr auto;
-  gap: var(--s-2) var(--s-3);
-}
-
-.movements[data-count='1'] .movement svg {
-  grid-area: 1 / 2 / 3 / 3;
-}
-
-.movements[data-count='1'] .movement__facts {
-  align-self: end;
-}
-
-.movements[data-count='1'] .movement__caption {
-  align-self: start;
 }
 
 /* ---------- Overall pattern, for the therapist ---------- */
@@ -790,63 +739,6 @@
 
   .progress .comets__values strong {
     font-size: 30px;
-  }
-
-  .movements .movement__degrees {
-    font-size: 56px;
-  }
-
-  .movements[data-shared] .movement__caption {
-    display: block;
-  }
-
-  /* One or two: the picture beside its numbers, one under the other. */
-  .movements[data-count='2'] {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .movements:not([data-count='3']) section {
-    grid-row: auto;
-    grid-template: auto / minmax(0, 1fr);
-  }
-
-  /* The title stands over its own number, and the picture has the whole height beside them. */
-  .movements:not([data-count='3']) section > * {
-    grid-area: 1 / 1;
-  }
-
-  .movements:not([data-count='3']) :is(h3, h4) {
-    max-width: 38%;
-    font-size: 18px;
-  }
-
-  .movements:not([data-count='3']) .movement {
-    align-content: stretch;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 60%);
-    grid-template-rows: 1fr auto;
-    gap: var(--s-2) var(--s-6);
-    min-height: 300px;
-  }
-
-  .movements:not([data-count='3']) .movement svg {
-    grid-area: 1 / 2 / 3 / 3;
-  }
-
-  .movements:not([data-count='3']) .movement__facts {
-    align-self: end;
-  }
-
-  .movements:not([data-count='3']) .movement__caption {
-    align-self: start;
-  }
-
-  .answer--wide .movements[data-count='1'] {
-    max-width: 760px;
-  }
-
-  .movements[data-count='3'] {
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    column-gap: var(--s-8);
   }
 
   .pattern {

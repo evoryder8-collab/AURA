@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AnimatedNumber, CometField, CometTracks, DayRibbon, GoalPath, IndexArc, JourneyCurve, LevelBars, MinutesGift, MovementArc, ReplayButton, ResponseStrip, Spark } from '.'
 import { daySpan } from './day-span'
@@ -219,7 +219,7 @@ describe('the smaller charts', () => {
   it('names the picture of a movement, an index and a small curve', () => {
     render(
       <>
-        <MovementArc movement="neck_rotation" side="left" label="Turning left" first={45} latest={68} typical={80} />
+        <MovementArc figure="female" movement="neck_rotation" side="left" label="Turning left" first={45} latest={68} typical={80} />
         <IndexArc label="Index" value={64} first={43} />
         <Spark label="Neck pain" points={ENTRIES} />
         <Spark label="Empty" points={[]} />
@@ -230,6 +230,24 @@ describe('the smaller charts', () => {
       'Index: 64 out of 100, first 43',
       'Neck pain: from 7 to 2 out of 10, mild most recently',
     ])
+  })
+
+  it('shows a still of the same figure at the latest measurement when it cannot be drawn live', async () => {
+    const { container } = render(<MovementArc figure="male" movement="shoulder_abduction" side="right" label="Lifting the right arm sideways" first={95} latest={138} typical={180} />)
+    await waitFor(() => expect(container.querySelector('.movement')).toHaveAttribute('data-figure', 'still'), { timeout: 5000 })
+    expect(container.querySelector('img')?.getAttribute('src')).toMatch(/body\/male\/move\/shoulder_abduction-right-140\.webp$/)
+    expect(container.querySelector('.anumber__live')).toHaveTextContent('138°')
+    expect([...container.querySelectorAll('.movement__marks text')].map((text) => text.textContent)).toEqual(expect.arrayContaining(['First 95°', 'Typical 180°']))
+  })
+
+  it('stands at the latest measurement from the start with reduced motion', () => {
+    vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} })
+    const query = vi.spyOn(window, 'matchMedia').mockImplementation((media) => ({ matches: media.includes('reduce'), media, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList)
+    const { container } = render(<MovementArc figure="female" movement="trunk_flexion" label="Bending forward" first={28} latest={55} typical={60} />)
+    expect(container.querySelector('.movement')).toHaveAttribute('data-phase', 'done')
+    expect(container.querySelector('.anumber__live')).toHaveTextContent('55°')
+    query.mockRestore()
+    vi.unstubAllGlobals()
   })
 
   it('lists the day by time with every name in full', () => {

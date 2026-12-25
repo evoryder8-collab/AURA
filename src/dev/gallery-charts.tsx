@@ -118,7 +118,7 @@ export function SmallCharts() {
         {MOVES.map((move, index) => (
           <At key={move.label} id={`movement-${index}`} width={288}>
             <h3 className="title-md">{move.label}</h3>
-            <MovementArc {...move} />
+            <MovementArc figure={index % 2 ? 'male' : 'female'} {...move} />
           </At>
         ))}
       </Section>

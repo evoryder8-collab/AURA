@@ -8,6 +8,7 @@ import {
   easeTrend,
   movementTrend,
   stiffnessTrend,
+  type BodyFigure,
   type RomMethod,
   type StiffnessAssessment,
   type ThenNow,
@@ -132,12 +133,14 @@ const METHOD: Record<Audience, Record<RomMethod, (who: string) => string>> = {
 }
 
 export function MovementAnswer({
+  figure,
   groups,
   audience,
   therapistName,
   Heading,
   wide,
 }: {
+  figure: BodyFigure
   groups: readonly RomGroup[]
   audience: Audience
   therapistName: (id: string) => string
@@ -163,11 +166,12 @@ export function MovementAnswer({
       detail={only && shared ? capital(only.by) : undefined}
       className="answer--movement"
     >
-      <div className="movements" data-count={Math.min(3, movements.length)} data-shared={shared ? '' : undefined}>
+      <div className="movements">
         {movements.map(({ group, title, trend, by, went, aside }) => (
           <section key={group.key} aria-label={title}>
             {movements.length > 1 ? <Sub>{title}</Sub> : null}
             <MovementArc
+              figure={figure}
               movement={group.measured.movement}
               side={group.measured.side}
               label={title}

@@ -44,8 +44,8 @@ export function ProfileNotes({
           value={visibility}
           onChange={setVisibility}
           options={[
-            { value: 'private', label: 'Private working note' },
-            { value: 'report', label: 'For a doctor’s report' },
+            { value: 'private', label: 'Private' },
+            { value: 'report', label: 'For a report' },
           ]}
         />
         <Textarea

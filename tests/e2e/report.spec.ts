@@ -18,10 +18,11 @@ test('notes stay separate, the client consents, and the PDF downloads', async ({
 
   // A private note and a separate doctor-facing note.
   await sections.getByRole('button', { name: 'Notes' }).click()
-  await page.getByRole('button', { name: 'Private working note' }).click()
+  const purpose = page.getByRole('group', { name: 'Who the note is for' })
+  await purpose.getByRole('button', { name: 'Private' }).click()
   await page.getByRole('textbox', { name: 'Note' }).fill(PRIVATE)
   await page.getByRole('button', { name: 'Save note' }).click()
-  await page.getByRole('button', { name: 'For a doctor’s report' }).first().click()
+  await purpose.getByRole('button', { name: 'For a report' }).click()
   await page.getByRole('textbox', { name: 'Note' }).fill(FOR_DOCTOR)
   await page.getByRole('button', { name: 'Save note' }).click()
   await expect(page.getByText(PRIVATE)).toBeVisible()

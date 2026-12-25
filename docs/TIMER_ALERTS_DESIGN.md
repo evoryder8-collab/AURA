@@ -55,7 +55,7 @@ The planned end is `started_at` plus `booked_minutes`.
 - **This machine.** Docker, the Supabase CLI, and Deno are not installed. The pgTAP tests in `supabase/tests` run in CI (`.github/workflows/ci.yml`).
 - **Public demo.** `https://evoryder8-collab.github.io/AURA/` is the synthetic demo and must stay as it is.
 - **Shared address.** Every GitHub Pages site of this account is served from `evoryder8-collab.github.io`. The connected app keeps its sign-in session in that address's browser storage (`src/data/supabase/client.ts`), where every other page on the same address can read it. The connected test site therefore needs an address of its own.
-- **Test sign-ins.** The accounts in `supabase/seed.sql` get an unrecoverable random password, and `scripts/bootstrap-demo-users.ts` refuses every host except localhost. A hosted backend has no account that anyone can sign in to until one is created on purpose.
+- **Test sign-ins.** The accounts in `supabase/seed.sql` get an unrecoverable random password, and `supabase/scripts/bootstrap-demo-users.ts` refuses every host except localhost. A hosted backend has no account that anyone can sign in to until one is created on purpose.
 - **Privacy rules.** `AGENTS.md` and `docs/SECURITY.md` keep client names and health details out of logs and payloads, keep provider credentials out of `VITE_` values, and forbid caching tokens in the service worker.
 - **Authorization.** The role-selection screen never decides who the practice owner is. Backend data does.
 

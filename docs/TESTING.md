@@ -98,7 +98,7 @@ The acceptance journeys run in Playwright on a controlled clock (`page.clock`), 
 - `tests/e2e/report.spec.ts` — the doctor report: private and report notes, client consent, PDF download.
 - `tests/e2e/entrance.spec.ts` and `tests/e2e/responsive.spec.ts` — both role buttons visible at 320px, name/age reveal, credentials, and no horizontal scroll at 320, 390, tablet landscape and laptop widths.
 
-The PDF itself is rendered to a file by `scripts/render-report-pdf` and every page is inspected as an image, including a grayscale pass; private-note text is asserted absent with `pdftotext`.
+The report test checks that the download is a real PDF with a name that holds no client details. What goes into the PDF is decided before it is drawn, and `src/features/reports/*.test.*` checks that private notes stay out. How the pages look is checked by eye: download the report from the demo after a change to it, and look at every page, once in grayscale.
 
 ### Accessibility tests
 

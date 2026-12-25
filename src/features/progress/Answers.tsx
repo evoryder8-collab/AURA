@@ -7,14 +7,13 @@ import {
   changeAmount,
   easeTrend,
   movementTrend,
-  ROM_METHOD_LABEL,
   stiffnessTrend,
   type RomMethod,
   type StiffnessAssessment,
   type ThenNow,
 } from '@/domain/care'
 import { lowerFirst, nb, responseLabel, romTitle, type Audience, type DayAfter, type GoalSeries, type RomGroup } from './model'
-import { dayAfterAnswer, headline, longDate, movementHeadline, standing, tracksHeadline, type SideGroup } from './story'
+import { capital, course, dayAfterAnswer, longDate, movementHeadline, standing, tracksHeadline, visitCount, type SideGroup } from './story'
 
 export type SubHeading = 'h2' | 'h3'
 
@@ -97,7 +96,9 @@ export function GoalsAnswer({ series, audience, name, Heading, wide }: { series:
     <Card as="section" className={`answer answer--goals ${wide ? 'answer--wide' : ''}`} aria-label={audience === 'client' ? 'Your goals' : `${name}’s goals`}>
       {series.map(({ goal, scores }) => {
         const trend = easeTrend(scores)
-        const said = !trend ? 'Not rated in this period' : trend.count === 1 ? `Rated once, ${lowerFirst(standing(trend))}` : `${standing(trend)}, where ${nb('10 is easy')}`
+        const { went, aside } = trend ? course(trend, scores.map((score) => score.score), 'rating') : { went: 'not rated in this period', aside: null }
+        const more = trend?.count === 1 ? standing(trend) : aside
+        const said = `${capital(went)}${more ? `, ${lowerFirst(more)}` : ''}`
         return (
           <article key={goal.id} className="split goal">
             <header className="answer__head">
@@ -118,30 +119,52 @@ export function GoalsAnswer({ series, audience, name, Heading, wide }: { series:
 
 // ---------- Movement ----------
 
-const METHOD: Record<Audience, Record<RomMethod, string>> = {
-  client: { goniometer: 'measured with a goniometer', visual_estimate: 'estimated by eye' },
-  therapist: { goniometer: ROM_METHOD_LABEL.goniometer.toLocaleLowerCase(), visual_estimate: ROM_METHOD_LABEL.visual_estimate.toLocaleLowerCase() },
+/** "One dip on the way. Measured by Pratana.", or one of them without a full stop. */
+const sentences = (...parts: ReadonlyArray<string | null>) => {
+  const said = parts.flatMap((part) => (part ? [capital(part)] : []))
+  return said.length > 1 ? `${said.join('. ')}.` : said[0]
 }
 
-export function MovementAnswer({ groups, audience, Heading, wide }: { groups: readonly RomGroup[]; audience: Audience; Heading: SubHeading; wide: boolean }) {
+/** Who measured it, and for the therapist with what. */
+const METHOD: Record<Audience, Record<RomMethod, (who: string) => string>> = {
+  client: { goniometer: (who) => `measured by ${who}`, visual_estimate: (who) => `estimated by eye by ${who}` },
+  therapist: { goniometer: (who) => `goniometer, by ${who}`, visual_estimate: (who) => `visual estimate, by ${who}` },
+}
+
+export function MovementAnswer({
+  groups,
+  audience,
+  therapistName,
+  Heading,
+  wide,
+}: {
+  groups: readonly RomGroup[]
+  audience: Audience
+  therapistName: (id: string) => string
+  Heading: SubHeading
+  wide: boolean
+}) {
   const movements = groups.flatMap((group) => {
     const trend = movementTrend(group.points)
-    return trend ? [{ group, title: romTitle(group, audience), trend }] : []
+    const who = [...new Set(group.points.map((point) => therapistName(point.therapistId)))].join(' and ')
+    return trend
+      ? [{ group, title: romTitle(group, audience), trend, by: METHOD[audience][group.method](who), ...course(trend, group.points.map((point) => point.degrees), 'visit', visitCount(group.points)) }]
+      : []
   })
   const Sub = Heading === 'h2' ? 'h3' : 'h4'
-  const method = (value: RomMethod) => METHOD[audience][value]
-  const methods = new Set(movements.map(({ group }) => group.method))
-  const shared = movements.length > 1 && methods.size === 1 ? method([...methods][0] as RomMethod) : null
+  const [only] = movements
+  const alone = movements.length === 1
+  const shared = !alone && new Set(movements.map(({ by }) => by)).size === 1
   return (
     <AnswerCard
       Heading={Heading}
       wide={wide}
-      title={movementHeadline(movements)}
-      detail={shared ? `${shared.charAt(0).toLocaleUpperCase()}${shared.slice(1)}` : undefined}
+      title={only && alone ? `${only.title}, ${only.went}` : movementHeadline(movements)}
+      detail={only && shared ? capital(only.by) : undefined}
       className="answer--movement"
     >
       <div className="movements" data-count={Math.min(3, movements.length)} data-shared={shared ? '' : undefined}>
-        {movements.map(({ group, title, trend }) => (
+        {movements.map(({ group, title, trend, by, went, aside }) => (
           <section key={group.key} aria-label={title}>
             {movements.length > 1 ? <Sub>{title}</Sub> : null}
             <MovementArc
@@ -151,7 +174,7 @@ export function MovementAnswer({ groups, audience, Heading, wide }: { groups: re
               first={trend.count > 1 ? trend.first.degrees : undefined}
               latest={trend.latest.degrees ?? 0}
               typical={group.typicalDegrees}
-              caption={shared ? changeAmount(trend) : `${changeAmount(trend)}, ${method(group.method)}`}
+              caption={sentences(alone ? aside : went, shared ? null : by)}
             />
           </section>
         ))}
@@ -165,24 +188,23 @@ export function MovementAnswer({ groups, audience, Heading, wide }: { groups: re
 export function StiffnessAnswer({
   group,
   items,
-  audience,
   therapistName,
   ...card
 }: {
   group: SideGroup
   items: readonly StiffnessAssessment[]
-  audience: Audience
   therapistName: (id: string) => string
   Heading: SubHeading
   wide: boolean
 }) {
   const trend = stiffnessTrend(items)
   if (!trend) return null
+  const { went, aside } = course(trend, items.map((item) => item.stiffness), 'visit', visitCount(items))
   return (
-    <AnswerCard {...card} title={headline(`${group.label} stiffness`, trend)} className="split">
+    <AnswerCard {...card} title={`${group.label} stiffness, ${went}`} className="split">
       <LevelBars
         label={`Stiffness by touch, ${lowerFirst(group.label)}`}
-        summary={audience === 'client' ? 'Felt by touch, 10 is very stiff' : 'By palpation, 10 is very stiff'}
+        summary={sentences(aside, `${nb('10 is')} very stiff`)}
         points={items.map((item) => ({ id: item.id, at: Date.parse(item.recordedAt), value: item.stiffness, who: therapistName(item.therapistId) }))}
         ends={['Supple', 'Very stiff']}
       />

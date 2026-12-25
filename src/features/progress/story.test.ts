@@ -3,6 +3,7 @@ import { thenNow, type AreaKey, type StiffnessAssessment, type TrendMeasure } fr
 import type { DayAfter, PainPoint } from './model'
 import {
   arrange,
+  course,
   dayAfterAnswer,
   entrySource,
   entryWhen,
@@ -13,6 +14,7 @@ import {
   rangeChoices,
   stiffnessFor,
   tracksHeadline,
+  visitCount,
   type AnswerKey,
 } from './story'
 
@@ -79,12 +81,44 @@ describe('the other answers', () => {
     expect(dayAfterAnswer(rows.slice(3))).toBeNull()
   })
 
-  it('names one movement and counts several', () => {
-    const turn = { title: 'Turning left', trend: trend('movement', 55, 52) }
-    const bend = { title: 'Bending forward', trend: trend('movement', 28, 55) }
-    expect(plain(movementHeadline([bend]))).toBe('Bending forward, up from 28° to 55°')
+  it('counts several movements', () => {
+    const turn = { trend: trend('movement', 55, 52) }
+    const bend = { trend: trend('movement', 28, 55) }
     expect(movementHeadline([bend, turn])).toBe('Further in 1 of 2 movements')
     expect(movementHeadline([turn, turn])).toBe('About the same in both movements')
+  })
+})
+
+describe('course', () => {
+  const went = (measure: TrendMeasure, ...values: number[]) => {
+    const said = course(trend(measure, ...values), values, measure === 'ease' ? 'rating' : 'visit')
+    return { went: plain(said.went), aside: said.aside && plain(said.aside) }
+  }
+
+  it('says how a change went, turns included, whichever way it goes', () => {
+    expect(went('stiffness', 8, 7, 6, 3)).toEqual({ went: 'down over 4 visits', aside: 'Step by step' })
+    expect(went('stiffness', 8, 7, 6, 5, 7, 5, 4, 3)).toEqual({ went: 'down over 8 visits', aside: 'One rise on the way' })
+    expect(went('stiffness', 4, 5, 6)).toEqual({ went: 'up over 3 visits', aside: 'Step by step' })
+    expect(went('movement', 28, 40, 35, 50, 45, 60)).toEqual({ went: 'further over 6 visits', aside: '2 dips on the way' })
+    expect(went('ease', 7, 5, 6, 3)).toEqual({ went: 'harder over 4 ratings', aside: 'One rise on the way' })
+  })
+
+  it('counts a turn that takes several entries, with a pause in it, once', () => {
+    expect(went('ease', 2, 5, 4, 4, 3, 8).aside).toBe('One dip on the way')
+  })
+
+  it('claims no way for no measurable change, but does not hide a detour', () => {
+    expect(went('stiffness', 7, 6, 7)).toEqual({ went: 'about the same at all 3 visits', aside: 'Between 6 and 7' })
+    expect(went('stiffness', 7, 7)).toEqual({ went: 'about the same at both visits', aside: '7 each time' })
+    expect(went('movement', 55, 52)).toEqual({ went: 'about the same at both visits', aside: 'Between 52° and 55°' })
+    expect(went('stiffness', 5, 8, 5)).toEqual({ went: 'back near where it began', aside: 'Between 5 and 8 over 3 visits' })
+  })
+
+  it('makes no story of one or two entries, and counts visits, not measurements', () => {
+    expect(went('stiffness', 5)).toEqual({ went: 'recorded once', aside: null })
+    expect(went('stiffness', 8, 5)).toEqual({ went: 'down over 2 visits', aside: null })
+    expect(course(trend('stiffness', 8, 5), [8, 5], 'visit', 1).went).toBe('down within one visit')
+    expect(visitCount([{ recordedAt: '2026-11-02T09:00:00Z' }, { recordedAt: '2026-11-02T10:10:00Z' }, { recordedAt: '2026-11-09T09:00:00Z' }])).toBe(2)
   })
 })
 

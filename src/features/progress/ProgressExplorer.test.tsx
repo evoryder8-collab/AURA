@@ -120,7 +120,7 @@ describe('ProgressExplorer', () => {
 
   it('has a table for every other chart too', () => {
     show(mira, 'client')
-    for (const name of ['The day after each visit', /^“Turn to look behind the car.*ease out of 10$/, /^Turning your head to the left, goniometer/, /^Left shoulder, stiffness out of 10/]) {
+    for (const name of ['The day after each visit', /^“Turn to look behind the car.*ease out of 10$/, /^Turning your head to the left, measured/, /^Left shoulder, stiffness out of 10/]) {
       expect(rowsOf(name).length).toBeGreaterThan(1)
     }
   })
@@ -133,8 +133,8 @@ describe('ProgressExplorer', () => {
     show(mira, 'therapist')
     const [goniometer, estimate, ...more] = screen.getAllByRole('region', { name: 'Left neck rotation' }) as [HTMLElement, HTMLElement]
     expect(more).toHaveLength(0)
-    expect(within(goniometer).getByRole('img')).toHaveAccessibleName(/52 degrees.*goniometer/)
-    expect(within(estimate).getByRole('img')).toHaveAccessibleName(/70 degrees.*visual estimate/)
+    expect(within(goniometer).getByRole('img')).toHaveAccessibleName(/52 degrees.*goniometer/i)
+    expect(within(estimate).getByRole('img')).toHaveAccessibleName(/70 degrees.*visual estimate/i)
     // One estimate is not a change: it gets no "first" beside it.
     expect(within(estimate).getByRole('img')).not.toHaveAccessibleName(/first/)
     expect(rowsOf('Left neck rotation, visual estimate')).toHaveLength(1)
@@ -146,6 +146,21 @@ describe('ProgressExplorer', () => {
     client.unmount()
     show(noa, 'therapist')
     expect(screen.getByRole('region', { name: 'Forward bend' })).toBeInTheDocument()
+  })
+
+  it('tells the client who measured, and the therapist also with what', () => {
+    const client = show(noa, 'client')
+    expect(screen.getByRole('region', { name: 'Bending forward' })).toHaveTextContent(/Measured by Pratana/)
+    expect(client.container.textContent).not.toMatch(/goniometer|palpation/i)
+    client.unmount()
+    show(noa, 'therapist')
+    expect(screen.getByRole('region', { name: 'Forward bend' })).toHaveTextContent(/Goniometer, by Pratana/)
+  })
+
+  it('says in each card how the measure went, not the overview’s numbers again', () => {
+    show(noa, 'client')
+    expect(screen.getByRole('heading', { name: /^Lower back stiffness, down over \d+\svisits$/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /^Bending forward, further over \d+\svisits$/ })).toBeInTheDocument()
   })
 
   it('uses the client’s name, spelled as a name, for their therapist', () => {

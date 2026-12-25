@@ -42,6 +42,7 @@
   font-size: 17px;
   line-height: 1.35;
   color: var(--text-soft);
+  text-wrap: pretty;
 }
 
 .headline__part {
@@ -50,29 +51,33 @@
 
 /* On a phone the figure is a close-up of the area, melting into the card. */
 .journey-hero__figure {
+  --zoom: 1.9;
+  /* Where the figure begins: above the card when the area is low on the body. As much as that hides, it fades in. */
+  --top: clamp(100% - 100% * var(--zoom), 46% - var(--focus) * var(--zoom) * 100%, 0%);
+  --melt: min(32%, var(--top) * -2);
+  --soft: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.3) calc(var(--melt) * 0.5), #000 var(--melt), #000 70%, transparent);
   grid-area: figure;
   position: relative;
   min-height: 164px;
   margin: calc(var(--s-5) * -1) calc(var(--s-4) * -1) calc(var(--s-4) * -1) 0;
-  -webkit-mask: linear-gradient(180deg, transparent, #000 16%, #000 70%, transparent), linear-gradient(90deg, transparent, #000 24%);
-  mask: linear-gradient(180deg, transparent, #000 16%, #000 70%, transparent), linear-gradient(90deg, transparent, #000 24%);
+  -webkit-mask: var(--soft), linear-gradient(90deg, transparent, #000 24%);
+  mask: var(--soft), linear-gradient(90deg, transparent, #000 24%);
   -webkit-mask-composite: source-in;
   mask-composite: intersect;
 }
 
 /* Nothing to look at closely yet: the whole figure. */
-.journey-hero--quiet .journey-hero__figure .body-stage {
+.journey-hero--quiet .journey-hero__figure {
   --zoom: 1;
 }
 
 .journey-hero__figure .body-stage {
-  --zoom: 1.9;
   position: absolute;
   left: -40%;
   width: 180%;
   height: calc(100% * var(--zoom));
   min-height: 0;
-  top: clamp(100% - 100% * var(--zoom), 46% - var(--focus) * var(--zoom) * 100%, 0%);
+  top: var(--top);
 }
 
 .journey-hero__bar {
@@ -279,6 +284,7 @@
   min-height: 2.7em;
   margin: 0;
   font-size: 15px;
+  text-wrap: pretty;
 }
 
 .split > .chart > .chart__reading[data-active] strong {
@@ -386,6 +392,7 @@
 
 .movements .movement__caption {
   font-size: 15px;
+  text-wrap: pretty;
 }
 
 /* Two side by side on a phone: "First" and "Typical" already say what a second line of words would. */
@@ -600,13 +607,13 @@
   }
 
   .journey-hero__figure {
+    --zoom: 1;
     margin: calc(var(--s-6) * -1) 0 calc(var(--s-6) * -1) calc(var(--s-6) * -1);
     -webkit-mask-image: none;
     mask-image: none;
   }
 
   .journey-hero__figure .body-stage {
-    --zoom: 1;
     left: 0;
     width: 100%;
   }
@@ -767,6 +774,7 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 60%);
     grid-template-rows: 1fr auto;
     gap: var(--s-2) var(--s-6);
+    min-height: 300px;
   }
 
   .movements:not([data-count='3']) .movement svg {

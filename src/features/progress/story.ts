@@ -4,6 +4,8 @@
  */
 import {
   areaKeyLabel,
+  CHANGE_PERCENT,
+  CHANGE_POINTS,
   changePhrase,
   getRegion,
   OBSERVATION_SOURCE_LABEL,
@@ -12,6 +14,7 @@ import {
   type AreaKey,
   type StiffnessAssessment,
   type ThenNow,
+  type TrendMeasure,
 } from '@/domain/care'
 import { practiceDayStart } from '@/lib/dates/practice'
 import { daysBetween, fmtDate, fmtDay, fmtTime } from '@/lib/formatting/time'
@@ -84,6 +87,51 @@ export function painAnswer(label: string, points: readonly PainPoint[]): Answer 
   return { headline: headline(label, trend), detail }
 }
 
+export const capital = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1)
+
+/** Which way a measure went, in the word people use for it. */
+const WAY: Record<TrendMeasure, { readonly lower: string; readonly higher: string }> = {
+  pain: { lower: 'down', higher: 'up' },
+  stiffness: { lower: 'down', higher: 'up' },
+  movement: { lower: 'less far', higher: 'further' },
+  ease: { lower: 'harder', higher: 'easier' },
+}
+
+/**
+ * How a measure went from the first to the latest, which the numbers side by side cannot say: "down over 8 visits"
+ * and "One rise on the way". `values` are the numbers as they are shown, oldest first.
+ */
+export function course(trend: ThenNow, values: readonly number[], noun: 'visit' | 'rating', times = values.length): { readonly went: string; readonly aside: string | null } {
+  if (trend.count === 1) return { went: noun === 'visit' ? 'recorded once' : 'rated once', aside: null }
+  const count = nb(`${times} ${noun}s`)
+  const every = times === 1 ? `within one ${noun}` : `at ${times === 2 ? `both ${noun}s` : `all ${count}`}`
+  if (trend.direction === 'same') {
+    const [low, high] = [Math.min(...values), Math.max(...values)].map((value) => `${value}${trend.measure === 'movement' ? '°' : ''}`)
+    const range = nb(`${low} and ${high}`)
+    const steady = trend.highest - trend.lowest < (trend.measure === 'movement' ? CHANGE_PERCENT : CHANGE_POINTS)
+    return steady
+      ? { went: `about the same ${every}`, aside: low === high ? `${low} each time` : `Between ${range}` }
+      : { went: 'back near where it began', aside: `Between ${range} over ${count}` }
+  }
+  // A turn is a stretch the other way, however many entries it takes.
+  const against = trend.direction === 'lower' ? 1 : -1
+  let turns = 0
+  let turned = false
+  values.slice(1).forEach((value, index) => {
+    const step = Math.sign(value - (values[index] ?? value)) * against
+    if (step > 0 && !turned) turns += 1
+    if (step !== 0) turned = step > 0
+  })
+  const turn = trend.direction === 'lower' ? 'rise' : 'dip'
+  return {
+    went: `${WAY[trend.measure][trend.direction]} ${times === 1 ? every : `over ${count}`}`,
+    aside: turns === 1 ? `One ${turn} on the way` : turns > 1 ? `${turns} ${turn}s on the way` : values.length > 2 ? 'Step by step' : null,
+  }
+}
+
+/** How many days hold these records: one visit can measure the same thing twice. */
+export const visitCount = (items: ReadonlyArray<{ readonly recordedAt: string }>) => new Set(items.map((item) => practiceDayStart(Date.parse(item.recordedAt)))).size
+
 const WORDS = { better: 'Better', same: 'About the same', worse: 'Worse' } as const
 const all = (count: number) => (count === 2 ? 'both' : `all ${['three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][count - 3] ?? count}`)
 
@@ -117,14 +165,12 @@ export function dayAfterAnswer(rows: readonly DayAfter[]): Answer | null {
   ].join(', ')
   return {
     headline: `${WORDS[lead.way]} the next day after ${lead.count < total ? `${lead.count} of ${total} visits` : total === 1 ? 'the visit' : `${all(total)} visits`}`,
-    detail: others ? `${others.charAt(0).toLocaleUpperCase()}${others.slice(1)}` : 'Every visit has a reply',
+    detail: others ? capital(others) : 'Every visit has a reply',
   }
 }
 
-/** "Further in 1 of 2 movements" over several, the movement itself when there is one. */
-export function movementHeadline(movements: ReadonlyArray<{ readonly title: string; readonly trend: ThenNow }>): string {
-  const [only] = movements
-  if (only && movements.length === 1) return headline(only.title, only.trend)
+/** "Further in 1 of 2 movements", for several at once. */
+export function movementHeadline(movements: ReadonlyArray<{ readonly trend: ThenNow }>): string {
   const further = movements.filter(({ trend }) => trend.polarity === 'better').length
   const less = movements.filter(({ trend }) => trend.polarity === 'worse').length
   const of = (count: number) => (count === movements.length ? `${all(count)} movements` : `${count} of ${movements.length} movements`)

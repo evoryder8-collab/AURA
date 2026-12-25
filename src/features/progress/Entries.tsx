@@ -73,7 +73,7 @@ export function Entries({
       {movements.map((group) => (
         <Table
           key={group.key}
-          caption={`${romTitle(group, audience)}, ${ROM_METHOD_LABEL[group.method].toLocaleLowerCase()}`}
+          caption={`${romTitle(group, audience)}, ${audience === 'client' ? (group.method === 'goniometer' ? 'measured' : 'estimated by eye') : ROM_METHOD_LABEL[group.method].toLocaleLowerCase()}`}
           head={['When', 'Degrees', 'Measured by']}
           rows={group.points.map((item) => [when(item.at), `${item.degrees}°`, therapistName(item.therapistId)])}
         />
@@ -81,7 +81,7 @@ export function Entries({
       {stiffness.map(({ group, items }) => (
         <Table
           key={group.key}
-          caption={`${group.label}, stiffness out of 10`}
+          caption={`${group.label}, stiffness out of 10, felt by touch`}
           head={['When', 'Stiffness', 'Recorded by']}
           rows={items.map((item) => [when(Date.parse(item.recordedAt)), outOf10(item.stiffness), therapistName(item.therapistId)])}
         />

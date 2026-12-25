@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AnimatedNumber, CometTracks, DayRibbon, IndexArc, JourneyCurve, LevelBars, MinutesGift, MovementArc, ResponseStrip, Spark } from '.'
+import { AnimatedNumber, CometField, CometTracks, DayRibbon, IndexArc, JourneyCurve, LevelBars, MinutesGift, MovementArc, ResponseStrip, Spark } from '.'
+import { daySpan } from './day-span'
 import { useReveal } from './motion'
 
 const DAY = 86_400_000
@@ -167,6 +168,48 @@ describe('the smaller charts', () => {
     expect(buttons.map((button) => button.querySelector('strong')?.textContent)).toEqual(['Mira Fictional', 'Theodora Vandenberghe'])
     fireEvent.click(buttons[1]!)
     expect(onSelect).toHaveBeenCalledWith('late')
+  })
+
+  it('shows where it hurts beside each visit, with the score in words for a screen reader', () => {
+    render(
+      <DayRibbon
+        label="Today"
+        now={START}
+        bookings={[
+          { id: 'a', start: START, minutes: 90, name: 'Mira Fictional', state: 'next', detail: 'Left shoulder', pain: 5 },
+          { id: 'b', start: START + 3 * 3_600_000, minutes: 60, name: 'Jo Fictional', state: 'later', detail: 'First visit' },
+        ]}
+      />,
+    )
+    const day = within(screen.getByRole('group', { name: 'Today' }))
+    expect(day.getByText('Left shoulder')).toBeInTheDocument()
+    expect(day.getByText(/5 out of 10/)).toBeInTheDocument()
+    expect(day.getByText('First visit')).toBeInTheDocument()
+    expect(day.getAllByText(/out of 10/)).toHaveLength(1)
+  })
+
+  it('spans the visits and the present, never the whole ribbon for one short visit', () => {
+    const HOUR = 3_600_000
+    const visit = (start: number) => ({ id: 'a', start, minutes: 60, name: 'Mira', state: 'later' as const })
+    // A present close to the day joins it; a distant one does not stretch it.
+    expect(daySpan([visit(START), visit(START + 6 * HOUR)], START - 50 * 60_000)[0]).toBe(START - HOUR)
+    expect(daySpan([visit(START), visit(START + 6 * HOUR)], START - 9 * HOUR)).toEqual([START, START + 7 * HOUR])
+    const [open, close] = daySpan([visit(START)], START)
+    expect(close - open).toBe(6 * HOUR)
+    expect(open).toBeLessThanOrEqual(START)
+  })
+
+  it('draws every person in the field once, and only the sentence is spoken', () => {
+    const { container } = render(
+      <CometField
+        label="1 client lower, 1 higher."
+        groups={[[{ id: 'a', name: 'Ada', first: 7, latest: 2 }], [], [{ id: 'b', name: 'Bo', first: 4, latest: 6 }]]}
+      />,
+    )
+    expect(screen.getByRole('img', { name: '1 client lower, 1 higher.' })).toBeInTheDocument()
+    expect(container.querySelectorAll('.field__one')).toHaveLength(2)
+    expect(container.querySelectorAll('.field__group')).toHaveLength(2)
+    expect(container.querySelectorAll('[data-rising]')).toHaveLength(1)
   })
 
   it('adds up gifted minutes and leaves out visits without any', () => {

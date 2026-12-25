@@ -38,17 +38,80 @@
   border-radius: 22px;
 }
 
+/* With a line about each visit: name and hour on top, where it hurts at the foot. */
+.day--tall .day__ribbon {
+  height: 156px;
+  border-radius: 26px;
+}
+
+.day--tall .day__block {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto 1fr;
+  align-content: stretch;
+  gap: 2px 8px;
+  padding: 14px 13px;
+  border-radius: 24px;
+}
+
+.day--tall .day__block > strong,
+.day--tall .day__block > .day__detail {
+  grid-column: 1 / -1;
+}
+
+.day--tall .day__block .day__at {
+  grid-area: 2 / 1;
+  font-size: 15px;
+}
+
+.day--tall .day__block .day__detail {
+  grid-row: 3;
+  align-self: end;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.day--tall .day__block .day__pain {
+  grid-area: 2 / 2;
+  align-self: start;
+}
+
+.day--narrow .day__ribbon {
+  height: 128px;
+}
+
+.day--narrow .day__block .day__pain {
+  grid-area: 3 / 1;
+  align-self: end;
+  justify-self: start;
+}
+
 .day__block strong {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
+  line-height: 1.14;
   letter-spacing: -0.015em;
 }
 
-.day__block span:not(.visually-hidden) {
+.day__at,
+.day__block .day__detail {
   color: var(--text-soft);
 }
 
-.day__block[data-state='done'] {
+/* The latest score in dark ink on its own heat. */
+.day__pain {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  border-radius: 10px;
+  background: var(--heat);
+  color: #160f2b;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.day__block:is([data-state='done'], [data-state='past']) {
   --light: rgba(196, 208, 255, 0.13);
 }
 
@@ -57,8 +120,8 @@
   color: #071329;
 }
 
-.day__block[data-state='now'] span:not(.visually-hidden) {
-  color: rgba(7, 19, 41, 0.82);
+.day__block[data-state='now'] :is(.day__at, .day__detail) {
+  color: rgba(7, 19, 41, 0.86);
 }
 
 .day__block[data-state='next'] {
@@ -139,22 +202,33 @@ button.day__block:active {
   letter-spacing: -0.015em;
 }
 
-.day__row span {
+.day__row > span {
   grid-column: 2;
   color: var(--text-dim);
 }
 
-.day__row em {
-  grid-area: 1 / 3 / 3 / 4;
+.day__row > .day__detail {
+  color: var(--text-soft);
+}
+
+.day__row > .day__end {
+  grid-area: 1 / 3 / 4 / 4;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.day__end em {
   font-style: normal;
-  font-weight: 600;
+  font-weight: 650;
   color: var(--text-soft);
 }
 
 .day__row i {
-  grid-area: 1 / 1 / 3 / 2;
+  grid-area: 1 / 1 / 4 / 2;
+  align-self: stretch;
   width: 12px;
-  height: 32px;
+  min-height: 32px;
   border-radius: 6px;
   background: rgba(150, 166, 235, 0.4);
 }
@@ -167,10 +241,10 @@ button.day__block:active {
   background: linear-gradient(#6fa8ff, #9686ff);
 }
 
-.day__row[data-state='done'] {
+.day__row:is([data-state='done'], [data-state='past']) {
   color: var(--text-dim);
 }
 
-.day__row[data-state='done'] i {
+.day__row:is([data-state='done'], [data-state='past']) i {
   background: rgba(196, 208, 255, 0.16);
 }

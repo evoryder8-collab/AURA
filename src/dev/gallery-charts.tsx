@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Card } from '@/components/design-system/Card'
 import {
+  CometField,
   CometTracks,
   DayRibbon,
   IndexArc,
@@ -13,7 +14,7 @@ import {
   Spark,
 } from '@/components/charts'
 import { At, Section } from './gallery-frame'
-import { DAY, GIFT, JOURNEYS, MOVES, NOW, RESPONSES, ROWS, STIFFNESS, STORY } from './gallery-data'
+import { DAY, FIELD, GIFT, JOURNEYS, MOVES, NOW, RESPONSES, ROWS, STIFFNESS, STORY } from './gallery-data'
 
 export function Journeys() {
   const [playing, setPlaying] = useState(false)
@@ -116,8 +117,19 @@ export function SmallCharts() {
         <At id="day-wide">
           <DayRibbon label="Today" bookings={DAY} now={DAY[1]!.start + 25 * 60_000} onSelect={() => undefined} />
         </At>
+        <At id="day-tall">
+          <DayRibbon label="Today" bookings={DAY.slice(0, 4).map((item, index) => ({ ...item, detail: ['Lower back', 'Left shoulder', 'First visit', 'Neck'][index], pain: [2, 5, undefined, 1][index] }))} now={DAY[1]!.start + 25 * 60_000} onSelect={() => undefined} />
+        </At>
         <At id="day-phone" width={288}>
           <DayRibbon label="Today" bookings={DAY} now={DAY[1]!.start + 25 * 60_000} onSelect={() => undefined} />
+        </At>
+      </Section>
+      <Section id="field" title="CometField">
+        <At id="field-wide">
+          <CometField label="5 lower, 1 about the same, 1 higher" groups={FIELD} />
+        </At>
+        <At id="field-phone" width={288}>
+          <CometField label="5 lower, 1 about the same, 1 higher" groups={FIELD} />
         </At>
       </Section>
       <Section id="gift" title="MinutesGift">

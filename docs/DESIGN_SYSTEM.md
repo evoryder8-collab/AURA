@@ -54,11 +54,14 @@ Plain props in, no store access and no domain rules: the screen passes values fr
 | How did one 0 to 10 measure change by visit? | `LevelBars` | `label`, `points` (`id, at, value, who?`), `ends`, `max?`, `format?` |
 | The shape of a series, in a row or a card | `Spark` | `label`, `points` (`at, value`), `from?`, `to?` |
 | One index from 0 to 100 | `IndexArc` | `label`, `value`, `first?`, `caption?` |
-| What does today look like? | `DayRibbon` | `label`, `bookings` (`id, start, minutes, name, state`), `now`, `onSelect?` |
+| What does today look like? | `DayRibbon` | `label`, `bookings` (`id, start, minutes, name, state, detail?, pain?`), `now`, `onSelect?` |
+| How is a whole practice doing? | `CometField` | `label`, `groups` (lists of `id, name, first, latest`) |
 | How much extra care was given? | `MinutesGift` | `parts` (`id, name, minutes, portrait?, detail?`), `unit?` |
 
 - In `CometTracks`, `place` runs from 0 to 1 and 1 is always better, so turn pain and stiffness around (`1 - value / 10`). Pain rows take `tone: 'pain'`. Take the words in `change` from `changeAmount()`.
 - `JourneyCurve` prints its first and latest score by itself, so the heading above says what they mean ("Down from 7 to 2", from `changePhrase()`). With one entry it becomes a small composition without a plot, with none a sentence. `cursor` and `onCursor` keep a body map or a list on the same moment.
+- `DayRibbon` stands tall when there is room and any booking has a `detail` or a `pain`.
+- `CometField` is one still picture with one spoken `label`: put the same people in a list under it.
 - To run it again, put `ReplayButton` (`playing`, `onToggle`, `label?`) beside the heading and pass `playing` and `onPlayEnd`. Never a full-width bar.
 - `AnimatedNumber` counts to a value. `useReveal` gives your own drawing the same entrance: it returns `ref`, `phase` (`waiting`, `running`, `done`) and `progress`.
 - Every chart has a spoken name and summary. Those with several values are one tab stop: arrow keys, Home and End move the reading, Escape puts it down, and finger or pointer do the same.

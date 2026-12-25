@@ -56,12 +56,12 @@ export function DayRibbon({
   const Block = onSelect ? 'button' : 'div'
   const action = (item: DayBooking) => (onSelect ? { type: 'button' as const, onClick: () => onSelect(item.id) } : {})
   return (
-    <div className={clsx('chart day', roomy && 'day--roomy', className)} data-phase={phase} role="group" aria-label={label}>
-      <div ref={ref} className="day__ribbon">
+    <div className={clsx('chart day-ribbon', roomy && 'day-ribbon--roomy', className)} data-phase={phase} role="group" aria-label={label}>
+      <div ref={ref} className="day-ribbon__bar">
         {sorted.map((item, index) => {
           const style = { left: `${share(item.start) * 100}%`, width: `${(item.minutes * 60_000 * 100) / (close - open)}%`, '--i': index } as CSSProperties
           return roomy ? (
-            <Block key={item.id} className="day__block" data-state={item.state} style={style} {...action(item)}>
+            <Block key={item.id} className="day-ribbon__block" data-state={item.state} style={style} {...action(item)}>
               <strong>{item.name}</strong>
               <span className="num" aria-hidden="true">
                 {fmtTime(item.start)}
@@ -71,12 +71,12 @@ export function DayRibbon({
               </span>
             </Block>
           ) : (
-            <span key={item.id} className="day__block" data-state={item.state} style={style} aria-hidden="true" />
+            <span key={item.id} className="day-ribbon__block" data-state={item.state} style={style} aria-hidden="true" />
           )
         })}
-        {present ? <span className="day__now" style={{ left: `${share(now) * 100}%` }} aria-hidden="true" /> : null}
+        {present ? <span className="day-ribbon__now" style={{ left: `${share(now) * 100}%` }} aria-hidden="true" /> : null}
       </div>
-      <div className="day__hours" aria-hidden="true">
+      <div className="day-ribbon__hours" aria-hidden="true">
         {ticks.map((tick) => (
           <span key={tick.key} className="chart__date num" style={{ left: tick.left }}>
             {tick.text}
@@ -84,10 +84,10 @@ export function DayRibbon({
         ))}
       </div>
       {roomy ? null : (
-        <ul className="day__list">
+        <ul className="day-ribbon__list">
           {sorted.map((item) => (
             <li key={item.id}>
-              <Block className="day__row" data-state={item.state} {...action(item)}>
+              <Block className="day-ribbon__row" data-state={item.state} {...action(item)}>
                 <i aria-hidden="true" />
                 <strong>{item.name}</strong>
                 <span className="num">{hoursOf(item)}</span>

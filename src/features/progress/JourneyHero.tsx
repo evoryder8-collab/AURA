@@ -176,7 +176,7 @@ function Areas({ stories, chosen, onChoose }: { stories: readonly Story[]; chose
   return (
     <div className="journey-hero__areas" role="group" aria-label="Body area">
       {stories.map(({ key, label, latest }) => (
-        <button key={key} type="button" className="area-chip" aria-pressed={key === chosen} aria-label={`${label}, latest ${latest.pain} out of 10`} onClick={() => onChoose(key)}>
+        <button key={key} type="button" className="journey-area" aria-pressed={key === chosen} aria-label={`${label}, latest ${latest.pain} out of 10`} onClick={() => onChoose(key)}>
           {label}
           <b style={{ background: painColor(latest.pain) }}>{latest.pain}</b>
         </button>

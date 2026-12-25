@@ -213,13 +213,15 @@ export function ArrivalPage() {
             <>
               <div className="arrival__head">
                 <h2 className="title-md">What you told us last</h2>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setDecisions(Object.fromEntries(review.map((point) => [point.area, { kind: 'confirm' } as Decision])))}
-                >
-                  All still accurate
-                </Button>
+                {review.length > 1 ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setDecisions(Object.fromEntries(review.map((point) => [point.area, { kind: 'confirm' } as Decision])))}
+                  >
+                    All still accurate
+                  </Button>
+                ) : null}
               </div>
               {review.map((point) => {
                 const decision = decisions[point.area]

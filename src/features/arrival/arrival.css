@@ -111,7 +111,7 @@
 
 .arrival-card__choices {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(max-content, 1fr) 1fr;
   gap: var(--s-2);
 }
 

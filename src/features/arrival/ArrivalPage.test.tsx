@@ -71,6 +71,26 @@ describe('arrival intake', () => {
     expect(screen.getByRole('button', { name: 'Back to Today' })).toBeInTheDocument()
   })
 
+  it('offers to confirm everything at once only when there is more than one area', async () => {
+    const user = userEvent.setup()
+    const show = () =>
+      renderPage(<ArrivalPage />, {
+        path: '/client/arrival/:appointmentId',
+        url: `/client/arrival/${appointmentId}`,
+        auth: demoAuth('client', mira),
+      })
+    const { unmount } = show()
+    expect(screen.getAllByRole('button', { name: /still accurate/i })).toHaveLength(1)
+    unmount()
+
+    useDemoStore.getState().logObservation({ clientId: mira, source: 'home', selections: [{ region: 'calf', side: 'right', pain: 3 }] })
+    show()
+    await user.click(screen.getByRole('button', { name: 'All still accurate' }))
+    for (const button of screen.getAllByRole('button', { name: 'Still accurate' })) expect(button).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'I’m ready' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Thank you, Mira')
+  })
+
   it('asks for a decision on every recorded area before continuing', async () => {
     const user = userEvent.setup()
     renderPage(<ArrivalPage />, {

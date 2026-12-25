@@ -196,7 +196,7 @@ describe('report and cross-screen audit', () => {
       url: '/client/arrival/appointment-noa-today',
       auth: demoAuth('client', NOA),
     })
-    await user.click(screen.getByRole('button', { name: 'All still accurate' }))
+    await user.click(screen.getByRole('button', { name: 'Still accurate' }))
     await user.type(screen.getByRole('textbox', { name: /Anything else for Pratana/ }), 'Left knee clicks on the stairs')
     await user.click(screen.getByRole('button', { name: 'I’m ready' }))
     expect(screen.getByRole('status')).toHaveTextContent('Thank you, Noa')

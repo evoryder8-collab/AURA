@@ -21,7 +21,11 @@ POSE = {
     "female": dict(arm=13.5, forearm=15.5, hand=8.0, thigh=2.6, shin=2.0),
     "male": dict(arm=15.0, forearm=13.5, hand=7.0, thigh=4.2, shin=3.2),
 }
-FINGER_GATHER = 0.7       # 0 = the source's splayed fingers, 1 = parallel to the middle finger
+# The vertex at each left fingertip and how many rings of vertices lie between it and the web (ids and rings are the same in both figures).
+FINGERS = {"thumb": (9923, 9), "index": (9659, 12), "middle": (9647, 11), "ring": (9641, 11), "little": (9632, 10)}
+# A hand that hangs loose: how far each finger bone bends from the line of the hand towards the palm, and leans to the thumb's side (degrees).
+CURL = {"index": (9, 27, 37, 1), "middle": (12, 32, 43, 0), "ring": (16, 38, 50, -1), "little": (20, 43, 55, -3)}
+THUMB = [(0.80, 0.48, 0.32), (0.96, 0.12, 0.22), (0.98, -0.02, 0.18)]     # its bones: along the hand, to the thumb's side, to the palm
 # The loop of base vertices just inside the visible lid margin of the left eye (ids are the same in both figures).
 # Every face touching it, and the eye socket it cuts off, is removed; the rims left behind are closed.
 LID_LOOP = [7941, 6715, 6708, 7287, 6712, 6709, 6710, 6711, 7627, 6713, 7902, 6707, 7892, 6706, 7291, 6705, 6704, 7289, 6686, 6687]
@@ -81,6 +85,62 @@ def joints(co, figure):
     out["shoulder"][1] = cross_section(sym, g["shoulder"] + [0.03, 0, -0.05], arm, 0.09)[1]
     out["hip"][1] = 0.6 * co[(np.abs(co[:, 2] - g["hip"][2]) < 0.01)][:, 1].mean()
     return out
+
+
+def finger_bones(co, edges, wrist, tips):
+    """The left hand's finger bones along the middle of each finger, as (name, head, tail, parent), and each vertex's share of
+    them; the rest of a vertex stays with the hand."""
+    beside = [[] for _ in co]
+    for a, b in edges:
+        beside[a].append(b)
+        beside[b].append(a)
+    bones, lines, along, own = [], [], [], []
+    for (finger, (_, rings)), tip in zip(FINGERS.items(), tips):
+        seen, ring, line, levels = {tip}, {tip}, [co[tip]], [[tip]]
+        for _ in range(rings):
+            ring = {n for v in ring for n in beside[v]} - seen
+            seen |= ring
+            line.append(co[list(ring)].mean(0))
+            levels.append(list(ring))
+        root = line[-1] + (0.7 if finger == "thumb" else 0.25) * (wrist - line[-1])      # the joint lies inside the palm
+        line = np.array([root, *line[::-1]])
+        way = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
+        first = way[1] / way[-1]
+        cuts = np.array([0, first, first + 0.54 * (1 - first), 1] if finger == "thumb" else [0, 0.47, 0.75, 1]) * way[-1]
+        at = [np.array([np.interp(c, way, line[:, k]) for k in range(3)]) for c in cuts]
+        bones += [(f"{finger}{i + 1}", at[i], at[i + 1], f"{finger}{i}" if i else "hand") for i in range(3)]
+        # Every vertex: how far along the finger it lies and how far beside it; on the finger its ring tells.
+        axis = (line[1] - root) / way[1]
+        run = (co - root) @ axis
+        lines.append(np.linalg.norm(co - root - np.clip(run, 0, way[1])[:, None] * axis, axis=1))
+        for level, vertices in zip(way[::-1], levels):
+            run[vertices] = level
+        along.append((run, cuts))
+        own.append(np.isin(np.arange(len(co)), list(seen)))
+    ease = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))  # noqa: E731
+    own, near = np.array(own), np.exp(-np.array(lines) / 0.0035)
+    near[0] *= 0.4                                             # the web belongs to the finger before the thumb
+    belongs = np.where(own.any(0), own, near / np.maximum(near.sum(0), 1e-12))
+    shares = []
+    for finger, (run, cuts), part, line in zip(FINGERS, along, belongs, lines):
+        part = part * ease(-0.012, 0.016, run) * np.where(part == 1, 1, 1 - ease(0.016, 0.034, line))
+        second, third = (ease(c - 0.007, c + 0.007, run) for c in cuts[1:3])
+        shares += [part * (1 - second), part * second * (1 - third), part * second * third]
+    return bones, np.stack(shares, 1)
+
+
+def add_fingers(W, bones, base, edges, wrist):
+    """Hands the fingers' share of each hand's weight to bones of their own."""
+    names, bones = [b[0] for b in bones], list(bones)
+    for s, m in (("L", 1.0), ("R", -1.0)):
+        flip = np.array([m, 1, 1])
+        tips = [int(np.linalg.norm(base * flip - base[tip], axis=1).argmin()) for tip, _ in FINGERS.values()]
+        found, share = finger_bones(base * flip, edges, wrist, tips)
+        hand = W[:, names.index(f"hand.{s}")].copy()
+        W = np.column_stack([W, share * hand[:, None]])
+        W[:, names.index(f"hand.{s}")] = hand * (1 - share.sum(1))
+        bones += [(f"{n}.{s}", h * flip, t * flip, f"{p}.{s}") for n, h, t, p in found]
+    return W, bones
 
 
 def skeleton(j):
@@ -154,9 +214,10 @@ def neighbour_mean(values, edges, n):
 
 
 def pose(V, W, bones, j, figure):
-    """Linear blend skinning down to the job pose; every rotation is small, so shoulders and armpits stay clean."""
+    """Linear blend skinning down to the job pose; rotations are small, so shoulders and armpits stay clean."""
     P = POSE[figure]
     names = [b[0] for b in bones]
+    heads = {b[0]: b[1] for b in bones}
     G = {None: (np.eye(3), np.zeros(3))}
 
     def place(name, parent, pivot, R):
@@ -169,17 +230,35 @@ def pose(V, W, bones, j, figure):
         a = math.radians(deg)
         return rot_between(flat, np.array([side * math.sin(a), 0, -math.cos(a)]))
 
+    def loose(finger, joint, side, along):
+        """Where a finger bone points in a hand that hangs loose; `along` is the line of the hand."""
+        lean = G[f"hand.{side}"][0] @ (heads[f"index1.{side}"] - heads[f"little1.{side}"])
+        lean -= (lean @ along) * along
+        lean /= np.linalg.norm(lean)
+        palm = np.cross(along, lean) * (1 if side == "L" else -1)
+        if finger == "thumb":
+            a, l, p = THUMB[joint]
+        else:
+            bend, aside = np.radians(CURL[finger][joint]), np.radians(CURL[finger][3])
+            a, l, p = np.cos(bend) * np.cos(aside), np.cos(bend) * np.sin(aside), np.sin(bend)
+        return a * along + l * lean + p * palm
+
+    along = None
     for name, head, tail, parent in bones:
         Rp, tp = G[parent]
         cur = Rp @ (tail - head)
         side = 1.0 if name.endswith(".L") else -1.0
         kind = name.split(".")[0]
         R = np.eye(3)
+        if kind[:-1] in FINGERS:
+            R = rot_between(cur, loose(kind[:-1], int(kind[-1]) - 1, name[-1], along))
         if kind in ("arm", "forearm", "hand", "thigh", "shin"):
             R = toward(side, P[kind], cur)
         elif kind == "foot":
             R = Rp.T       # soles stay flat on the floor
         place(name, parent, np.asarray(head, float), R)
+        if kind == "hand":
+            along = R @ cur / np.linalg.norm(cur)
     out = np.zeros_like(V)
     for i, n in enumerate(names):
         w = W[:, i:i + 1]
@@ -190,19 +269,6 @@ def pose(V, W, bones, j, figure):
              dict(shoulder="clavicle", elbow="forearm", wrist="hand", knuckle="hand", hip="thigh", knee="shin", ankle="foot").items()}
     posed.update(chest=j["chest"], waist=j["waist"], neck=j["neck"])
     return out, posed
-
-
-def gather_fingers(V, hand, j_wrist, j_knuckle):
-    """Brings the splayed fingers of the figure's left hand together: a shear across the palm that grows towards the tips."""
-    axis = (j_knuckle - j_wrist) / np.linalg.norm(j_knuckle - j_wrist)
-    across = np.array([0.0, 1.0, 0.0]) - axis[1] * axis
-    across /= np.linalg.norm(across)
-    d = V - j_knuckle
-    t = np.clip((d @ axis) / 0.09, 0, 1.2)
-    t = t * t * (3 - 2 * np.minimum(t, 1)) if t.size else t
-    s = d @ across
-    centre = 0.012
-    return V - (hand * t * FINGER_GATHER * (s - centre))[:, None] * across * 0.8
 
 
 def eye_sockets(base, faces):
@@ -372,7 +438,10 @@ def womanly(V, limb):
     x -= (1 - width) * 0.075 * np.tanh(x / 0.075)
     y -= 0.005 * step(-0.03, 0.02, y) * np.exp(-(((z - 1.43) / 0.035) ** 2)) * step(0.09, 0.05, x)
     chin = np.exp(-(((z - 1.432) / 0.020) ** 2) - (x / 0.045) ** 2) * step(-0.08, -0.12, y)
-    x, y, z = x * (1 - 0.14 * chin), y + 0.004 * chin, z + 0.006 * chin
+    x, y, z = x * (1 - 0.14 * chin), y - 0.003 * chin, z + 0.006 * chin
+    # In profile the mouth sits a little behind the line from the nose to the chin.
+    y += 0.0035 * np.exp(-(((z - 1.466) / 0.016) ** 4) - (x / 0.030) ** 4) * step(-0.10, -0.13, y)
+    y += 0.0025 * np.exp(-(((z - 1.505) / 0.013) ** 2) - (x / 0.018) ** 2) * step(-0.13, -0.155, y)
     lips = np.exp(-(((z - LIPS[1]) / 0.012) ** 4) - (x / 0.021) ** 4) * step(-0.12, -0.14, y)
     corner = np.exp(-(((x - LIPS[0]) / 0.008) ** 2) - ((z - LIPS[1]) / 0.012) ** 2) * step(-0.10, -0.12, y)
     y, z = y - 0.0016 * lips, z + 0.16 * lips * (z - LIPS[1]) + 0.0012 * corner
@@ -403,9 +472,10 @@ def load(figure, level):
     atlas = pack_islands(me, islands, base)
     faces = [tuple(p.vertices) for p in me.polygons]
     j = joints(base, figure)
+    E = np.array([e.vertices[:] for e in me.edges])
     bones = skeleton(j)
     W = heat_weights(base, faces, bones)
-    E = np.array([e.vertices[:] for e in me.edges])
+    W, bones = add_fingers(W, bones, base, E, j["wrist"])
     for _ in range(3):
         W = 0.5 * W + 0.5 * neighbour_mean(W, E, len(base))
 
@@ -460,15 +530,13 @@ def load(figure, level):
 
     names = [b[0] for b in bones]
     P, posed = pose(V, Wd, bones, j, figure)
-    for s, m in (("L", 1.0), ("R", -1.0)):
-        flip = np.array([m, 1, 1])
-        P = gather_fingers(P * flip, Wd[:, names.index(f"hand.{s}")], posed["wrist"], posed["knuckle"]) * flip
     floor = P[:, 2].min()
     P[:, 2] -= floor
     for k, v in posed.items():
         posed[k] = v - (np.array([0, 0, floor]) if isinstance(v, np.ndarray) else floor)
     posed["eye"] = centres[0] - [0, 0, floor]
-    limb = np.stack([sum(Wd[:, names.index(f"{b}.{s}")] for b in part) for part in (("arm", "forearm", "hand"), ("thigh", "shin", "foot")) for s in "LR"], 1)
+    parts = ("arm", "forearm", "hand", *(f"{finger}{i}" for finger in FINGERS for i in (1, 2, 3))), ("thigh", "shin", "foot")
+    limb = np.stack([sum(Wd[:, names.index(f"{b}.{s}")] for b in part) for part in parts for s in "LR"], 1)
     if figure == "female":
         P = round_lips(womanly(P, limb), E)
         for k in ("shoulder", "elbow", "wrist", "knuckle"):

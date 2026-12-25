@@ -4,7 +4,7 @@ import { zonedTimeToUtc } from '@/features/visits/slots'
 import { PRACTICE_TIME_ZONE } from '@/lib/formatting/time'
 import { createDemoState, DEMO_CLIENT_IDS, DEMO_THERAPIST_IDS } from './fixtures'
 import type { DemoState } from './model'
-import { clientSummary, mainArea, practiceOverview, practiceWords } from './selectors'
+import { areaStory, clientSummary, mainArea, practiceOverview, practiceWords } from './selectors'
 
 const { mira, noa, sage, theo, elias, lena, amina, jonas } = DEMO_CLIENT_IDS
 const now = zonedTimeToUtc('2026-11-23', 8 * 60 + 30, PRACTICE_TIME_ZONE)
@@ -122,6 +122,26 @@ describe('clientSummary', () => {
   it('names one side when only one side was recorded', () => {
     const observations = state.observations.map((item) => ({ ...item, entries: item.entries.filter((entry) => entry.side === 'left') }))
     expect(summary(amina, { ...state, observations })).toMatchObject({ area: 'foot:left', areaLabel: 'Left ankle and foot' })
+  })
+})
+
+describe('areaStory', () => {
+  it('names both sides only when every score was alike, and the same way for the client and the therapist', () => {
+    const named = (left: number[], right: number[]) => {
+      const observations = left.map((pain, index): CareObservation => {
+        const at = new Date(now - (left.length - index) * 86_400_000).toISOString()
+        return {
+          id: `${index}`, clientId: jonas, source: 'home', observedAt: at, recordedAt: at, recordedBy: { role: 'client', id: jonas },
+          entries: [{ region: 'shoulder', side: 'left', pain }, { region: 'shoulder', side: 'right', pain: right[index] ?? 0 }],
+        }
+      })
+      const from = { ...state, observations }
+      expect(summary(jonas, from).areaLabel).toBe(areaStory(from, jonas, now)?.label)
+      return areaStory(from, jonas, now)
+    }
+    expect(named([7, 5, 4, 2], [7, 5, 4, 2])).toMatchObject({ label: 'Shoulders', areas: ['shoulder:left', 'shoulder:right'] })
+    // Alike at both ends, in number, lowest and highest, but not on the days between.
+    expect(named([7, 5, 4, 2], [7, 4, 5, 2])).toMatchObject({ label: 'Left shoulder', areas: ['shoulder:left'] })
   })
 })
 

@@ -266,12 +266,6 @@ h3 {
   color: transparent;
 }
 
-.gradient-text--cool {
-  background: var(--lagoon);
-  -webkit-background-clip: text;
-  background-clip: text;
-}
-
 /* A name in slow-moving dawn light: aqua through pearl to lantern gold. */
 .gradient-text--dawn {
   background: linear-gradient(100deg, #7af7df, #f4f1ff 35%, #ffcd7a 60%, #ff9f86 80%, #7af7df);
@@ -288,8 +282,7 @@ h3 {
 }
 
 /* Special light for the screen's one hero surface: a lit top edge and a slow glow inside it. */
-.card--hero::before,
-.edge-light::after {
+.card--hero::before {
   content: '';
   position: absolute;
   inset: 0 8% auto;
@@ -423,16 +416,6 @@ h3 {
   font-weight: 720;
   line-height: 0.94;
   letter-spacing: -0.045em;
-}
-
-.figure--md {
-  font-size: clamp(38px, 10vw, 52px);
-}
-
-.title-xl {
-  font-size: clamp(36px, 9vw, 60px);
-  line-height: 1.02;
-  letter-spacing: -0.035em;
 }
 
 .title-lg {

@@ -118,7 +118,7 @@ describe('report builder', () => {
     expect(screen.queryByText(/must agree to share photographs specifically/)).not.toBeInTheDocument()
     await user.click(photos())
     expect(screen.getByRole('alert')).toHaveTextContent(/must agree to share photographs specifically/)
-    expect(screen.getByRole('img', { name: /back view · taken/i })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /back view, taken/i })).toBeInTheDocument()
   })
 
   it('says what every choice is set to without opening it, the note and the advice word for word', async () => {

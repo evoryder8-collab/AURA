@@ -77,7 +77,7 @@ export function MePage() {
                       <Portrait name={therapist.displayName} portrait={therapist.portrait} size="md" />
                       <p>
                         <strong>{therapist.displayName}</strong>
-                        <span>{therapist.professionalTitle.replace(' · ', ', ')}</span>
+                        <span>{therapist.professionalTitle}</span>
                         <span className="me__shared">
                           {visits === 0 ? 'No visits yet' : visits === 1 ? '1 visit' : `${visits} visits`}
                           {minutes > 0 ? (

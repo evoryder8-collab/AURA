@@ -179,9 +179,10 @@ function Facts({ summary, state, therapistId, now, quoted }: { summary: ClientSu
                 {
                   id: goal.id,
                   label: goal.wording,
-                  first: { place: ease.first.value / 10, text: String(ease.first.value) },
+                  first: ease.count > 1 ? { place: ease.first.value / 10, text: String(ease.first.value) } : undefined,
                   latest: { place: ease.latest.value / 10, text: String(ease.latest.value) },
                   change: ease.count > 1 && ease.direction !== 'same' ? `${Math.abs(ease.change)} points ${ease.direction === 'higher' ? 'easier' : 'harder'}` : changeAmount(ease),
+                  polarity: ease.polarity,
                 },
               ]}
             />

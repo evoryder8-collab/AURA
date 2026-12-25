@@ -39,7 +39,7 @@ export function demoIdentities(
       name: therapist.displayName,
       firstName: therapist.preferredName,
       dateOfBirth: therapist.dateOfBirth,
-      subtitle: therapist.professionalTitle.replace(' · ', ', '),
+      subtitle: therapist.professionalTitle,
       account: { username: therapist.username, email: therapist.email },
       ...(therapist.portrait ? { portrait: therapist.portrait } : {}),
       suggested: true,

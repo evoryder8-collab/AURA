@@ -409,7 +409,7 @@ function visitTable(inputs: ReportInputs): VisitTable {
     ? `${plural(visits.length, 'visit', 'visits')} in this period with ${therapists.length === 1 ? therapists[0] : `${therapists.length} therapists (${names(therapists)})`}. ${atArrival.join(' ')}`.trim()
     : 'No visits in this period.'
   return {
-    columns: content.areas.flatMap((area) => [`${area.label} · arrival`, `${area.label} · next day`]),
+    columns: content.areas.flatMap((area) => [`${area.label}, arrival`, `${area.label}, next day`]),
     rows,
     summary,
     footnotes: [
@@ -453,7 +453,7 @@ export function buildReportView(inputs: ReportInputs): ReportView {
 
   const words = [...content.clientNotes].reverse().map((note) => ({
     text: note.text,
-    attribution: `Client-reported · ${OBSERVATION_SOURCE_LABEL[note.source]}, ${fmtMed(note.observedAt)}`,
+    attribution: `Client-reported, ${OBSERVATION_SOURCE_LABEL[note.source]}, ${fmtMed(note.observedAt)}`,
   }))
 
   const views = figureViews(report.areas, report.view)
@@ -471,8 +471,8 @@ export function buildReportView(inputs: ReportInputs): ReportView {
         const first = dates[0]
         const last = dates.at(-1)
         const caption = !first || !last
-          ? `${viewName} · no selected area is seen from this side`
-          : `${viewName} · latest scores, recorded ${fmtMed(first) === fmtMed(last) ? fmtMed(last) : fmtPeriod(first, last)}`
+          ? `${viewName}, no selected area is seen from this side`
+          : `${viewName}, latest scores, recorded ${fmtMed(first) === fmtMed(last) ? fmtMed(last) : fmtPeriod(first, last)}`
         return { view, markers, caption }
       })
     : null
@@ -511,7 +511,7 @@ export function buildReportView(inputs: ReportInputs): ReportView {
     visits: sections.has('visits') ? visitTable(inputs) : null,
     photos:
       report.includePhotos && sections.has('photos')
-        ? inputs.photos.map((photo) => ({ src: photo.src, caption: `${upperFirst(photo.view)} view · taken ${fmtMed(photo.capturedAt)}` }))
+        ? inputs.photos.map((photo) => ({ src: photo.src, caption: `${upperFirst(photo.view)} view, taken ${fmtMed(photo.capturedAt)}` }))
         : null,
     consent,
     about: [

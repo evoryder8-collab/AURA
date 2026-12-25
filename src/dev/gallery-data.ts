@@ -1,7 +1,6 @@
 import type { FieldComet } from '@/components/charts/CometField'
 import type { CometRow } from '@/components/charts/CometTracks'
 import type { DayBooking } from '@/components/charts/DayRibbon'
-import type { GiftPart } from '@/components/charts/MinutesGift'
 import type { JourneyEntry, JourneyVisit } from '@/components/charts/journey-layout'
 import type { LevelPoint } from '@/components/charts/LevelBars'
 import type { ResponseVisit } from '@/components/charts/ResponseStrip'
@@ -84,11 +83,6 @@ export const FIELD: FieldComet[][] = [
   ],
   [{ id: 'f', name: 'Mira', first: 5, latest: 5 }],
   [{ id: 'g', name: 'Lena', first: 4, latest: 6 }],
-]
-
-export const GIFT: GiftPart[] = [
-  { id: 'p', ...pratana, minutes: 35, detail: 'on 4 visits' },
-  { id: 'w', ...wassana, minutes: 10, detail: 'on 2 visits' },
 ]
 
 export const MOVES = [

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card } from '@/components/design-system/Card'
 import { Portrait } from '@/components/ui/Portrait'
-import { clientAppointments, clientBonus, clientObservations, followUpOpen, getClient, getTherapist, nextAppointment } from '@/data/demo/selectors'
+import { areaStory, clientAppointments, clientBonus, clientObservations, followUpOpen, getClient, getTherapist, nextAppointment } from '@/data/demo/selectors'
 import { useDemoStore } from '@/data/demo/store'
 import { useAuth } from '@/features/auth/auth-context'
 import { whoSees } from '@/features/check-in/whoSees'
@@ -14,7 +14,6 @@ import { FollowUpAsk, ReportAsk } from './Asks'
 import { ExtraCare } from './ExtraCare'
 import { FirstEntryHero, HomeHero } from './HomeHero'
 import { QuickLog, QuickLogSaved } from './QuickLog'
-import { homeStory } from './homeStory'
 import './client-home.css'
 
 /** How am I doing, when is my next visit, and the one thing asked of me now. */
@@ -28,7 +27,7 @@ export function ClientHomePage() {
   const observations = useMemo(() => clientObservations(state, clientId), [state, clientId])
   // An entry saved seconds ago is newer than the clock, which only ticks once a minute.
   const now = Math.max(clock, ...observations.map((item) => Date.parse(item.recordedAt)))
-  const story = useMemo(() => homeStory(state, clientId, now), [state, clientId, now])
+  const story = useMemo(() => areaStory(state, clientId, now), [state, clientId, now])
   if (!client) return null
 
   const appointments = clientAppointments(state, clientId)

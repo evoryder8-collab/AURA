@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { PainChip } from '@/components/ui/PainChip'
 import type { DemoAppointment, DemoState } from '@/data/demo/model'
 import { clientSummary } from '@/data/demo/selectors'
@@ -6,7 +7,7 @@ import { Fact, LastNoteFact, LastVisitFact } from '@/features/clients/Facts'
 import { unbroken, whenPhrase } from '@/lib/formatting/time'
 
 /** What a therapist wants within reach at the table: today's points in the client's words, the last note, and how last time went. */
-export function TableNotes({ appointment, points, state, now }: { appointment: DemoAppointment; points: readonly SessionPainPoint[]; state: DemoState; now: number }) {
+export const TableNotes = memo(function TableNotes({ appointment, points, state, now }: { appointment: DemoAppointment; points: readonly SessionPainPoint[]; state: DemoState; now: number }) {
   const summary = clientSummary(state, appointment.clientId, now)
   if (!summary) return null
   const strongest = [...points].sort((a, b) => b.pain - a.pain)
@@ -43,4 +44,4 @@ export function TableNotes({ appointment, points, state, now }: { appointment: D
       <LastVisitFact summary={summary} state={state} therapistId={appointment.therapistId} now={now} quoted={quotes.map(([note]) => note)} />
     </section>
   )
-}
+})

@@ -130,7 +130,7 @@ export function createDemoTherapists(): DemoTherapist[] {
       dateOfBirth: '1991-01-15',
       username: 'pratana',
       email: 'pratana@aura-demo.invalid',
-      professionalTitle: 'Massage therapist · practice lead',
+      professionalTitle: 'Massage therapist, practice lead',
       specialties: ['Neck and shoulder care', 'Restorative massage'],
       bio: 'Calm, precise work for necks and shoulders that carry the day.',
       possessive: 'her',

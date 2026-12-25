@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AnimatedNumber, CometField, CometTracks, DayRibbon, GoalPath, IndexArc, JourneyCurve, LevelBars, MinutesGift, MovementArc, ReplayButton, ResponseStrip, Spark } from '.'
+import { AnimatedNumber, CometField, CometTracks, DayRibbon, GoalPath, IndexArc, JourneyCurve, LevelBars, MovementArc, ReplayButton, ResponseStrip, Spark } from '.'
 import { daySpan } from './day-span'
 import { useReveal } from './motion'
 import { placeDates } from './text'
@@ -308,11 +308,5 @@ describe('the smaller charts', () => {
     expect(container.querySelector('.spark__bridge')).toHaveAttribute('d', '')
     expect(container.querySelector('.spark__first')).toHaveTextContent('7')
     expect(container.querySelector('.spark__last')).toHaveTextContent('2')
-  })
-
-  it('adds up gifted minutes and leaves out visits without any', () => {
-    render(<MinutesGift parts={[{ id: 'a', name: 'Ada', minutes: 35 }, { id: 'b', name: 'Bo', minutes: 10 }, { id: 'c', name: 'Cy', minutes: 0 }]} />)
-    expect(screen.getByText('45', { selector: '.visually-hidden' })).toBeInTheDocument()
-    expect(screen.getAllByRole('listitem')).toHaveLength(2)
   })
 })

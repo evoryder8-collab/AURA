@@ -420,6 +420,11 @@
     --most: 140px;
   }
 
+  /* Room beside the hands for a label when the table is turned. */
+  .session__figure {
+    min-height: 410px;
+  }
+
   .session__notes {
     grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   }

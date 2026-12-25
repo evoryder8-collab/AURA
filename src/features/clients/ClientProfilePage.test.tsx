@@ -69,6 +69,19 @@ describe('ClientProfilePage', () => {
     }
   })
 
+  it('gives a goal score that moved by one point no colour of its own', () => {
+    const goal = useDemoStore.getState().goals.find((item) => item.clientId === DEMO_CLIENT_IDS.noa)!
+    const score = (id: string, value: number, day: number) => {
+      const at = new Date(TEST_NOW.getTime() - day * 86_400_000).toISOString()
+      return { ...useDemoStore.getState().goalScores[0]!, id, goalId: goal.id, clientId: goal.clientId, score: value, recordedAt: at }
+    }
+    useDemoStore.setState({ goalScores: [score('before', 4, 9), score('after', 5, 2)] })
+    open(DEMO_CLIENT_IDS.noa)
+    const row = screen.getByText(goal.wording).closest('li')
+    expect(row).toHaveTextContent('4 to 5')
+    expect(row).toHaveAttribute('data-direction', 'same')
+  })
+
   it('offers the step that comes next: arrival first, then the table, and nothing on a colleague’s visit', () => {
     const visit = useDemoStore.getState().appointments.find((item) => item.id === 'appointment-noa-today')!
     const first = open(visit.clientId)

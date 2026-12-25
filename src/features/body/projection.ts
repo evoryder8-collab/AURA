@@ -84,6 +84,8 @@ export function projectFigure(input: {
     markers,
     center: centre,
     axis,
+    /** From the body's long axis to the outside of the hands, in pixels. */
+    reach: (views.size.width * scale) / 2,
     width,
     height,
     leftDirection: leftOnScreen(face, rotation),

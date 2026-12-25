@@ -106,31 +106,3 @@ export function changeAmount(trend: ThenNow): string {
   }
   return `${Math.abs(change)} ${Math.abs(change) === 1 ? 'point' : 'points'} ${change < 0 ? 'lower' : 'higher'}`
 }
-
-export type TrendVoice = 'client' | 'therapist'
-
-const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase() + text.slice(1)
-
-/** What the numbers are about, opening the sentence. `subject` is an area label, a movement phrase or a goal's wording. */
-const opening = (measure: TrendMeasure, subject: string, voice: TrendVoice): string => {
-  if (measure === 'movement') return subject
-  if (measure === 'ease') return `“${subject}”`
-  const area = lowerFirst(subject)
-  if (measure === 'stiffness') return `Stiffness in ${voice === 'client' ? 'your' : 'the'} ${area}`
-  return voice === 'client' ? `Your ${area}` : `${subject} pain`
-}
-
-/**
- * The comparison as one sentence: "Your lower back went from 7 to 2 out of 10, 5 points lower."
- * It says what was recorded and never why it changed.
- */
-export function changeSentence(trend: ThenNow, subject: string, voice: TrendVoice): string {
-  const start = opening(trend.measure, subject, voice)
-  const unit = trend.measure === 'movement' ? '' : ' out of 10'
-  const [then, now] = [shown(trend.first), shown(trend.latest)]
-  if (trend.count === 1) return `${start} was recorded once, at ${now}${unit}.`
-  if (trend.direction === 'same') {
-    return `${start} is about the same: ${then === now ? `${now}${unit} then and now` : `${then} then and ${now} now${unit}`}.`
-  }
-  return `${start} went from ${then} to ${now}${unit}, ${changeAmount(trend)}.`
-}

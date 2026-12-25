@@ -6,6 +6,7 @@ import { painColor, painWord } from '@/components/ui/pain'
 import type { AreaKey, BodyFigure } from '@/domain/care'
 import { BodyStage } from '@/features/body/BodyStage'
 import { anchorFor, anchorVisible } from '@/features/body/anchors'
+import { useBodyViews } from '@/features/body/views'
 import { fmtDay } from '@/lib/formatting/time'
 import { Headline } from './Answers'
 import type { PainPoint, TimeWindow } from './model'
@@ -133,9 +134,6 @@ function useFigureReady(figure: BodyFigure) {
   return ready === figure
 }
 
-/** About how tall both figures stand, in metres; only used to frame an area. */
-const TALL = 1.72
-
 export function Figure({
   figure,
   areas = [],
@@ -152,12 +150,13 @@ export function Figure({
   spoken?: number
   muted?: boolean
 }) {
+  const tall = useBodyViews(figure)?.size.height ?? 1.72
   const anchors = areas.flatMap((area) => anchorFor(figure, area) ?? [])
   const face = anchors.some((anchor) => !anchorVisible(anchor, 'front')) ? 'back' : 'front'
   const height = anchors.reduce((sum, anchor) => sum + anchor.position[1], 0) / Math.max(1, anchors.length)
   const markers = areas.map((area) => ({ area, pain, label: label ?? '', tone: muted ? ('muted' as const) : ('default' as const) }))
   return (
-    <div className="journey-hero__figure" style={{ '--focus': anchors.length > 0 ? 1 - height / TALL : 0.34 } as CSSProperties}>
+    <div className="journey-hero__figure" style={{ '--focus': anchors.length > 0 ? 1 - height / tall : 0.34 } as CSSProperties}>
       <BodyStage
         figure={figure}
         face={face}

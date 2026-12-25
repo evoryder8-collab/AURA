@@ -202,14 +202,14 @@ export function ReportDocument({ view, body }: { view: ReportView; body: BodyAss
       author={view.preparedBy}
       subject={view.purpose}
       creator="AURA"
-      producer="AURA · synthetic demo data"
+      producer="AURA, synthetic demo data"
       language="en-GB"
     >
       <Page size="A4" style={s.page}>
         <View style={s.footerRule} fixed />
         <Text style={[s.footerText, { left: PAGE_X, bottom: 36 }]} fixed>
           {view.clientName}
-          {view.clientBorn ? `, born ${view.clientBorn}` : ''} · Report for {view.recipient}
+          {view.clientBorn ? `, born ${view.clientBorn}` : ''}. Report for {view.recipient}
         </Text>
         <Text
           style={[s.footerText, { right: PAGE_X, bottom: 36, width: 100, textAlign: 'right' }]}
@@ -217,12 +217,12 @@ export function ReportDocument({ view, body }: { view: ReportView; body: BodyAss
           render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`}
         />
         <Text style={[s.footerText, { left: PAGE_X, bottom: 24 }]} fixed>
-          Prepared with AURA · synthetic demo data
+          Prepared with AURA, synthetic demo data
         </Text>
 
         <View style={s.brandRow}>
           <Text style={s.wordmark}>AURA</Text>
-          <Text style={s.eyebrow}>Report for a doctor · {view.preparedOn}</Text>
+          <Text style={s.eyebrow}>Report for a doctor, {view.preparedOn}</Text>
         </View>
         <Hairline />
 

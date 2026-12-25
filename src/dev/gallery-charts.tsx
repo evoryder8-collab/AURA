@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Card } from '@/components/design-system/Card'
 import {
   CometField,
   CometTracks,
@@ -8,14 +7,13 @@ import {
   IndexArc,
   JourneyCurve,
   LevelBars,
-  MinutesGift,
   MovementArc,
   ReplayButton,
   ResponseStrip,
   Spark,
 } from '@/components/charts'
 import { At, Section } from './gallery-frame'
-import { DAY, FIELD, GIFT, GOAL, JOURNEYS, MOVES, NOW, RESPONSES, ROWS, STIFFNESS, STORY } from './gallery-data'
+import { DAY, FIELD, GOAL, JOURNEYS, MOVES, NOW, RESPONSES, ROWS, STIFFNESS, STORY } from './gallery-data'
 
 export function Journeys() {
   const [playing, setPlaying] = useState(false)
@@ -23,7 +21,7 @@ export function Journeys() {
     <Section id="journey" title="JourneyCurve">
       <At hero id="journey-wide">
         <div className="row row--between">
-          <h3 className="title-xl">{STORY.title}</h3>
+          <h3 className="title-lg">{STORY.title}</h3>
           <ReplayButton playing={playing} onToggle={() => setPlaying((value) => !value)} />
         </div>
         <JourneyCurve label="Lower back pain" entries={STORY.entries} visits={STORY.visits} now={NOW} playing={playing} onPlayEnd={() => setPlaying(false)} />
@@ -140,14 +138,6 @@ export function SmallCharts() {
         <At id="field-phone" width={288}>
           <CometField label="5 lower, 1 about the same, 1 higher" groups={FIELD} />
         </At>
-      </Section>
-      <Section id="gift" title="MinutesGift">
-        <Card as="div" tone="gold" id="gift-phone" style={{ width: 340 }}>
-          <MinutesGift parts={GIFT} />
-        </Card>
-        <Card as="div" tone="gold" style={{ width: 340 }}>
-          <MinutesGift parts={GIFT.slice(1)} />
-        </Card>
       </Section>
     </>
   )

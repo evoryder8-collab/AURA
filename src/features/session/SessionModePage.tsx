@@ -291,7 +291,7 @@ export function SessionModePage() {
         </div>
       </div>
 
-      <TableNotes appointment={appointment} points={points} state={state} now={now} />
+      <TableNotes appointment={appointment} points={points} state={state} now={Math.ceil(now / 60_000) * 60_000} />
 
       <Modal
         open={confirmFinish}

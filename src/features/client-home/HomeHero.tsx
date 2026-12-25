@@ -4,10 +4,11 @@ import { Card } from '@/components/design-system/Card'
 import type { BodyFigure } from '@/domain/care'
 import { daysBetween, fmtShortDate, relativeDay } from '@/lib/formatting/time'
 import { OwnFigure } from './OwnFigure'
-import { storyChange, storySince, type HomeStory } from './homeStory'
+import type { AreaStory } from '@/data/demo/selectors'
+import { storyChange, storySince } from './homeStory'
 
 /** How am I doing: the client's own body, their own change, and the way there. */
-export function HomeHero({ figure, story, trying, now }: { figure: BodyFigure; story: HomeStory; trying: number | null; now: number }) {
+export function HomeHero({ figure, story, trying, now }: { figure: BodyFigure; story: AreaStory; trying: number | null; now: number }) {
   const { label, trend, series, areas } = story
   return (
     <Card as="section" tone="hero" className="home-hero" aria-labelledby="home-hero-title">

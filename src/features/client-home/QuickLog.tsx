@@ -6,10 +6,10 @@ import { Card } from '@/components/design-system/Card'
 import { useDemoStore } from '@/data/demo/store'
 import { parseAreaKey } from '@/domain/care'
 import { HeatScale } from '@/features/check-in/HeatScale'
-import type { HomeStory } from './homeStory'
+import type { AreaStory } from '@/data/demo/selectors'
 
 /** Today's entry without leaving Home: slide, and the figure above answers; one tap keeps it. */
-export function QuickLog({ clientId, story, onTry, onSaved }: { clientId: string; story: HomeStory; onTry: (pain: number | null) => void; onSaved: () => void }) {
+export function QuickLog({ clientId, story, onTry, onSaved }: { clientId: string; story: AreaStory; onTry: (pain: number | null) => void; onSaved: () => void }) {
   const logObservation = useDemoStore((state) => state.logObservation)
   const [pain, setPain] = useState<number | null>(null)
   const [failed, setFailed] = useState(false)

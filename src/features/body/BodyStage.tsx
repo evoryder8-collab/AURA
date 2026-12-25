@@ -165,7 +165,8 @@ export function BodyStage({
       offset: compact
         ? Math.min(projected.width, projected.height) * 0.3
         : horizontal
-          ? projected.height * 0.3
+          ? // Lying across the stage, the hands reach where a label would stand: it goes past them.
+            Math.max(projected.height * 0.3, projected.reach + Math.max(0, ...Object.values(labelSizes).map((size) => size.height)) / 2 + 8)
           : projected.width * (variant === 'picker' ? 0.35 : 0.31),
       gap: horizontal ? (compact ? 130 : variant === 'session' ? 250 : 220) : compact ? 30 : variant === 'session' ? 76 : 64,
       bounds: {

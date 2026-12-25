@@ -58,6 +58,8 @@ const GAP = 6
 const EDGE = 3
 const BAND = 8
 const LIGHT = 11
+/** Words and their lines keep this much further from the body, where there is plenty of room. */
+const SKIN = 6
 /** Numbers read best where the title is: the other corner has to make the figure this much larger to be worth it. */
 const WORTH = 1.2
 
@@ -144,7 +146,7 @@ export function composeMovement({
     if (px({ x: 0, y: bounds.top })[1] < EDGE) return null
     const plate: Box = { x: corner === 'left' ? 0 : width - number.width, y: 0, w: number.width, h: number.height }
     if (balls.some((ball) => touches(plate, disc(ball), GAP)) || line.some((point) => touches(plate, [...px(point), BAND], 0))) return null
-    const still = room !== 'none' ? (bodies.at(-1) ?? []).filter(({ solid }) => solid).map(disc) : []
+    const still = room !== 'none' ? (bodies.at(-1) ?? []).filter(({ solid }) => solid).map((ball): Disc => [...px(ball), ball.size * scale + (room === 'plenty' ? SKIN : 0)]) : []
     const point = (degrees: number, by: number) => px(on(camera, settled, movement, radius + by / scale, degrees))
     const arc = line.slice(-19).map((at): Disc => [...px(at), 2])
     const marks = placeMarks(point, wanted, plate, [...still, [...point(end, 0), LIGHT]], arc, room === 'plenty', width, height)
@@ -237,7 +239,7 @@ function placeMarks(point: (degrees: number, by: number) => Spot, wanted: readon
       const blocked = [plate, ...taken.map((other) => other.box)]
       if (line.some((spot) => blocked.some((other) => touches(other, spot, 3)) || body.some(([x, y, r]) => Math.hypot(spot[0] - x, spot[1] - y) < r))) continue
       if (tidy && line.slice(2).some((spot) => arc.some(([x, y]) => Math.hypot(spot[0] - x, spot[1] - y) < BAND))) continue
-      const cost = start + (line.length ? 12 : 0) + (body.some((disc) => touches(box, disc, 9)) ? 12 : 0)
+      const cost = start + (line.length ? 12 : 0)
       if (!best || cost < best.cost) best = { key, text, box, at, line, cost }
     }
     return best

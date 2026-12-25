@@ -68,3 +68,10 @@ test('the check-in save button stays reachable with the on-screen keyboard open'
   await page.getByLabel(/Anything to add/).focus()
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeInViewport()
 })
+
+test('the frosted glass of the bottom bar survives the production build', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await freshDemo(page)
+  await signInAs(page, 'client', IDS.mira, '/client/home')
+  await expect(page.locator('.tabbar')).toHaveCSS('backdrop-filter', /blur/)
+})

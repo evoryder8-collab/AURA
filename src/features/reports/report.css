@@ -385,7 +385,6 @@
   border-bottom: 1px solid var(--line);
   background: rgba(8, 21, 26, 0.92);
   backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
 }
 
 .report-sheet__title {

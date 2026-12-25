@@ -346,9 +346,8 @@ h3 {
   position: absolute;
   inset: 0 0 -16px;
   z-index: -1;
-  background: rgba(14, 18, 46, 0.5);
+  background: rgba(14, 18, 46, 0.82);
   backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
   -webkit-mask-image: linear-gradient(#000 52%, transparent);
   mask-image: linear-gradient(#000 52%, transparent);
 }
@@ -885,7 +884,6 @@ h3 {
   z-index: 70;
   background: rgba(4, 5, 18, 0.62);
   backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   animation: fade-in var(--t-med) var(--ease);
 }
 

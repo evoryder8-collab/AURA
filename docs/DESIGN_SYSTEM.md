@@ -77,6 +77,7 @@ Gallery, development only: open `/gallery.html` on the dev server, or `/gallery.
 - A chart tells its story once, when a quarter of it is on screen, in 0.9 to 1.8 seconds. Then it is still; only the latest point breathes.
 - Numbers count while the light travels and land with it.
 - Animate transforms, opacity and dash offsets. No blur filters over large areas: glows are gradients or layered faint strokes.
+- Frosted glass: write `backdrop-filter` alone. The build adds the `-webkit-` form; with both in the source it drops the standard one, and Chrome then shows no glass. Keep the fill solid enough to read on without the blur.
 - Under reduced motion everything is born finished and a replay steps from entry to entry. Without `IntersectionObserver`, as in tests, charts are finished at once too.
 - Charts below the fold wait. A full-page screenshot must scroll first or use reduced motion.
 

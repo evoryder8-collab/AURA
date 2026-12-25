@@ -479,7 +479,7 @@
 .paper--top > section:last-child {
   grid-auto-rows: max-content;
   max-height: 130px;
-  overflow: clip;
+  overflow: hidden;
 }
 
 .paper h2,

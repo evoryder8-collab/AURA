@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 import { useId } from 'react'
 import { OBSERVATION_SOURCE_LABEL, ROM_METHOD_LABEL, type StiffnessAssessment } from '@/domain/care'
-import { fmtDate, fmtTime } from '@/lib/formatting/time'
-import { GAP_DAYS, nb, outOf10, responseLabel, romTitle, type Audience, type DayAfter, type GoalSeries, type PainPoint, type RomGroup } from './model'
+import { fmtDate, fmtTime, unbroken } from '@/lib/formatting/time'
+import { GAP_DAYS, outOf10, responseLabel, romTitle, type Audience, type DayAfter, type GoalSeries, type PainPoint, type RomGroup } from './model'
 import type { SideGroup } from './story'
 
-const when = (at: number) => nb(`${fmtDate(at)}, ${fmtTime(at)}`)
+const when = (at: number) => unbroken(`${fmtDate(at)}, ${fmtTime(at)}`)
 
 /** Everything the charts draw, as tables, in one place. */
 export function Entries({
@@ -33,7 +33,7 @@ export function Entries({
     <details className="entries more">
       <summary>See every entry</summary>
       <p>
-        Every number in the charts, as it was recorded. Where more than {nb(`${GAP_DAYS} days`)} passed without an entry, the curve is left open and says “No entries”. A score confirmed at arrival keeps its own date and
+        Every number in the charts, as it was recorded. Where more than {unbroken(`${GAP_DAYS} days`)} passed without an entry, the curve is left open and says “No entries”. A score confirmed at arrival keeps its own date and
         is never counted twice.
       </p>
       {stories
@@ -49,7 +49,7 @@ export function Entries({
               OBSERVATION_SOURCE_LABEL[point.source],
               `${recorder(point) ?? 'Not known'}${audience === 'therapist' && point.recordedAt !== point.observedAt ? `, entered ${when(Date.parse(point.recordedAt))}` : ''}`,
               point.note ?? 'None',
-              point.confirmations.map((item) => nb(fmtDate(item.at))).join('; ') || 'No',
+              point.confirmations.map((item) => unbroken(fmtDate(item.at))).join('; ') || 'No',
             ])}
           />
         ))}
@@ -57,7 +57,7 @@ export function Entries({
         <Table
           caption="The day after each visit"
           head={['Visit', 'With', 'Next day']}
-          rows={responses.map(({ visit, response }) => [nb(fmtDate(visit.at)), visit.therapistName, response ? responseLabel(response.response) : 'No reply'])}
+          rows={responses.map(({ visit, response }) => [unbroken(fmtDate(visit.at)), visit.therapistName, response ? responseLabel(response.response) : 'No reply'])}
         />
       ) : null}
       {goals

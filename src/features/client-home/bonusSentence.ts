@@ -1,6 +1,6 @@
 import type { BonusCredit, BonusSummary } from '@/domain/care'
 import type { DemoTherapist } from '@/data/demo/model'
-import { dayPhrase, minutesLabel } from '@/lib/formatting/time'
+import { dayPhrase, minutesLabel, unbroken } from '@/lib/formatting/time'
 
 /**
  * "Pratana gave you 12 extra minutes today, bringing her total to 47 minutes across your visits."
@@ -13,7 +13,7 @@ export function bonusSentence(
   now: number = Date.now(),
 ): string {
   const total = summary.byTherapist.find((item) => item.therapistId === credit.therapistId)?.minutes ?? credit.minutes
-  const when = dayPhrase(credit.visitDate, now).replaceAll(' ', '\u00a0')
+  const when = unbroken(dayPhrase(credit.visitDate, now))
   const owner = therapist.possessive ? therapist.possessive : `${therapist.preferredName}’s`
   const minutes = minutesLabel(credit.minutes).replace('minute', 'extra minute')
   if (total === credit.minutes) return `${therapist.preferredName} gave you your first ${minutes.replace(/^1\s/, '')} ${when}.`

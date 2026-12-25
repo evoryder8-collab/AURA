@@ -4,8 +4,9 @@ import { Badge } from '@/components/design-system/Badge'
 import type { ClientSummary, clientRecovery } from '@/data/demo/selectors'
 import { changeAmount } from '@/domain/care'
 import { PROTOTYPE_V1_CONFIG, type EvidenceStream } from '@/domain/engine'
+import { unbroken } from '@/lib/formatting/time'
 import { AnswerCard, type SubHeading } from './Answers'
-import { lowerFirst, nb, outOf10, percentOfTypical, plural, round1, signed } from './model'
+import { lowerFirst, outOf10, percentOfTypical, plural, round1, signed } from './model'
 import { longDate } from './story'
 
 type Result = ReturnType<typeof clientRecovery>['result']
@@ -22,7 +23,7 @@ const PARTS = [
   ['stiffness', 'Stiffness'],
   ['rom', 'Range of motion'],
 ] as const
-const percent = (weight: number) => nb(`${Math.round(weight * 100)}%`)
+const percent = (weight: number) => unbroken(`${Math.round(weight * 100)}%`)
 
 /**
  * The prototype Recovery Index, for the therapist alone: the engine's output, unchanged, with its method one
@@ -42,12 +43,12 @@ export function OverallPattern({ result, newestEntryAt, summary, Heading }: { re
   const visits = evidence.includedPoints.length
   const newer = newestEntryAt > Date.parse(last.observedAt)
   // The index stops at the last visit, so whatever moved after it is said beside it.
-  const since = newer && summary?.sinceVisit ? `${summary.areaLabel} pain is ${nb(lowerFirst(changeAmount(summary.sinceVisit)))} since then. ` : ''
+  const since = newer && summary?.sinceVisit ? `${summary.areaLabel} pain is ${unbroken(lowerFirst(changeAmount(summary.sinceVisit)))} since then. ` : ''
   // The change is read from the same rounded figures the table prints, so the two always agree.
-  const indexChange = visits > 1 ? nb(`${signed(round1(round1(last.recoveryIndex) - round1(first.recoveryIndex)))} points`) : 'Not enough entries'
+  const indexChange = visits > 1 ? unbroken(`${signed(round1(round1(last.recoveryIndex) - round1(first.recoveryIndex)))} points`) : 'Not enough entries'
 
   return (
-    <AnswerCard Heading={Heading} wide className="pattern" title={`Overall pattern, ${lowerFirst(explanation.patternLabel).toLocaleLowerCase()}${newer ? ` ${nb('up to')} ${longDate(last.observedAt)}` : ''}`} detail={<Badge tone="attention">Prototype, not clinically validated</Badge>}>
+    <AnswerCard Heading={Heading} wide className="pattern" title={`Overall pattern, ${lowerFirst(explanation.patternLabel).toLocaleLowerCase()}${newer ? ` ${unbroken('up to')} ${longDate(last.observedAt)}` : ''}`} detail={<Badge tone="attention">Prototype, not clinically validated</Badge>}>
       <IndexArc label="Recovery Index, prototype" value={last.recoveryIndex} first={visits > 1 ? first.recoveryIndex : undefined} />
       <div className="pattern__body">
         <p>
@@ -88,7 +89,7 @@ export function OverallPattern({ result, newestEntryAt, summary, Heading }: { re
             <div>
               <dt>Confidence</dt>
               <dd>
-                {confidence.level.charAt(0).toLocaleUpperCase() + confidence.level.slice(1)}, {nb(`${Math.round(confidence.score)} of 100`)}
+                {confidence.level.charAt(0).toLocaleUpperCase() + confidence.level.slice(1)}, {unbroken(`${Math.round(confidence.score)} of 100`)}
               </dd>
             </div>
             <div>

@@ -25,7 +25,7 @@ import {
 } from '@/domain/care'
 import type { DemoAppointment, DemoTherapist } from '@/data/demo/model'
 import { practiceDayStart } from '@/lib/dates/practice'
-import { dayPhrase, fmtDay } from '@/lib/formatting/time'
+import { dayPhrase, fmtDay, unbroken } from '@/lib/formatting/time'
 
 export const DAY_MS = 86_400_000
 /** A stretch longer than this with no entry is drawn as "No entries" and never bridged. */
@@ -43,17 +43,15 @@ export const SOURCE_MARKER: Record<ObservationSource, Marker> = {
   follow_up: 'triangle',
 }
 
-/** Keeps a figure and its unit (or a day and its month) on one line. */
-export const nb = (text: string) => text.replace(/ /g, ' ')
 export const outOf10 = (score: number) => `${score}/10`
 export const round1 = (value: number) => Math.round(value * 10) / 10
 /** The engine keeps range of motion on a 0 to 10 scale, where 10 is the typical range. */
-export const percentOfTypical = (rom: number) => nb(`${Math.round(rom * 10)}%`)
-export const plural = (count: number, one: string, many = `${one}s`) => nb(`${count} ${count === 1 ? one : many}`)
-export const dayLabel = (at: number) => nb(fmtDay(at))
+export const percentOfTypical = (rom: number) => unbroken(`${Math.round(rom * 10)}%`)
+export const plural = (count: number, one: string, many = `${one}s`) => unbroken(`${count} ${count === 1 ? one : many}`)
+export const dayLabel = (at: number) => unbroken(fmtDay(at))
 
 /** "today", "yesterday" or "on Sun 22 Nov", for the middle of a sentence. */
-export const onDay = (at: number, now: number) => nb(dayPhrase(at, now))
+export const onDay = (at: number, now: number) => unbroken(dayPhrase(at, now))
 
 export const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase() + text.slice(1)
 
@@ -98,7 +96,7 @@ export const VISIT_RANGE_COUNT = 6
 
 /** The range in the middle of a sentence. */
 export const rangePhrase = (range: Exclude<RangeKey, 'visits'>, audience: Audience) =>
-  range === 'all' ? (audience === 'client' ? 'since you started' : 'since the first entry') : `in the last ${nb(range === 'days30' ? '30 days' : '90 days')}`
+  range === 'all' ? (audience === 'client' ? 'since you started' : 'since the first entry') : `in the last ${unbroken(range === 'days30' ? '30 days' : '90 days')}`
 
 export type TimeWindow = {
   readonly from: number

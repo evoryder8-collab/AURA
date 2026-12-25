@@ -13,7 +13,8 @@ import {
   type StiffnessAssessment,
   type ThenNow,
 } from '@/domain/care'
-import { lowerFirst, nb, responseLabel, romTitle, type Audience, type DayAfter, type GoalSeries, type RomGroup } from './model'
+import { unbroken } from '@/lib/formatting/time'
+import { lowerFirst, responseLabel, romTitle, type Audience, type DayAfter, type GoalSeries, type RomGroup } from './model'
 import { capital, course, dayAfterAnswer, longDate, movementHeadline, standing, tracksHeadline, visitCount, type SideGroup } from './story'
 
 export type SubHeading = 'h2' | 'h3'
@@ -208,7 +209,7 @@ export function StiffnessAnswer({
     <AnswerCard {...card} title={`${group.label} stiffness, ${went}`} className="split">
       <LevelBars
         label={`Stiffness by touch, ${lowerFirst(group.label)}`}
-        summary={sentences(aside, `${nb('10 is')} very stiff`)}
+        summary={sentences(aside, `${unbroken('10 is')} very stiff`)}
         points={items.map((item) => ({ id: item.id, at: Date.parse(item.recordedAt), value: item.stiffness, who: therapistName(item.therapistId) }))}
         ends={['Supple', 'Very stiff']}
       />

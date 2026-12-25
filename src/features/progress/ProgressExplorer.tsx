@@ -7,7 +7,7 @@ import { clientObservations, clientRecovery, clientSummary, getClient, getTherap
 import { useDemoStore } from '@/data/demo/store'
 import type { DemoClient } from '@/data/demo/model'
 import { easeTrend, movementTrend, painTrend, recordedAreas, stiffnessTrend, type AreaKey } from '@/domain/care'
-import { fmtDate } from '@/lib/formatting/time'
+import { fmtDate, unbroken } from '@/lib/formatting/time'
 import { healthDataShared } from '@/lib/security/demoConsent'
 import { DayAfterAnswer, GoalsAnswer, MovementAnswer, StiffnessAnswer, ThenAndNow, type SubHeading, type Track } from './Answers'
 import { Entries, Table } from './Entries'
@@ -18,7 +18,6 @@ import {
   emptyAnswer,
   goalSeries,
   inWindow,
-  nb,
   outOf10,
   painSeries,
   percentOfTypical,
@@ -50,7 +49,7 @@ function Explorer({ client, audience }: { client: DemoClient; audience: Audience
   const state = useDemoStore()
   const [now] = useState(() => Date.now())
   const [chosen, setChosen] = useState<AreaKey | null>(null)
-  const [range, setRange] = useState<keyof typeof RANGE_LABEL>('all')
+  const [picked, setPicked] = useState<keyof typeof RANGE_LABEL | null>(null)
   const headingId = useId()
   const name = client.preferredName
   const Heading = audience === 'client' ? 'h1' : 'h2'
@@ -78,6 +77,9 @@ function Explorer({ client, audience }: { client: DemoClient; audience: Audience
   }, [state, client.id, now])
 
   const { visits, firstAt } = record
+  const ranges = rangeChoices(firstAt, now)
+  // Opens on the days that Home, Today and the client list summarise, so all of them tell one story.
+  const range = picked ?? (ranges.includes('days90') ? 'days90' : 'all')
   const window = useMemo(() => rangeWindow(range, visits, firstAt, now), [range, visits, firstAt, now])
   const stories = useMemo<Story[]>(
     () =>
@@ -130,7 +132,6 @@ function Explorer({ client, audience }: { client: DemoClient; audience: Audience
     stiffness: (wide: boolean) => (stiffness ? <StiffnessAnswer {...card} {...stiffness} wide={wide} therapistName={therapistName} /> : null),
   }
 
-  const ranges = rangeChoices(firstAt, now)
   // Only the range's visits are classified, so the panel, its facts and its table read one series.
   const pattern = audience === 'therapist' ? clientRecovery(state, client.id, window).result : null
 
@@ -143,7 +144,7 @@ function Explorer({ client, audience }: { client: DemoClient; audience: Audience
         stories={stories}
         story={story}
         onStory={setChosen}
-        controls={ranges.length > 1 ? <Segmented label="Time range" value={range} options={ranges.map((value) => ({ value, label: RANGE_LABEL[value] }))} onChange={setRange} /> : null}
+        controls={ranges.length > 1 ? <Segmented label="Time range" value={range} options={ranges.map((value) => ({ value, label: RANGE_LABEL[value] }))} onChange={setPicked} /> : null}
         window={window}
         now={now}
         visits={faces}
@@ -176,8 +177,8 @@ function Explorer({ client, audience }: { client: DemoClient; audience: Audience
             caption="Recovery Index at each visit, prototype"
             head={['Visit', 'Index', 'Pain', 'Stiffness', 'Range of motion']}
             rows={pattern.evidence.includedPoints.map(({ observedAt, recoveryIndex, rawScores: { pain, stiffness: stiff, rom } }) => [
-              nb(fmtDate(observedAt)),
-              nb(`${round1(recoveryIndex)} of 100`),
+              unbroken(fmtDate(observedAt)),
+              unbroken(`${round1(recoveryIndex)} of 100`),
               pain === null ? 'Not recorded' : outOf10(pain),
               stiff === null ? 'Not recorded' : outOf10(stiff),
               rom === null ? 'Not measured' : `${percentOfTypical(rom)} of typical`,

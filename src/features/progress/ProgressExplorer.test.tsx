@@ -42,6 +42,18 @@ describe('ProgressExplorer', () => {
     expect(screen.getByRole('figure', { name: /^Body figure from the front\. Left shoulder: 5 out of 10/ })).toBeInTheDocument()
   })
 
+  it('opens on the days Home summarises when the record is older, and still offers everything', () => {
+    const long = Date.now() - 200 * 86_400_000
+    useDemoStore.setState((state) => {
+      const first = state.observations.find((item) => item.clientId === noa)
+      return first ? { observations: [{ ...first, id: 'long-ago', observedAt: new Date(long).toISOString() }, ...state.observations] } : {}
+    })
+    show(noa, 'client')
+    expect(screen.getByRole('button', { name: '90 days' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Since start' })).toHaveAttribute('aria-pressed', 'false')
+    expect(curve('Lower back')).toHaveAttribute('aria-valuemax', String(clientSummary(useDemoStore.getState(), noa, Date.now())?.trend?.count))
+  })
+
   it('turns the figure to the side where the area is', () => {
     show(noa, 'client')
     expect(screen.getByRole('figure', { name: /^Body figure from the back\. Lower back: 2 out of 10/ })).toBeInTheDocument()

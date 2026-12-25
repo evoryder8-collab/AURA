@@ -17,13 +17,13 @@ import {
   type TrendMeasure,
 } from '@/domain/care'
 import { practiceDayStart } from '@/lib/dates/practice'
-import { daysBetween, fmtDate, fmtDay, fmtTime } from '@/lib/formatting/time'
-import { lowerFirst, nb, type Audience, type DayAfter, type PainPoint, type RangeKey } from './model'
+import { daysBetween, fmtDate, fmtDay, fmtTime, unbroken } from '@/lib/formatting/time'
+import { lowerFirst, type Audience, type DayAfter, type PainPoint, type RangeKey } from './model'
 
 export type Answer = { readonly headline: string; readonly detail: string }
 
 /** "13 October": the year only matters in the tables. */
-export const longDate = (at: number | string) => nb(fmtDate(at).replace(/ \d{4}$/, ''))
+export const longDate = (at: number | string) => unbroken(fmtDate(at).replace(/ \d{4}$/, ''))
 
 // ---------- Areas ----------
 
@@ -83,7 +83,7 @@ export function painAnswer(label: string, points: readonly PainPoint[]): Answer 
       ? `Recorded once, on ${since}`
       : trend.direction !== 'same'
         ? `${Math.abs(trend.change)} points ${trend.direction} since ${since}`
-        : `${trend.count} entries ${trend.lowest === trend.highest ? `all at ${trend.latest.value}` : `between ${nb(`${trend.lowest} and ${trend.highest}`)}`} since ${since}`
+        : `${trend.count} entries ${trend.lowest === trend.highest ? `all at ${trend.latest.value}` : `between ${unbroken(`${trend.lowest} and ${trend.highest}`)}`} since ${since}`
   return { headline: headline(label, trend), detail }
 }
 
@@ -103,11 +103,11 @@ const WAY: Record<TrendMeasure, { readonly lower: string; readonly higher: strin
  */
 export function course(trend: ThenNow, values: readonly number[], noun: 'visit' | 'rating', times = values.length): { readonly went: string; readonly aside: string | null } {
   if (trend.count === 1) return { went: noun === 'visit' ? 'recorded once' : 'rated once', aside: null }
-  const count = nb(`${times} ${noun}s`)
+  const count = unbroken(`${times} ${noun}s`)
   const every = times === 1 ? `within one ${noun}` : `at ${times === 2 ? `both ${noun}s` : `all ${count}`}`
   if (trend.direction === 'same') {
     const [low, high] = [Math.min(...values), Math.max(...values)].map((value) => `${value}${trend.measure === 'movement' ? '°' : ''}`)
-    const range = nb(`${low} and ${high}`)
+    const range = unbroken(`${low} and ${high}`)
     const steady = trend.highest - trend.lowest < (trend.measure === 'movement' ? CHANGE_PERCENT : CHANGE_POINTS)
     return steady
       ? { went: `about the same ${every}`, aside: low === high ? `${low} each time` : `Between ${range}` }
@@ -160,8 +160,8 @@ export function dayAfterAnswer(rows: readonly DayAfter[]): Answer | null {
     .sort((a, b) => b.count - a.count)
   const [lead, ...rest] = counts as [(typeof counts)[number], ...typeof counts]
   const others = [
-    ...rest.filter(({ count }) => count > 0).map(({ way, count }) => `${lowerFirst(WORDS[way])} ${nb(`after ${count}`)}`),
-    ...(missing > 0 ? [`no reply ${nb(`after ${missing}`)}`] : []),
+    ...rest.filter(({ count }) => count > 0).map(({ way, count }) => `${lowerFirst(WORDS[way])} ${unbroken(`after ${count}`)}`),
+    ...(missing > 0 ? [`no reply ${unbroken(`after ${missing}`)}`] : []),
   ].join(', ')
   return {
     headline: `${WORDS[lead.way]} the next day after ${lead.count < total ? `${lead.count} of ${total} visits` : total === 1 ? 'the visit' : `${all(total)} visits`}`,
@@ -199,8 +199,8 @@ export function entrySource(point: PainPoint, audience: Audience, recorder: stri
 
 /** "Latest entry, yesterday at 18:40" at rest; the entry's own day while another one is read. */
 export function entryWhen(at: number, latest: boolean, now: number): string {
-  const time = nb(`at ${fmtTime(at)}`)
-  const day = nb(fmtDay(at))
+  const time = unbroken(`at ${fmtTime(at)}`)
+  const day = unbroken(fmtDay(at))
   if (!latest) return `${day} ${time}`
   const days = daysBetween(at, now)
   return `Latest entry, ${days <= 0 ? `today ${time}` : days === 1 ? `yesterday ${time}` : `${days} days ago, ${day}`}`

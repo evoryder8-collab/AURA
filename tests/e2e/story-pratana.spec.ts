@@ -24,7 +24,7 @@ test('a 90-minute booking with Pratana crosses zero, finishes at 102 minutes and
   const appointmentId = href.split('/').pop() ?? ''
   expect(appointmentId).toMatch(/^appointment-/)
   await checkIn.click()
-  await page.getByRole('button', { name: 'All still accurate' }).click()
+  await page.getByRole('button', { name: 'Still accurate' }).click()
   await page.getByRole('button', { name: 'I’m ready' }).click()
   await expect(page.getByRole('heading', { name: 'Thank you, Mira' })).toBeVisible()
 

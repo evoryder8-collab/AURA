@@ -19,13 +19,13 @@ test('a day-seven update reaches Wassana before day eight; arrival adds the calf
   // Wassana sees others today; the dated update waits for her in her client list and on Mira's page.
   await signInAs(page, 'therapist', IDS.wassana, '/therapist/clients')
   const row = page.getByRole('link', { name: /Mira Ellison/ })
-  await expect(row).toContainText('Tomorrow · 10:00 with you')
-  await expect(row).toContainText('Left shoulder · Today')
-  await expect(row.getByLabel('7 out of 10')).toBeVisible()
+  await expect(row).toContainText(/Tomorrow\s+10:00.*with you/)
+  await expect(row).toContainText('Left shoulder')
+  await expect(row).toContainText('7 out of 10')
   await row.click()
   await expect(page.getByRole('heading', { level: 1, name: 'Mira Ellison' })).toBeVisible()
   const latest = page.getByRole('main')
-  await expect(latest).toContainText('Today · 08:30')
+  await expect(latest).toContainText('today at 08:30')
   await expect(latest).toContainText('Turning to look behind the car still hurts.')
 
   // Day eight, at the practice: the update now reads "Yesterday".
@@ -34,13 +34,13 @@ test('a day-seven update reaches Wassana before day eight; arrival adds the calf
   const next = page.locator('.next')
   await expect(next).toContainText('Mira Ellison')
   await expect(next).toContainText('Left shoulder')
-  await expect(next.getByLabel('7 out of 10').first()).toBeVisible()
-  await expect(next).toContainText('Yesterday · 08:30')
+  await expect(next).toContainText('7 out of 10')
+  await expect(next).toContainText('yesterday at 08:30')
   await expect(next).toContainText('Turning to look behind the car still hurts.')
   await page.getByRole('link', { name: 'Begin arrival' }).click()
   await expect(page.getByText('Please hand this screen to Mira')).toBeVisible()
   const card = page.locator('article', { has: page.getByRole('heading', { name: 'Left shoulder' }) })
-  await expect(card).toContainText('Yesterday · 08:30')
+  await expect(card).toContainText(/yesterday\sat\s08:30/)
   await card.getByRole('button', { name: /Still accurate/ }).click()
   await page.getByText('Choose from a list instead').click()
   await page.getByRole('combobox', { name: 'Area' }).selectOption('calf')
@@ -55,17 +55,17 @@ test('a day-seven update reaches Wassana before day eight; arrival adds the calf
   // Session Mode: both regions with their own scores and sides.
   const caption = page.locator('.body-stage figcaption')
   await expect(caption).toContainText('Left shoulder, 7 out of 10')
-  await expect(caption).toContainText('Right calf, 3 out of 10, on the back of the body')
   await expect(page.locator('.body-label', { hasText: 'Left shoulder' })).toContainText('confirmed')
-
-  // Face up, head at the top: the client's left is on the viewer's right…
-  expect(await dotOffset(page, 'shoulder:left')).toBeGreaterThan(0)
-  expect(await dotOffset(page, 'calf:right')).toBeLessThan(0)
-  // …and after turning over, on the viewer's left, with the calf now in view.
-  await page.getByRole('button', { name: /Flip to face down/ }).click()
+  // It opens on the side that shows the most: the calf is on the back, and the shoulder shows from both sides.
+  // Face down, head at the top: the client's left is on the viewer's left, with the calf in view…
   await expect(caption).toContainText('Right calf, 3 out of 10')
   await expect(caption).not.toContainText('Right calf, 3 out of 10, on the')
-  await expect(caption).toContainText('Left shoulder, 7 out of 10')
   await expect.poll(() => dotOffset(page, 'shoulder:left')).toBeLessThan(0)
   await expect.poll(() => dotOffset(page, 'calf:right')).toBeGreaterThan(0)
+  // …and after turning over, on the viewer's right, with the calf said to be on the back.
+  await page.getByRole('button', { name: /Flip to face up/ }).click()
+  await expect(caption).toContainText('Left shoulder, 7 out of 10')
+  await expect(caption).toContainText('Right calf, 3 out of 10, on the back of the body')
+  await expect.poll(() => dotOffset(page, 'shoulder:left')).toBeGreaterThan(0)
+  await expect.poll(() => dotOffset(page, 'calf:right')).toBeLessThan(0)
 })

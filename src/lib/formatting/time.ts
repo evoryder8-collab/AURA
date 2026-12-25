@@ -86,3 +86,17 @@ export function dayPhrase(value: string | number | Date, now: string | number | 
 /** For use inside a sentence: "yesterday at 18:40" or "on Sat 14 Nov at 09:10". */
 export const whenPhrase = (value: string | number | Date, now: string | number | Date = Date.now()) =>
   `${dayPhrase(value, now)} at ${fmtTime(value)}`
+
+/** The same words, kept on one line: a date or a duration that breaks in the middle is read twice. */
+export const unbroken = (text: string) => text.replace(/ /g, '\u00a0')
+
+/** "in 50 minutes", "in 2 hours 10 minutes", "tomorrow": how long the therapist has. */
+export function untilPhrase(value: string | number | Date, now: number = Date.now()) {
+  const minutes = Math.round((toDate(value).getTime() - now) / 60_000)
+  if (minutes <= 0) return 'now'
+  if (minutes < 60) return unbroken(`in ${minutesLabel(minutes)}`)
+  if (daysBetween(now, value) > 0) return dayPhrase(value, now)
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return `in ${unbroken(`${hours} ${hours === 1 ? 'hour' : 'hours'}`)}${rest ? ` ${unbroken(minutesLabel(rest))}` : ''}`
+}

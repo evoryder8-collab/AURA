@@ -1,0 +1,40 @@
+.then-now {
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.then-now strong {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: var(--text);
+}
+
+.then-now__was {
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.then-now__to {
+  font-size: 16px;
+}
+
+.then-now--lg strong {
+  font-size: clamp(64px, 17vw, 92px);
+  font-weight: 760;
+  letter-spacing: -0.055em;
+  line-height: 0.86;
+}
+
+.then-now--lg .then-now__was {
+  font-family: var(--font-display);
+  font-size: clamp(34px, 9vw, 46px);
+  font-weight: 680;
+  letter-spacing: -0.03em;
+}
+
+.then-now--lg .then-now__to {
+  font-size: 20px;
+}

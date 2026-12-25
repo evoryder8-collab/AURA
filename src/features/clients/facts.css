@@ -1,0 +1,26 @@
+.fact h3 {
+  margin-bottom: 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.fact p {
+  font-size: 17px;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.fact .fact__private {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin-top: 6px;
+  font-size: 15px;
+  color: var(--text-dim);
+}
+
+.fact__private svg {
+  flex: none;
+  transform: translateY(2px);
+}

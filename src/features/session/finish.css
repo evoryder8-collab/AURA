@@ -1,131 +1,143 @@
-.finish {
-  max-width: 760px;
+/* After the session: the time as one picture, what to give on top of it, then the measures that take one thumb. */
+.finish header p {
+  margin-top: 4px;
+  font-size: 17px;
+  color: var(--text-soft);
+}
+
+.finish__main {
+  display: grid;
+  gap: var(--s-5);
+}
+
+.finish__time {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.finish__answer {
+  font-size: clamp(26px, 7.2vw, 34px);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.finish__answer em {
+  font-style: normal;
+  color: var(--lantern);
+}
+
+/* The booked time, and in gold what was given past it. */
+.finish__bar {
+  display: flex;
+  gap: 4px;
+  height: 34px;
+  border-radius: 12px;
+  background: rgba(214, 222, 255, 0.14);
+  overflow: hidden;
+}
+
+.finish__bar i {
+  flex: 0 1 calc(var(--given) * 100%);
+  border-radius: 12px 6px 6px 12px;
+  background: linear-gradient(90deg, #6fa8ff, #7af7df);
+  transform-origin: 0 50%;
+  animation: finish-fill 700ms var(--ease) backwards;
+}
+
+.finish__bar i:only-child {
+  border-radius: 12px;
+}
+
+.finish__bar .is-extra {
+  flex: 1 0 max(8px, var(--extra) * 100%);
+  border-radius: 6px 12px 12px 6px;
+  background: linear-gradient(90deg, #ffb45e, #ffe08f);
+  animation-delay: 550ms;
+}
+
+@keyframes finish-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .finish__bar i {
+    animation: none;
+  }
 }
 
 .finish__times {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--s-2);
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: var(--s-3);
 }
 
 .finish__times > div {
   display: grid;
-  justify-items: center;
   gap: 2px;
-  padding: var(--s-4) var(--s-2);
-  border-radius: var(--r-lg);
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.03);
+}
+
+.finish__times > div:nth-child(2) {
+  justify-items: center;
+}
+
+.finish__times > div:last-child {
+  justify-items: end;
 }
 
 .finish__times strong {
-  font-size: clamp(38px, 11vw, 60px);
-  font-weight: 300;
+  font-family: var(--font-display);
+  font-size: clamp(38px, 11vw, 52px);
+  font-weight: 650;
   line-height: 1;
+  letter-spacing: -0.04em;
 }
 
-.finish__times span:last-child {
-  font-size: 13px;
-  color: var(--text-dim);
-}
-
-.finish__times .is-extra {
-  border-color: rgba(243, 207, 142, 0.45);
-  background: rgba(243, 207, 142, 0.07);
+.finish__times span {
+  font-size: 15px;
+  color: var(--text-soft);
 }
 
 .finish__times .is-extra strong {
   color: var(--lantern);
 }
 
-.finish__bonus {
-  display: grid;
-  gap: var(--s-4);
-}
-
-.finish__stepper {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: var(--s-3);
-}
-
-.finish__stepper .input {
-  text-align: center;
-  font-size: 28px;
-  font-weight: 600;
-}
-
-.finish__confirmed {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--aqua);
-  font-weight: 650;
-}
-
-.finish__preview {
-  display: grid;
-  gap: 6px;
-  padding: var(--s-4);
-  border-radius: var(--r-md);
-  background: rgba(3, 12, 14, 0.4);
-  border: 1px solid var(--line);
-}
-
-.finish__preview p {
-  font-size: 16.5px;
-  font-weight: 550;
-}
-
-.finish__measures {
-  display: grid;
-  gap: var(--s-5);
-}
-
-.finish__rom {
-  display: grid;
-  gap: var(--s-3);
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.finish__rom .segmented {
-  justify-self: start;
-}
-
-.finish__degrees {
-  position: relative;
-  max-width: 160px;
-}
-
-.finish__degrees span {
-  position: absolute;
-  right: 16px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--text-dim);
-}
-
 .finish__saved {
+  font-size: 16px;
+  font-weight: 600;
   color: var(--aqua);
-  font-size: 14px;
+}
+
+/* Always in the page, so a screen reader hears it fill; no gap while it is empty. */
+.finish__saved:empty {
+  position: absolute;
 }
 
 /* Correcting when the session really ended: a warning card after a timer left running, a quiet disclosure otherwise. */
-.finish__correct {
+.finish__correct,
+.finish__late[open] {
   display: grid;
   gap: var(--s-3);
 }
 
-details.finish__correct > summary {
-  min-height: var(--touch);
+.finish__late > summary {
   display: flex;
   align-items: center;
+  min-height: var(--touch);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--aqua);
+  text-underline-offset: 5px;
   cursor: pointer;
-  color: var(--aqua);
-  font-weight: 650;
+}
+
+.finish__late p {
+  font-size: 16px;
+  color: var(--text-soft);
 }
 
 .finish__end {
@@ -143,4 +155,212 @@ details.finish__correct > summary {
 
 .finish__end .form-error {
   flex-basis: 100%;
+}
+
+.finish :is(p, summary) {
+  text-wrap: pretty;
+}
+
+.finish__bonus {
+  display: grid;
+  align-content: start;
+  gap: var(--s-4);
+}
+
+.finish__stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.finish__stepper .icon-button {
+  width: 64px;
+  height: 64px;
+  color: var(--text);
+}
+
+.finish__stepper .input {
+  width: 100%;
+  max-width: 180px;
+  height: 84px;
+  margin-inline: auto;
+  padding-inline: 0;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: clamp(48px, 15.5vw, 60px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  color: var(--lantern);
+}
+
+.finish__stepper label {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.finish__confirmed {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.finish__confirmed svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--aqua);
+}
+
+.finish__preview span {
+  font-size: 15px;
+  color: var(--text-soft);
+}
+
+.finish__preview p {
+  margin-top: 2px;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+.finish__resume {
+  text-align: center;
+  color: var(--text-soft);
+}
+
+.finish__measures {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--s-6);
+}
+
+.finish__measure {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.finish__measure h3,
+.finish__measure legend {
+  padding: 0;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.finish__measure legend {
+  margin-bottom: var(--s-3);
+}
+
+.finish__measure > p,
+.finish__degrees p {
+  font-size: 15px;
+  color: var(--text-soft);
+}
+
+.finish__movement {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+}
+
+.finish__movement .select {
+  flex: 1 1 200px;
+}
+
+.finish__movement .segmented {
+  flex: 0 1 auto;
+}
+
+.finish__degrees {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px var(--s-4);
+}
+
+.finish__degrees label {
+  position: relative;
+}
+
+.finish__degrees .input {
+  padding-right: 30px;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.finish__degrees label span {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 22px;
+  color: var(--text-soft);
+}
+
+.finish__degrees p {
+  grid-column: 1 / -1;
+}
+
+.finish__degrees input[type='range'] {
+  appearance: none;
+  width: 100%;
+  height: var(--touch);
+  margin: 0;
+  background: linear-gradient(rgba(214, 222, 255, 0.2), rgba(214, 222, 255, 0.2)) center / 100% 8px no-repeat;
+  border-radius: 4px;
+  touch-action: pan-y;
+}
+
+.finish__degrees input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #fff 20%, var(--aqua) 75%);
+}
+
+.finish__degrees input[type='range']::-moz-range-thumb {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #fff 20%, var(--aqua) 75%);
+}
+
+@media (forced-colors: active) {
+  .finish__degrees input[type='range'] {
+    appearance: auto;
+  }
+}
+
+.finish__left {
+  text-align: center;
+  color: var(--text-soft);
+}
+
+@media (min-width: 1100px) {
+  .finish {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .finish > header,
+  .finish > .button,
+  .finish__left {
+    grid-column: 1 / -1;
+  }
+
+  .finish > .button {
+    justify-self: center;
+    min-width: 320px;
+  }
 }

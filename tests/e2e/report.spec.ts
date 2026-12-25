@@ -6,6 +6,30 @@ import { IDS, freshDemo, signInAs } from './helpers'
 const PRIVATE = 'Private working note: guarded on rotation; check the bolster height next time.'
 const FOR_DOCTOR = 'Left shoulder discomfort has stayed at 5–7/10 across both therapists for six weeks.'
 
+test('on the smallest phone the report page stays short and the whole report is one key press away', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await freshDemo(page)
+  await signInAs(page, 'therapist', IDS.pratana, `/therapist/clients/${IDS.mira}/report`)
+  const open = page.getByRole('button', { name: 'Read the whole report' })
+  await expect(open).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(2600)
+  // Asking the client comes right after it, and a range in the note never splits across two lines.
+  const [reading, asking] = [await open.boundingBox(), await page.getByRole('button', { name: /ask mira to review/i }).boundingBox()]
+  expect((asking?.y ?? 0) - (reading?.y ?? 0)).toBeLessThan(120)
+  const range = page.getByRole('form', { name: 'Report settings' }).locator('summary').getByText('5–6/10', { exact: true })
+  expect(await range.evaluate((element) => element.getClientRects().length)).toBe(1)
+
+  await open.focus()
+  await page.keyboard.press('Enter')
+  const sheet = page.getByRole('dialog', { name: 'The whole report' })
+  for (const part of ['Affected areas', 'Body map', 'Pain over time', 'Visits', 'About this report']) {
+    await expect(sheet.getByRole('heading', { name: part, exact: true })).toBeAttached()
+  }
+  await page.keyboard.press('Escape')
+  await expect(sheet).toHaveCount(0)
+  await expect(open).toBeFocused()
+})
+
 test('notes stay separate, the client consents, and the PDF downloads', async ({ page }) => {
   await freshDemo(page)
   await signInAs(page, 'therapist', IDS.wassana, `/therapist/clients/${IDS.mira}`)
@@ -18,21 +42,28 @@ test('notes stay separate, the client consents, and the PDF downloads', async ({
 
   // A private note and a separate doctor-facing note.
   await sections.getByRole('button', { name: 'Notes' }).click()
-  await page.getByRole('button', { name: 'Private working note' }).click()
+  const purpose = page.getByRole('group', { name: 'Who the note is for' })
+  await purpose.getByRole('button', { name: 'Private' }).click()
   await page.getByRole('textbox', { name: 'Note' }).fill(PRIVATE)
   await page.getByRole('button', { name: 'Save note' }).click()
-  await page.getByRole('button', { name: 'For a doctor’s report' }).first().click()
+  await purpose.getByRole('button', { name: 'For a report' }).click()
   await page.getByRole('textbox', { name: 'Note' }).fill(FOR_DOCTOR)
   await page.getByRole('button', { name: 'Save note' }).click()
   await expect(page.getByText(PRIVATE)).toBeVisible()
   await expect(page.getByText(FOR_DOCTOR)).toBeVisible()
 
   // The builder offers only the report note.
-  await page.getByRole('button', { name: 'Prepare report for a doctor' }).click()
+  await page.getByRole('link', { name: 'Prepare report for a doctor' }).click()
+  await page.getByText('Your note', { exact: true }).click()
   const notes = page.getByRole('radiogroup', { name: /choose a note/i })
   await expect(notes).toContainText(FOR_DOCTOR)
   await expect(page.getByText(PRIVATE)).toHaveCount(0)
   await notes.getByRole('radio', { name: new RegExp(FOR_DOCTOR.slice(0, 30)) }).click()
+  // Without opening anything, the page says what leaves the practice, word for word.
+  const settings = page.getByRole('form', { name: 'Report settings' })
+  await expect(settings).toContainText('Photographs are not included.')
+  await expect(settings.locator('summary', { hasText: 'Your note' })).toContainText(FOR_DOCTOR)
+  await page.getByText('Contains', { exact: true }).click()
   await expect(page.getByRole('checkbox', { name: /include photographs/i })).not.toBeChecked()
   await expect(page.getByRole('button', { name: /download pdf/i })).toHaveCount(0)
   await page.getByRole('button', { name: /ask mira to review/i }).click()

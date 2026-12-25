@@ -265,7 +265,7 @@ describe('FINDINGS: session timing, Bonus Care and follow-ups', () => {
     const id = book(mira, pratana, start, 90)
     runSession(id, start, finish)
     const view = renderFinish(id)
-    const header = view.container.querySelector('.finish header .eyebrow')?.textContent ?? ''
+    const header = view.container.querySelector('.finish header p')?.textContent ?? ''
     const match = /(\d\d):(\d\d)–(\d\d):(\d\d)/.exec(header)
     const [h1, m1, h2, m2] = (match?.slice(1) ?? []).map(Number)
     const headerMinutes = ((h2 ?? 0) * 60 + (m2 ?? 0)) - ((h1 ?? 0) * 60 + (m1 ?? 0))

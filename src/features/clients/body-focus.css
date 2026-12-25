@@ -1,0 +1,40 @@
+.body-focus {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  container-type: size;
+}
+
+/* As tall as asked for, unless the frame is too narrow for a figure that size: a figure is 0.41 as wide as it is high. */
+.body-focus__figure {
+  --high: min(var(--zoom) * 100cqh, 100cqw / 0.39);
+  position: absolute;
+  top: clamp(min(0px, 100cqh - var(--high)), 50cqh - var(--middle) * var(--high), 0px);
+  left: 50%;
+  width: max(100cqw, var(--high) * 0.4133);
+  height: var(--high);
+  display: flex;
+  justify-content: center;
+  transform: translateX(-50%);
+}
+
+.body-focus__figure .body-thumb {
+  flex: none;
+  max-width: none;
+}
+
+/* The figure continues past the frame, so it fades instead of being cut. */
+.body-focus[data-more-below] {
+  -webkit-mask-image: linear-gradient(#000 78%, transparent);
+  mask-image: linear-gradient(#000 78%, transparent);
+}
+
+.body-focus[data-more-above] {
+  -webkit-mask-image: linear-gradient(transparent, #000 22%);
+  mask-image: linear-gradient(transparent, #000 22%);
+}
+
+.body-focus[data-more-above][data-more-below] {
+  -webkit-mask-image: linear-gradient(transparent, #000 20%, #000 80%, transparent);
+  mask-image: linear-gradient(transparent, #000 20%, #000 80%, transparent);
+}

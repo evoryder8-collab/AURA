@@ -94,14 +94,17 @@ export function changePhrase(trend: ThenNow): string {
   return `${trend.direction === 'lower' ? 'Down' : 'Up'} from ${shown(trend.first)} to ${shown(trend.latest)}`
 }
 
-/** "5 points lower", "27° further", "About the same" or "Recorded once". */
+/**
+ * "5 points lower", "27° further", "About the same" or "Recorded once". It stands beside both numbers, so a score that
+ * moved by one point says "1 point lower" and never "About the same"; it still does not count as a change.
+ */
 export function changeAmount(trend: ThenNow): string {
-  if (trend.count === 1 || trend.direction === 'same') return changePhrase(trend)
-  const { first, latest } = trend
+  const { first, latest, change } = trend
+  if (trend.count === 1 || !change) return changePhrase(trend)
   if (first.degrees !== undefined && latest.degrees !== undefined) {
-    return `${Math.abs(latest.degrees - first.degrees)}° ${trend.direction === 'lower' ? 'less' : 'further'}`
+    return trend.direction === 'same' ? changePhrase(trend) : `${Math.abs(latest.degrees - first.degrees)}° ${trend.direction === 'lower' ? 'less' : 'further'}`
   }
-  return `${Math.abs(trend.change)} points ${trend.direction}`
+  return `${Math.abs(change)} ${Math.abs(change) === 1 ? 'point' : 'points'} ${change < 0 ? 'lower' : 'higher'}`
 }
 
 export type TrendVoice = 'client' | 'therapist'

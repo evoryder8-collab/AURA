@@ -18,111 +18,80 @@
   padding-left: 44px;
 }
 
-.client-rows {
-  display: grid;
-  gap: var(--s-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* The living practice */
+
+.clients-page {
+  width: min(100%, 1320px);
+  gap: var(--s-5);
 }
 
-.client-row {
-  position: relative;
-  display: grid;
-  gap: var(--s-3);
-  padding: var(--s-4) calc(var(--s-4) + 24px) var(--s-4) var(--s-4);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.012)), var(--glass);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  color: var(--text);
-  text-decoration: none;
-  transition:
-    border-color var(--t-fast) var(--ease),
-    background var(--t-fast) var(--ease);
-}
-
-.client-row:hover {
-  border-color: var(--line-strong);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02)), var(--glass);
-}
-
-.client-row:focus-visible {
-  border-radius: var(--r-lg);
-}
-
-.client-row__who {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-}
-
-.client-row__name {
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  overflow-wrap: anywhere;
-}
-
-.client-row__team {
+.clients-page__top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-6);
 }
 
-.client-row__portraits {
-  display: flex;
+.clients-page__top .client-search {
+  flex: 1 1 260px;
+  max-width: 380px;
 }
 
-.client-row__portraits .portrait + .portrait {
-  margin-left: -8px;
+.clients-page__list {
+  padding-block: var(--s-5) var(--s-2);
 }
 
-.client-row__portraits .portrait {
-  box-shadow: 0 0 0 2px var(--ink-850);
+.clients-page__list h2 {
+  margin-bottom: var(--s-1);
 }
 
-.client-row__fact {
+.practice {
+  container-type: inline-size;
   display: grid;
-  gap: 3px;
-  min-width: 0;
-  font-size: 14.5px;
+  gap: var(--s-6);
 }
 
-.client-row__fact .eyebrow {
-  font-size: 11px;
+.practice__answer {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
 }
 
-.client-row__update {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
+.practice__answer strong {
+  font-size: 72px;
+  font-weight: 760;
+  letter-spacing: -0.055em;
+  line-height: 0.9;
+  margin-right: 5px;
 }
 
-.client-row__update > span:last-child {
-  min-width: 0;
-  padding-top: 2px;
+.practice__rest {
+  margin-top: var(--s-3);
+  font-size: 17px;
+  color: var(--text-soft);
 }
 
-.client-row__go {
-  position: absolute;
-  right: var(--s-4);
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--text-faint);
+.practice__basis {
+  margin-top: var(--s-2);
+  max-width: 36ch;
+  font-size: 15px;
+  color: var(--text-dim);
+  text-wrap: pretty;
 }
 
-@media (min-width: 760px) {
-  .client-row {
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.2fr);
+@media (min-width: 1000px) {
+  .practice {
+    grid-template-columns: 252px minmax(0, 1fr);
     align-items: center;
-    gap: var(--s-5);
-    padding-right: calc(var(--s-5) + 24px);
+    gap: var(--s-8);
+    padding: var(--s-8);
+  }
+
+  .practice .field {
+    --high: 240px;
   }
 }
 

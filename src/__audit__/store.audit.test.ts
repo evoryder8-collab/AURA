@@ -141,7 +141,7 @@ describe('audit: arrival', () => {
       url: '/therapist/arrival/appointment-mira-tomorrow',
       auth: demoAuth('therapist', wassana),
     })
-    await user.click(screen.getByRole('button', { name: 'All still accurate' }))
+    await user.click(screen.getByRole('button', { name: 'Still accurate' }))
     await user.click(screen.getByRole('button', { name: 'I’m ready' }))
 
     const state = useDemoStore.getState()

@@ -185,7 +185,7 @@ describe('report and cross-screen audit', () => {
     const card = document.querySelector('section.next') as HTMLElement
     await waitFor(() => expect(card.querySelector('.body-thumb__dot')).not.toBeNull())
     const figure = Number.parseInt(card.querySelector('.body-thumb__dot')!.textContent ?? '', 10)
-    const headline = Number.parseInt(within(card.querySelector('.next__headline') as HTMLElement).getByLabelText(/out of 10/).textContent ?? '', 10)
+    const headline = Number(/(\d+) out of 10/.exec(card.querySelector('.next__story')?.textContent ?? '')?.[1])
     expect({ headline, figure }).toEqual({ headline: 7, figure: 7 })
   })
 
@@ -197,7 +197,7 @@ describe('report and cross-screen audit', () => {
       url: '/client/arrival/appointment-noa-today',
       auth: demoAuth('client', NOA),
     })
-    await user.click(screen.getByRole('button', { name: 'All still accurate' }))
+    await user.click(screen.getByRole('button', { name: 'Still accurate' }))
     await user.type(screen.getByRole('textbox', { name: /Anything else for Pratana/ }), 'Left knee clicks on the stairs')
     await user.click(screen.getByRole('button', { name: 'I’m ready' }))
     expect(screen.getByRole('status')).toHaveTextContent('Thank you, Noa')
@@ -269,6 +269,7 @@ describe('report and cross-screen audit', () => {
     seedDemo()
     const store = () => useDemoStore.getState()
     const ivy = store().addClient({ preferredName: 'Ivy', email: '', phone: '', therapistId: PRATANA })
+    store().updateConsent(ivy, 'healthData', true)
     store().addAppointment({
       clientId: ivy,
       therapistId: PRATANA,
@@ -287,8 +288,9 @@ describe('report and cross-screen audit', () => {
     })
     renderAs({ therapistId: PRATANA }, '/therapist/today', createElement(TodayPage))
     expect(screen.getByRole('heading', { name: 'Ivy' })).toBeInTheDocument()
-    const headline = (document.querySelector('section.next .next__headline') as HTMLElement).textContent
-    expect(headline).not.toContain('Same as last visit')
+    const story = (document.querySelector('section.next .next__story') as HTMLElement).textContent
+    expect(story).toContain('No visits yet')
+    expect(story).not.toMatch(/last visit/i)
   })
 
   it('[F12, any TZ] the report builder does not show or offer photographs while the client has photography turned off', async () => {

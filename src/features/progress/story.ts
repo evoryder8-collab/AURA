@@ -83,7 +83,7 @@ export function painAnswer(label: string, points: readonly PainPoint[]): Answer 
       ? `Recorded once, on ${since}`
       : trend.direction !== 'same'
         ? `${Math.abs(trend.change)} points ${trend.direction} since ${since}`
-        : `${trend.count} entries ${trend.lowest === trend.highest ? `all at ${trend.latest.value}` : `between ${trend.lowest} and ${trend.highest}`} since ${since}`
+        : `${trend.count} entries ${trend.lowest === trend.highest ? `all at ${trend.latest.value}` : `between ${nb(`${trend.lowest} and ${trend.highest}`)}`} since ${since}`
   return { headline: headline(label, trend), detail }
 }
 
@@ -199,10 +199,11 @@ export function entrySource(point: PainPoint, audience: Audience, recorder: stri
 
 /** "Latest entry, yesterday at 18:40" at rest; the entry's own day while another one is read. */
 export function entryWhen(at: number, latest: boolean, now: number): string {
-  const when = `${fmtDay(at)} at ${fmtTime(at)}`
-  if (!latest) return when
+  const time = nb(`at ${fmtTime(at)}`)
+  const day = nb(fmtDay(at))
+  if (!latest) return `${day} ${time}`
   const days = daysBetween(at, now)
-  return `Latest entry, ${days <= 0 ? `today at ${fmtTime(at)}` : days === 1 ? `yesterday at ${fmtTime(at)}` : `${days} days ago, ${fmtDay(at)}`}`
+  return `Latest entry, ${days <= 0 ? `today ${time}` : days === 1 ? `yesterday ${time}` : `${days} days ago, ${day}`}`
 }
 
 // ---------- The order of the answers ----------

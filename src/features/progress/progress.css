@@ -531,7 +531,6 @@
 .entries__table {
   margin-top: var(--s-6);
   overflow-x: auto;
-  border-radius: var(--r-md);
 }
 
 .entries table {
@@ -547,11 +546,25 @@
   text-align: left;
 }
 
+/* The caption stays in view, whole, while its table scrolls sideways. */
+.entries caption > span {
+  display: block;
+  position: sticky;
+  left: 0;
+  width: fit-content;
+  max-width: 100cqw;
+}
+
 .entries :is(th, td) {
   padding: 11px var(--s-4) 11px 0;
   border-bottom: 1px solid var(--line);
   text-align: left;
   vertical-align: top;
+}
+
+/* Room for its words: a phone scrolls the table instead of stacking one word per line. */
+.entries td:not(:first-of-type) {
+  min-width: 10em;
 }
 
 .entries thead th {
@@ -574,6 +587,29 @@
 
 .progress-private p {
   color: var(--text-soft);
+}
+
+/* ---------- The smallest phones ---------- */
+
+@container progress (max-width: 300px) {
+  /* Its icon alone, still named, so the curve does not lose a row to it. */
+  .journey-hero__bar > .button {
+    justify-content: center;
+    gap: 0;
+    width: 44px;
+    padding: 0;
+    font-size: 0;
+  }
+
+  .pattern {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pattern .index-arc {
+    justify-self: center;
+    width: 180px;
+    margin-bottom: -28px;
+  }
 }
 
 /* ---------- Tablet ---------- */
@@ -721,6 +757,20 @@
     gap: var(--s-4);
   }
 
+  /* Alone in its row there is no neighbour to match. */
+  .answer--wide.answer--tracks {
+    grid-template-rows: none;
+  }
+
+  .answer--wide.answer--tracks .comets {
+    display: block;
+  }
+
+  /* The dates a pressed row tells take their room when they are told. */
+  .progress .comets__change > span:not([data-shown]) {
+    display: none;
+  }
+
   .progress .comets__row {
     gap: 2px var(--s-6);
   }
@@ -836,6 +886,7 @@
 @media (forced-colors: active) {
   .area-chip[aria-pressed='true'] {
     outline: 3px solid Highlight;
+    outline-offset: -3px;
   }
 
   .area-chip b {

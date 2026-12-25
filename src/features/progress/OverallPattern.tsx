@@ -1,4 +1,4 @@
-import { useId, type CSSProperties } from 'react'
+import { Fragment, useId, type CSSProperties } from 'react'
 import { IndexArc } from '@/components/charts'
 import { Badge } from '@/components/design-system/Badge'
 import type { clientRecovery } from '@/data/demo/selectors'
@@ -89,7 +89,14 @@ export function OverallPattern({ result, newestEntryAt, Heading }: { result: Res
             <div>
               <dt>Rule</dt>
               <dd>
-                <code>{explanation.triggeredRule}</code>
+                <code>
+                  {explanation.triggeredRule.split(/(?<=[._])/).map((part, index) => (
+                    <Fragment key={index}>
+                      {part}
+                      <wbr />
+                    </Fragment>
+                  ))}
+                </code>
               </dd>
             </div>
             <div>

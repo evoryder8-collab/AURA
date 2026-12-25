@@ -97,7 +97,9 @@ export function Table({ caption, head, rows }: { caption: string; head: readonly
     // The region scrolls sideways on a phone, so it can be focused and scrolled with the keyboard.
     <div className="entries__table" role="region" aria-labelledby={id} tabIndex={0}>
       <table>
-        <caption id={id}>{caption}</caption>
+        <caption id={id}>
+          <span>{caption}</span>
+        </caption>
         <thead>
           <tr>
             {head.map((cell) => (

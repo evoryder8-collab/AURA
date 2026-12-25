@@ -28,7 +28,7 @@ LID_LOOP = [7941, 6715, 6708, 7287, 6712, 6709, 6710, 6711, 7627, 6713, 7902, 67
 LID_MEET = 0.10           # closed-lid line, as a fraction from the lower margin up to the upper one
 LID_RADIUS = 0.0125       # lids rest on a dome this far from the eye centre
 LID_PIVOT = 0.008
-LID_SMOOTH = {"female": 70, "male": 320}       # his sculpt has deeper lid folds
+LID_SMOOTH = {"female": (70, 0.0), "male": (320, 0.016)}       # passes, and metres round the eye: his sculpt has deep folds past the lids
 RELIEF_BACK, RELIEF_FRONT = 1.1, 0.45      # how much the sculpted muscle relief is raised, 0 = as sculpted
 
 
@@ -294,13 +294,17 @@ def vertex_normals(V, F):
 
 def deepen(V, F, E, limb, marks):
     """Raises the sculpted muscle relief (forms a few centimetres wide) so blades, spine groove, trapezius and
-    calves read at phone size. Strongest on the back; head, hands and feet keep their own shape."""
+    calves read at phone size. Strongest on the back; head, hands and feet keep their own shape, and so nearly do
+    elbows and knees, whose small hollows would turn into dark pits."""
     N = vertex_normals(V, F)
     hand = (limb[:, 0] + limb[:, 1]) * np.clip((marks["wrist"][2] + 0.03 - V[:, 2]) / 0.06, 0, 1)
     form = ((V - spread(V, V, E, 0.018)) * N).sum(1, keepdims=True)
     form = np.clip(form - spread(form, V, E, 0.030), -0.006, 0.006)[:, 0]
     ramp = lambda a, b, x: np.clip((x - a) / (b - a), 0, 1)  # noqa: E731
     where = ramp(marks["eye"][2] - 0.13, marks["eye"][2] - 0.19, V[:, 2]) * ramp(0.05, 0.14, V[:, 2]) * (1 - hand)
+    for joint, width in (("elbow", 0.060), ("knee", 0.075)):
+        off = np.linalg.norm(np.column_stack([np.abs(V[:, 0]), V[:, 1:]]) - marks[joint], axis=1)
+        where = where * (1 - 0.85 * np.exp(-((off / width) ** 4)))
     gain = RELIEF_FRONT + (RELIEF_BACK - RELIEF_FRONT) * ramp(-0.35, 0.35, N[:, 1])
     return V + N * (form * gain * where)[:, None]
 
@@ -312,10 +316,21 @@ def plain_chest(V, F, E):
     for side in (1, -1):
         x = V[:, 0] * side
         chest = np.nonzero((x > 0.05) & (x < 0.15) & (height > 0.66) & (height < 0.78) & (V[:, 1] < 0))[0]
-        tip = V[chest[form[chest].argmax()]]
-        reach = np.clip(1.6 - np.linalg.norm(V - tip, axis=1) / 0.016, 0, 1)[:, None]
-        for _ in range(260):
-            V = V + 0.6 * reach * (neighbour_mean(V, E, len(V)) - V)
+        tip = chest[form[chest].argmax()]
+        n = vertex_normals(relax(V, E, 60), F)[tip]
+        u = np.cross(n, [0, 0, 1.0])
+        u /= np.linalg.norm(u)
+        frame = np.stack([u, np.cross(n, u), n], 1)
+        q = (V - V[tip]) @ frame
+        r = np.where(np.linalg.norm(q, axis=1) < 0.05, np.hypot(q[:, 0], q[:, 1]), 1)
+        # The chest as a bowed patch fitted to the skin round the nipple, laid over it.
+        bow = lambda p: np.stack([np.ones(len(p)), p[:, 0], p[:, 1], p[:, 0] ** 2, p[:, 0] * p[:, 1], p[:, 1] ** 2], 1)  # noqa: E731
+        ring, patch = (r > 0.015) & (r < 0.032), r < 0.024
+        fit = np.linalg.lstsq(bow(q[ring] / 0.03), q[ring, 2], rcond=None)[0]
+        own = np.clip((r[patch] - 0.011) / 0.013, 0, 1)
+        own = own * own * (3 - 2 * own)
+        V = V.copy()
+        V[patch] += frame[:, 2] * ((1 - own) * (bow(q[patch] / 0.03) @ fit - q[patch, 2]))[:, None]
     return V
 
 
@@ -376,8 +391,11 @@ def load(figure, level):
         V[margins] = neighbour_mean(V, rim, len(V))[margins]
     free = np.ones(len(V))
     free[margins] = 0               # the margins stay together while the lids are smoothed
-    soft = (np.clip(lids * 1.5, 0, 1) * free)[:, None]
-    for _ in range(LID_SMOOTH[figure]):
+    passes, reach = LID_SMOOTH[figure]
+    round_eye = np.min([np.where(V[:, 1] < c[1], np.hypot(V[:, 0] - c[0], V[:, 2] - c[2]), 1) for c in centres], axis=0)
+    folds = np.clip((reach + 0.008 - round_eye) / 0.008, 0, 1) if reach else 0
+    soft = (np.clip(np.maximum(lids * 1.5, folds), 0, 1) * free)[:, None]
+    for _ in range(passes):
         V += soft * 0.5 * (neighbour_mean(V, E, len(V)) - V)
 
     scale_rot, shift = atlas                # one similarity per island: into a single 0..1 square

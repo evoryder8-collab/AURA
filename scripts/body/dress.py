@@ -1,7 +1,8 @@
 """Garments and hair as their own surfaces over the posed body, in plain numpy.
 
 Every piece is cut from the dense body along a signed distance (negative inside), so its edge is a smooth
-curve rather than a row of mesh faces, then lifted off the skin and finished with a rounded hem.
+curve rather than a row of mesh faces, then lifted off the skin. The rolled hem is added to the light mesh
+(webmodel.py), because a decimator folds anything that fine.
 """
 
 import numpy as np
@@ -9,20 +10,24 @@ from mathutils import Vector
 from mathutils.kdtree import KDTree
 
 SKIN, FABRIC, HAIR = 0, 1, 2
-CLOTH = 0.0024            # fabric thickness, metres
-TUCK = 0.007              # how far the skin runs on under a hem
+CLOTH, EDGE = 0.0023, 0.0014                # how far the fabric stands off the skin, and at its thinner edge, metres
+SPAN = 0.010                                # the most an outline stands off a hollow it crosses
+TUCK, SINK = 0.020, 0.0045                  # how far the skin runs on under a hem, and how deep it dives within the first 12 mm
 
 # Heights in metres on the posed figure: (front, side, back) for each edge.
 SHORTS = {
     "female": dict(waist=(0.922, 0.946, 0.948), leg=0.708, rise=0.24, soften=180, tent=520),
     "male": dict(waist=(0.952, 0.970, 0.976), leg=0.676, rise=0.12, soften=180, tent=520),
 }
-# A racer-back sports top: a band, and straps given as (x, z) paths from the band over the shoulder. The back
-# strap runs between the shoulder blades, so both blades stay bare.
+# A racer-back sports top, drawn like a pattern: neckline and armhole as (x, z) points of a smooth curve, for the
+# front and for the back. Both meet over the shoulder, so a strap is one piece; between the straps the blades stay bare.
+SHOULDER = {"neck": [(0.066, 1.385), (0.066, 1.42), (0.066, 1.60)], "arm": [(0.099, 1.385), (0.099, 1.42), (0.099, 1.60)]}
 TOP = {"female": dict(
-    upper=(1.250, 1.206, 1.172), lower=(1.096, 1.098, 1.112), soften=320, tent=900,
-    front=((0.086, 1.235), (0.083, 1.300), (0.077, 1.360), (0.076, 1.395)),
-    back=((0.076, 1.395), (0.072, 1.366), (0.050, 1.325), (0.018, 1.275), (0.0, 1.225), (0.0, 1.160)), half_width=0.0165)}
+    lower=(1.096, 1.098, 1.112), soften=320, tent=900,
+    front=dict(neck=[(0.0, 1.262), (0.030, 1.267), (0.052, 1.290), (0.062, 1.325), *SHOULDER["neck"]],
+               arm=[(0.30, 1.171), (0.18, 1.172), (0.148, 1.177), (0.126, 1.194), (0.112, 1.223), (0.105, 1.262), (0.101, 1.312), *SHOULDER["arm"]]),
+    back=dict(neck=[(0.0, 1.296), (0.014, 1.301), (0.034, 1.325), (0.054, 1.355), *SHOULDER["neck"]],
+              arm=[(0.30, 1.171), (0.17, 1.172), (0.110, 1.177), (0.066, 1.193), (0.043, 1.222), (0.038, 1.258), (0.050, 1.300), (0.078, 1.346), *SHOULDER["arm"]]))}
 # Hairline height above the eyes by direction round the head, degrees from straight ahead (0) to the nape (180).
 HAIRLINE = {
     "female": dict(at=[0, 18, 36, 52, 64, 76, 90, 106, 122, 140, 160, 180],
@@ -30,7 +35,7 @@ HAIRLINE = {
     "male": dict(at=[0, 12, 24, 36, 47, 57, 66, 74, 82, 93, 106, 122, 140, 160, 180],
                  z=[0.070, 0.072, 0.075, 0.075, 0.068, 0.052, 0.030, 0.006, -0.014, -0.002, 0.000, -0.026, -0.042, -0.046, -0.046]),
 }
-HAIR_ROOT = 0.0005        # the hair starts this far under the skin, so the hairline has no edge
+HAIR_ROOT, HAIR_TUCK = 0.0005, 0.007        # the hair starts this far under the skin, so the hairline has no edge; the skin runs on under it
 HAIR_LIFT = {"female": (0.0095, 0.050), "male": (0.0072, 0.050)}      # full thickness, and how far from the hairline it takes to build
 
 
@@ -40,19 +45,21 @@ def smoothstep(a, b, x):
 
 
 class Part:
-    """Triangles with per-corner UVs and per-vertex channels: limb weights, distance from the hem, lash line."""
+    """Triangles with per-corner UVs and per-vertex channels: limb weights, distance from the hem, lash line, and for
+    skin its distance under the cloth."""
 
-    def __init__(self, V, T, UV, kind, limb, edge=None, lash=None):
+    def __init__(self, V, T, UV, kind, limb, edge=None, lash=None, under=None):
         self.V, self.T, self.UV, self.kind, self.limb = V, T, UV, kind, limb
         self.edge = np.full(len(V), 1.0) if edge is None else edge
         self.lash = np.zeros(len(V)) if lash is None else lash
+        self.under = np.full(len(V), -1.0) if under is None else under
 
     def compact(self):
         used, inverse = np.unique(self.T, return_inverse=True)
-        return Part(self.V[used], inverse.reshape(-1, 3), self.UV, self.kind, self.limb[used], self.edge[used], self.lash[used])
+        return Part(self.V[used], inverse.reshape(-1, 3), self.UV, self.kind, self.limb[used], self.edge[used], self.lash[used], self.under[used])
 
     def faces(self, keep):
-        return Part(self.V, self.T[keep], self.UV[keep], self.kind, self.limb, self.edge, self.lash)
+        return Part(self.V, self.T[keep], self.UV[keep], self.kind, self.limb, self.edge, self.lash, self.under)
 
 
 def triangles(F, UV):
@@ -123,7 +130,7 @@ def cut(part, sdf):
         mix = lambda X: X  # noqa: E731
     T = np.concatenate([whole[0], np.array(new_t, int).reshape(-1, 3)])
     UV = np.concatenate([whole[1], np.array(new_uv, float).reshape(-1, 3, 2)])
-    return Part(mix(part.V), T, UV, part.kind, mix(part.limb), lash=mix(part.lash)).compact()
+    return Part(mix(part.V), T, UV, part.kind, mix(part.limb), lash=mix(part.lash), under=mix(part.under)).compact()
 
 
 def boundary(part):
@@ -152,37 +159,90 @@ def largest(part):
     return part.faces(root == np.bincount(root).argmax()).compact()
 
 
-def add_hem(part, N, thickness, rings=5):
-    """A rounded (bullnose) edge from the outer surface back down to the skin."""
-    B, uv = boundary(part)
-    a, b = B[:, 0], B[:, 1]
-    along = part.V[b] - part.V[a]
-    along /= np.maximum(np.linalg.norm(along, axis=1), 1e-12)[:, None]
-    out = np.zeros_like(part.V)
-    for ends in (a, b):
-        d = np.cross(along, N[ends])
-        for c in range(3):
-            out[:, c] += np.bincount(ends, d[:, c], len(out))
-    rim = np.unique(B)
-    out = out[rim] / np.maximum(np.linalg.norm(out[rim], axis=1), 1e-12)[:, None]
-    local = np.full(len(part.V), -1)
-    local[rim] = np.arange(len(rim))
-    r = thickness / 2
-    V, n0 = [part.V], len(part.V)
-    ids = [rim]
-    for k in range(1, rings + 1):
-        ang = np.pi * k / rings
-        V.append(part.V[rim] + N[rim] * (np.cos(ang) * r - r) + out * (np.sin(ang) * r))
-        ids.append(n0 + (k - 1) * len(rim) + np.arange(len(rim)))
-    T, UV = [part.T], [part.UV]             # the hem samples the texture along the edge it closes
-    ua, ub = uv[:, 0], uv[:, 1]
-    la, lb = local[a], local[b]
-    for k in range(rings):
-        lo, hi = ids[k], ids[k + 1]
-        T += [np.stack([lo[lb], lo[la], hi[la]], 1), np.stack([lo[lb], hi[la], hi[lb]], 1)]
-        UV += [np.stack([ub, ua, ua], 1), np.stack([ub, ua, ub], 1)]
-    again = lambda X: np.concatenate([X] + [X[rim]] * rings)  # noqa: E731
-    return Part(np.concatenate(V), np.concatenate(T), np.concatenate(UV), part.kind, again(part.limb), again(part.edge), again(part.lash))
+def rim_loops(part):
+    """The boundary as closed rings of vertices, in order."""
+    follow = dict(boundary(part)[0].tolist())
+    loops = []
+    while follow:
+        start, at = follow.popitem()
+        loop = [start]
+        while at != start:
+            loop.append(at)
+            at = follow.pop(at)
+        loops.append(np.array(loop))
+    return loops
+
+
+def ironed(X, P, width):
+    """Values along the closed ring of points P, with detail finer than `width` metres gone."""
+    s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.roll(P, -1, 0) - P, axis=1))])
+    n = int(s[-1] / 0.0005)
+    even = np.stack([np.interp(np.arange(n) * s[-1] / n, s, np.append(X[:, c], X[0, c])) for c in range(3)], 1)
+    wave = np.fft.rfft(even, axis=0) * np.exp(-0.5 * (2 * np.pi * np.fft.rfftfreq(n, s[-1] / n) * width) ** 2)[:, None]
+    even = np.fft.irfft(wave, n, axis=0)
+    even = np.vstack([even, even[:1]])
+    return np.stack([np.interp(s[:-1], np.linspace(0, s[-1], n + 1), even[:, c]) for c in range(3)], 1)
+
+
+def even_rim(part, N):
+    """Irons the outline: each ring of the boundary spans the hollows it crosses and becomes a smooth closed curve,
+    and the cloth beside it follows."""
+    move = np.zeros_like(part.V)
+    for loop in rim_loops(part):
+        P = part.V[loop]
+        flat = np.linalg.svd(P - P.mean(0), full_matrices=False)[2][2]           # the push stays in the ring's own plane
+        out = N[loop] - 0.9 * (N[loop] @ flat)[:, None] * flat
+        out = ironed(out, P, 0.050)
+        out /= np.linalg.norm(out, axis=1)[:, None]
+        P = P + out * np.clip(((ironed(P, P, 0.025) - P) * out).sum(1), 0, SPAN)[:, None]
+        move[loop] = ironed(P, P, 0.007) - part.V[loop]
+    inner = np.ones(len(part.V))
+    inner[np.unique(boundary(part)[0])] = 0
+    part.V = part.V + smooth(move, edges_of(part.T), 200, inner)
+    return part
+
+
+def turns(part):
+    """Degrees the outline turns at each of its vertices."""
+    out = []
+    for loop in rim_loops(part):
+        P = part.V[loop]
+        d = np.roll(P, -1, 0) - P
+        d /= np.linalg.norm(d, axis=1)[:, None]
+        out.append(np.degrees(np.arccos(np.clip((d * np.roll(d, 1, 0)).sum(1), -1, 1))))
+    return np.concatenate(out)
+
+
+def add_hem(part, rings=4):
+    """A rolled edge: from the outer surface round to the skin, and on into it so that no gap can show."""
+    N, r = normals(part.V, part.T), EDGE / 2
+    V, T, UV, limb, count = [part.V], [part.T], [part.UV], [part.limb], len(part.V)
+    ends, corner = boundary(part)
+    uv_at = dict(zip(map(tuple, ends.tolist()), corner))
+    for loop in rim_loops(part):
+        P, n = part.V[loop], N[loop]
+        for _ in range(6):
+            n = (np.roll(n, 1, 0) + 2 * n + np.roll(n, -1, 0)) / 4
+        along = np.roll(P, -1, 0) - np.roll(P, 1, 0)
+        out = np.cross(along, n)
+        out /= np.linalg.norm(out, axis=1)[:, None]
+        n = np.cross(out, along)
+        n /= np.linalg.norm(n, axis=1)[:, None]
+        ids = [loop]
+        for k in range(1, rings + 2):
+            a = np.pi * min(k, rings) / rings
+            V.append(P + n * (np.cos(a) * r - r - (k > rings) * 0.0025) + out * (np.sin(a) * r - (k > rings) * 0.001))
+            limb.append(part.limb[loop])
+            ids.append(count + np.arange(len(loop)))
+            count += len(loop)
+        uv = np.array([uv_at[e] for e in zip(loop.tolist(), np.roll(loop, -1).tolist())])      # the hem samples the edge it closes
+        ua, ub = uv[:, 0], uv[:, 1]
+        for lo, hi in zip(ids, ids[1:]):
+            lb, hb = np.roll(lo, -1), np.roll(hi, -1)
+            T += [np.stack([lb, lo, hi], 1), np.stack([lb, hi, hb], 1)]
+            UV += [np.stack([ub, ua, ua], 1), np.stack([ub, ua, ub], 1)]
+    edge = np.concatenate([part.edge, np.zeros(count - len(part.V))])
+    return Part(np.concatenate(V), np.concatenate(T), np.concatenate(UV), part.kind, np.concatenate(limb), edge)
 
 
 def ring_height(V, heights, half_width):
@@ -201,21 +261,25 @@ def from_hem(part):
 
 
 def garment(skin, sdf, cut_of):
-    """Taut cloth: a membrane that rests on the (softened) body and bridges its hollows, with a hem all round."""
+    """Taut cloth: a membrane that rests on the (softened) body and bridges its hollows.
+
+    Returns it with each skin vertex's distance under it, negative outside."""
     g = from_hem(largest(cut(skin, sdf)))
+    under = distance_to(g.V[np.unique(boundary(g)[0])], skin.V, 0.06) * np.where(sdf < 0, 1, -1)
     E = edges_of(g.T)
-    body = smooth(g.V, E, cut_of["soften"], smoothstep(0.004, 0.03, g.edge))       # no skin detail prints through
+    # No skin detail prints through; but softening sinks tight folds, so it starts where the skin beneath already dives.
+    body = smooth(g.V, E, cut_of["soften"], smoothstep(0.012, 0.036, g.edge))
     N = smooth(normals(body, g.T), E, 6)
     N /= np.linalg.norm(N, axis=1)[:, None]
-    P = body + N * CLOTH
+    lift = EDGE + (CLOTH - EDGE) * smoothstep(0, 0.018, g.edge)
+    P = body + N * lift[:, None]
     free = smoothstep(0.0, 0.02, g.edge)
     for _ in range(cut_of["tent"] // 5):
         P = smooth(P, E, 5, free)
-        short = CLOTH - ((P - body) * N).sum(1)
+        short = lift - ((P - body) * N).sum(1)
         P = P + N * np.clip(short, 0, None)[:, None]
     g.V, g.kind = smooth(P, E, 12, free), FABRIC
-    from_hem(g)                 # the cloth has slid over the body since it was cut
-    return add_hem(g, normals(g.V, g.T), CLOTH)
+    return from_hem(even_rim(g, N)), under                 # the cloth has slid over the body since it was cut
 
 
 def shorts_sdf(V, limb, marks, figure):
@@ -227,29 +291,34 @@ def shorts_sdf(V, limb, marks, figure):
     return np.maximum.reduce([waist, leg, arm])
 
 
-def path_distance(x, z, path):
-    """Distance in the frontal plane to a polyline of (x, z) points."""
+def spline(points, steps=24):
+    """A smooth curve through the points (Catmull-Rom), as a fine polyline."""
+    P = np.array([points[0], *points, points[-1]], float)
+    t = np.linspace(0, 1, steps, endpoint=False)[:, None]
+    runs = [0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t ** 2 + (3 * b - a - 3 * c + d) * t ** 3)
+            for a, b, c, d in zip(P, P[1:], P[2:], P[3:])]
+    return np.vstack([*runs, P[-1:]])
+
+
+def beside(x, z, points):
+    """Signed distance in the frontal plane to a curve that climbs steadily: positive on its outer side."""
+    C = spline(points)
     out = np.full(len(x), np.inf)
-    for (ax, az), (bx, bz) in zip(path, path[1:]):
+    for (ax, az), (bx, bz) in zip(C, C[1:]):
         dx, dz = bx - ax, bz - az
         t = np.clip(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1)
         out = np.minimum(out, np.hypot(x - ax - t * dx, z - az - t * dz))
-    return out
-
-
-def smooth_union(a, b, k):
-    h = np.clip(0.5 + 0.5 * (b - a) / k, 0, 1)
-    return b * (1 - h) + a * h - k * h * (1 - h)
+    return np.where(x > np.interp(z, C[:, 1], C[:, 0], left=C[0, 0]), out, -out)
 
 
 def top_sdf(V, limb, marks, figure):
     c = TOP[figure]
     x, z = np.abs(V[:, 0]), V[:, 2]
-    band = np.maximum(z - ring_height(V, c["upper"], 0.13), ring_height(V, c["lower"], 0.13) - z)
-    behind = smoothstep(-0.02, 0.03, V[:, 1])
-    strap = path_distance(x, z, c["front"]) * (1 - behind) + path_distance(x, z, c["back"]) * behind - c["half_width"]
-    arm = (limb[:, 0] + limb[:, 1] - 0.45) * 0.2
-    return np.maximum(smooth_union(strap, band, 0.045), arm)
+    behind = smoothstep(-0.03, 0.03, V[:, 1])
+    side = lambda s: np.maximum(beside(x, z, s["arm"]), -beside(x, z, s["neck"]))  # noqa: E731
+    trunk = np.maximum(ring_height(V, c["lower"], 0.13) - z, z - marks["neck"] - 0.06)       # the ears are above a strap too
+    sdf = np.maximum(side(c["front"]) * (1 - behind) + side(c["back"]) * behind, trunk)
+    return np.where(limb[:, 0] + limb[:, 1] > 0.6, np.maximum(sdf, 0.01), sdf)        # the arm beside it is not part of it
 
 
 # ------------------------------------------------------------------ hair
@@ -430,20 +499,19 @@ def dress(fig, figure):
     marks = fig["marks"]
     head = skin.V[skin.V[:, 2] > marks["eye"][2] - 0.08]
     flow = Flow(figure, marks)
-    E = edges_of(skin.T)
-    outline = lambda sdf: smooth(sdf[:, None], E, 60)[:, 0]  # noqa: E731   rounds corners and evens out every hem
-    sdfs = [outline(shorts_sdf(skin.V, skin.limb, marks, figure))]
-    parts = [garment(skin, sdfs[0], SHORTS[figure])]
+    worn = [garment(skin, shorts_sdf(skin.V, skin.limb, marks, figure), SHORTS[figure])]
     if figure in TOP:
-        sdfs.append(outline(top_sdf(skin.V, skin.limb, marks, figure)))
-        parts.append(garment(skin, sdfs[1], TOP[figure]))
-    sdfs.append(hairline_sdf(skin.V, marks, figure, ear, flow))
+        worn.append(garment(skin, top_sdf(skin.V, skin.limb, marks, figure), TOP[figure]))
+    parts = [cloth for cloth, _ in worn]
     parts.append(hair_cap(skin, marks, figure, ear, flow))
     if figure == "female":
         back = head[(np.abs(head[:, 0]) < 0.01) & (np.abs(head[:, 2] - marks["eye"][2] + 0.016) < 0.004), 1].max()
         parts.append(bun(marks, back, fig["bun_uv"]))
-    hidden = np.min(sdfs, axis=0)          # skin well inside any piece is never seen
-    trimmed = cut(skin, -(hidden + TUCK))
+    # Skin well inside any piece is never seen. The strip that runs on under a hem dives, so it cannot pierce the cloth.
+    skin.under = np.maximum.reduce([under for _, under in worn])
+    trimmed = cut(skin, np.maximum(skin.under - TUCK, -hairline_sdf(skin.V, marks, figure, ear, flow) - HAIR_TUCK))
+    dive = SINK * smoothstep(0.005, 0.012, trimmed.under) + 0.005 * smoothstep(0.012, TUCK, trimmed.under)
+    trimmed.V = trimmed.V - normals(trimmed.V, trimmed.T) * dive[:, None]
     ear = distance_to(fig["V"][np.unique(fig["F"][ears])], trimmed.V, 0.05)
     trimmed.edge = np.clip(-hairline_sdf(trimmed.V, marks, figure, ear, flow), -1, 1)      # positive under the hair
     return [trimmed, *parts], flow

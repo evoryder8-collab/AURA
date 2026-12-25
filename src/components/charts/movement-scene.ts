@@ -227,8 +227,8 @@ function placeMarks(point: (degrees: number, by: number) => Spot, wanted: readon
       const [nx, ny] = [Math.cos(heading), Math.sin(heading)]
       const [cx, cy] = [at[0] + nx * (AWAY + w / 2 + out), at[1] + ny * (AWAY + h / 2 + out)]
       // At the edge of the picture words slide inwards along it.
-      const box = { x: Math.min(Math.max(cx - w / 2, EDGE), width - EDGE - w), y: cy - h / 2, w, h }
-      if (box.y < 0 || box.y + h > height - 2 || overlap(box, plate, GAP)) continue
+      const box = { x: Math.min(Math.max(cx - w / 2, EDGE), width - EDGE - w), y: Math.max(cy - h / 2, 0), w, h }
+      if (box.y + h > height - 2 || overlap(box, plate, GAP)) continue
       if (taken.some((other) => overlap(box, other.box, GAP) || other.line.some((spot) => touches(box, spot, 3))) || taboo.some((disc) => touches(box, disc, 4))) continue
       const near: Spot = [Math.min(Math.max(at[0], box.x + 6), box.x + w - 6), Math.min(Math.max(at[1], box.y), box.y + h)]
       const gap = Math.hypot(near[0] - at[0], near[1] - at[1])

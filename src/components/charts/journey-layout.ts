@@ -60,12 +60,13 @@ export function layoutJourney({
   const end = to ?? Math.max(...times, ...visitTimes)
   // On a phone the latest score stands above its light, so the curve gets the whole width.
   const bottom = height - (visits.length > 0 ? 70 : 34)
-  // The scale always runs from 0 to 10; it stretches upwards until the reading, and the latest score, just have their room.
-  const topFor = (value: number, room: number) => (value > 0 ? bottom - ((bottom - room) * 10) / value : 0)
+  // The scale always starts at 0 and stretches upwards until the reading, and the latest score, just have their room. It never
+  // stretches further than a 7 would, so mild pain stays low in the plot however mild all of it was.
+  const topFor = (value: number, room: number) => (value > 0 ? bottom - ((bottom - room) * 10) / value : -Infinity)
   const box = {
     left: wide ? 36 : 20,
     right: width - (wide ? 124 : 26),
-    top: Math.max(28, topFor(Math.max(0, ...sorted.map((entry) => entry.value)), 66), topFor(wide ? 0 : (sorted.at(-1)?.value ?? 0), 84)),
+    top: Math.max(topFor(Math.max(7, ...sorted.map((entry) => entry.value)), 66), wide ? -Infinity : topFor(sorted.at(-1)?.value ?? 0, 84)),
     bottom,
   }
   const y = (value: number) => box.bottom - (Math.min(10, Math.max(0, value)) / 10) * (box.bottom - box.top)
@@ -130,7 +131,7 @@ export function layoutJourney({
   const levels = LEVELS.flatMap(({ word, at }) => {
     const left = box.right + 26
     const place = { left, right: left + textWidth(word, 15), top: y(at) - 9, bottom: y(at) + 9 }
-    if (!wide || words.some((other) => touches(other, place))) return []
+    if (!wide || place.top < 0 || words.some((other) => touches(other, place))) return []
     return [{ word, x: left, y: y(at), clear: !figure || !touches(figure, place) }]
   })
   const opening = first && figure && points.length > 1 ? placeStart(first, { span, others: [figure, ...words] }) : null

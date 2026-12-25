@@ -6,7 +6,7 @@ import { fmtDay, fmtShortDate } from '@/lib/formatting/time'
 import { plotSize, useReveal, useWidth } from './motion'
 import { Reading } from './Reading'
 import { useColumns } from './scrub'
-import { placeLabels } from './text'
+import { placeDates } from './text'
 import './charts.css'
 import './columns.css'
 
@@ -54,7 +54,7 @@ export function ResponseStrip({
   const read = visits[index ?? visits.length - 1]
   if (!read) return <p className="muted">No visits yet</p>
   const slot = (width - gutter) / visits.length
-  const dates = placeLabels(newestFirst(visits.map((visit, position) => ({ key: visit.id, text: fmtShortDate(visit.at), x: slot * (position + 0.5) }))), width - gutter + (narrow ? 0 : 8), 14, 8)
+  const dates = placeDates(visits.map((visit, position) => ({ key: visit.id, text: fmtShortDate(visit.at), x: slot * (position + 0.5) })), width - gutter + (narrow ? 0 : 8), narrow)
   const faces = !narrow && slot >= 30
   return (
     <div className={clsx('chart', className)} data-phase={phase}>
@@ -106,9 +106,3 @@ export function ResponseStrip({
 }
 
 const sentence = (visit: ResponseVisit) => `${visit.word} the day after ${fmtDay(visit.at)}, with ${visit.who}`
-
-/** The latest date is the one that must show; earlier ones fill in where there is room. */
-const newestFirst = <T,>(labels: T[]) => {
-  const last = labels.at(-1)
-  return last === undefined ? [] : [last, ...labels.slice(0, -1)]
-}

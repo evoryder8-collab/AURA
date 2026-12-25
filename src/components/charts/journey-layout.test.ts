@@ -15,6 +15,13 @@ describe('layoutJourney', () => {
     expect(points[2]!.y).toBeCloseTo(box.bottom)
   })
 
+  it('keeps mild pain low in the plot, however mild all of it was', () => {
+    const mild = layout([[0, 3], [6, 2]])
+    const strong = layout([[0, 7], [6, 2]])
+    expect(mild.points[1]!.y).toBeCloseTo(strong.points[1]!.y)
+    expect(mild.points[0]!.y).toBeGreaterThan(strong.points[0]!.y + 50)
+  })
+
   it('opens the line over a long stretch without entries and never invents a height there', () => {
     const { runs, gaps, curveAt } = layout([[0, 7], [3, 6], [20, 4], [23, 3]])
     expect(runs.map((run) => run.points.length)).toEqual([2, 2])

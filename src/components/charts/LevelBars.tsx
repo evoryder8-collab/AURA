@@ -4,7 +4,7 @@ import { fmtDay, fmtShortDate } from '@/lib/formatting/time'
 import { plotSize, useReveal, useWidth } from './motion'
 import { Reading } from './Reading'
 import { useColumns } from './scrub'
-import { placeLabels, textWidth } from './text'
+import { placeDates, textWidth } from './text'
 import './charts.css'
 import './columns.css'
 
@@ -53,12 +53,7 @@ export function LevelBars({
   const read = points[index ?? points.length - 1] ?? last
   const slot = room / points.length
   const high = (value: number) => Math.max(10, (Math.min(max, Math.max(0, value)) / max) * tall)
-  const dates = placeLabels(
-    [last, first, ...(narrow ? [] : points.slice(1, -1))].map((point) => ({ key: point.id, text: fmtShortDate(point.at), x: slot * (points.indexOf(point) + 0.5) })),
-    narrow ? room : room + 8,
-    14,
-    8,
-  )
+  const dates = placeDates(points.map((point, position) => ({ key: point.id, text: fmtShortDate(point.at), x: slot * (position + 0.5) })), narrow ? room : room + 8, narrow)
   return (
     <div className={clsx('chart', className)} data-phase={phase}>
       <Reading summary={summary} active={index !== null} title={format(read.value)}>

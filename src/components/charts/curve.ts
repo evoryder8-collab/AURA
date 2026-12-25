@@ -61,16 +61,16 @@ export function traceCurve(points: readonly Point[], step = 4): Sample[] {
 }
 
 /**
- * Rounds the bends of a traced curve over `reach` pixels, so a drop into a flat run has no corner.
+ * Rounds the bends of a traced curve over `reach` pixels, one number or one for every x, so a drop into a flat run has no corner.
  * It averages what is there, which can never leave the recorded range, and both ends stay put.
  */
-export function soften(samples: readonly Sample[], reach: number): Sample[] {
+export function soften(samples: readonly Sample[], reach: number | ((x: number) => number)): Sample[] {
   const first = samples[0]
   const last = samples.at(-1)
   if (!first || !last) return []
   const soft: Sample[] = []
   for (const { x } of samples) {
-    const half = Math.min(reach, x - first.x, last.x - x)
+    const half = Math.min(typeof reach === 'number' ? reach : reach(x), x - first.x, last.x - x)
     let sum = 0
     for (let tap = -4; tap <= 4; tap += 1) sum += along(samples, 'x', x + (half * tap) / 5).y * (5 - Math.abs(tap))
     const y = sum / 25
@@ -80,10 +80,14 @@ export function soften(samples: readonly Sample[], reach: number): Sample[] {
   return soft
 }
 
-/** The curve as every chart draws it. Bends are rounded only as far as the entries stand apart, so the line still meets each of them. */
+/** The curve as every chart draws it. Each bend is rounded only as far as its own entries stand apart, so the line still meets each of them. */
 export function drawnCurve(points: readonly Point[], reach: number, step = 3): Sample[] {
-  const apart = points.slice(1).map((point, index) => point.x - (points[index] as Point).x).sort((a, b) => a - b)
-  return soften(traceCurve(points, step), Math.min(reach, (apart[apart.length >> 1] ?? 0) * 0.3))
+  const limits = points.map((point, index) => ({
+    x: point.x,
+    y: Math.min(reach, 0.3 * Math.min(point.x - (points[index - 1]?.x ?? -Infinity), (points[index + 1]?.x ?? Infinity) - point.x)),
+    length: 0,
+  }))
+  return soften(traceCurve(points, step), (x) => along(limits, 'x', x).y)
 }
 
 /** The samples as an SVG path; a single one gives an empty path (it is drawn as a dot). */

@@ -5,7 +5,7 @@ import { drawnCurve, samplePath } from './curve'
 import { plotSize, useReveal, useWidth } from './motion'
 import { Reading } from './Reading'
 import { useColumns } from './scrub'
-import { placeLabels, textWidth } from './text'
+import { placeDates, textWidth } from './text'
 import './charts.css'
 import './goal.css'
 
@@ -19,7 +19,8 @@ export function GoalPath({ label, points, summary, className }: { label: string;
   const { ref, phase } = useReveal<HTMLDivElement>({ duration: 1300 })
   const width = useWidth(ref, 320)
   const { narrow, tall } = plotSize(width)
-  const room = narrow ? width : width - Math.ceil(textWidth('Not possible', 14, 500)) - 20
+  // The glow of the latest rating needs room beside it, inside the chart.
+  const room = narrow ? width - 20 : width - Math.ceil(textWidth('Not possible', 14, 500)) - 20
   const say = (value: number) => `${value} out of 10`
   const { index, plot } = useColumns({
     label,
@@ -37,12 +38,7 @@ export function GoalPath({ label, points, summary, className }: { label: string;
   const path = samplePath(drawnCurve(steps, narrow ? 7 : 14))
   const end = steps.at(-1) as (typeof steps)[number]
   const line = { d: path, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, stroke: `url(#${id}-light)` }
-  const dates = placeLabels(
-    [last, first, ...(narrow ? [] : points.slice(1, -1))].map((point) => ({ key: point.id, text: fmtShortDate(point.at), x: slot * (points.indexOf(point) + 0.5) })),
-    room,
-    14,
-    8,
-  )
+  const dates = placeDates(points.map((point, position) => ({ key: point.id, text: fmtShortDate(point.at), x: slot * (position + 0.5) })), room, narrow)
   return (
     <div className={clsx('chart', className)} data-phase={phase}>
       <Reading summary={summary} active={index !== null} title={say(read.value)}>

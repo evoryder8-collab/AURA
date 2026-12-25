@@ -69,7 +69,7 @@ export const JourneyCurve = memo(function JourneyCurve({
   const id = useId().replace(/[^\w-]/g, '')
   const root = useRef<HTMLElement>(null)
   const width = useWidth(root, 360)
-  const tall = height ?? (width >= 640 ? 400 : width >= 420 ? 340 : 272)
+  const tall = height ?? (width >= 640 ? 440 : width >= 420 ? 340 : 272)
   const [openedAt] = useState(() => Date.now())
   const layout = useMemo(
     () => layoutJourney({ entries, visits, from, to, now: now ?? openedAt, width, height: tall }),
@@ -202,6 +202,7 @@ export const JourneyCurve = memo(function JourneyCurve({
   const lines = { d: runs.map((run) => run.path).join(''), fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
   const core = wide ? 8 : 6.5
   const ramp = `url(#${id}-ramp)`
+  const highest = Math.max(1, ...points.map((point) => point.value))
 
   return (
     <figure
@@ -245,28 +246,28 @@ export const JourneyCurve = memo(function JourneyCurve({
 
       {/* The bright curve sits in windows that slide open with the light: transforms only, nothing repaints. */}
       <div className="journey__window journey__window--light" aria-hidden="true">
-        <svg className="journey__svg" width={width} height={tall} style={edgeFade(layout)}>
+        <svg className="journey__svg" width={width} height={tall} style={edgeFade(layout, 0)}>
           <defs>
             <linearGradient id={`${id}-fill`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={box.top} y2={box.bottom}>
               {STOPS.map((value) => (
-                <stop key={value} offset={1 - value / 10} stopColor={ember(value)} />
+                <stop key={value} offset={1 - value / 10} stopColor={ember(value)} stopOpacity={0.05 + 0.4 * Math.min(1, value / highest) ** 1.3} />
               ))}
             </linearGradient>
-            <clipPath id={`${id}-below`}>
-              <path d={runs.map((run) => run.area).join('')} />
-            </clipPath>
           </defs>
-          <path d={runs.map((run) => run.area).join('')} fill={`url(#${id}-fill)`} fillOpacity={0.1} />
-          <g clipPath={`url(#${id}-below)`} stroke={`url(#${id}-fill)`}>
-            {UNDERLIGHT.map((size) => (
-              <path key={size} {...lines} strokeWidth={size * (wide ? 1.25 : 1)} strokeOpacity={0.0135} />
-            ))}
-          </g>
-          <g stroke={ramp}>
-            {GLOW.map((size) => (
-              <path key={size} {...lines} strokeWidth={core + size} strokeOpacity={0.036} />
-            ))}
-          </g>
+          <path d={runs.map((run) => run.area).join('')} fill={`url(#${id}-fill)`} />
+        </svg>
+        <svg className="journey__svg" width={width} height={tall} style={edgeFade(layout, 14)}>
+          <defs>
+            {/* The browser dithers a gradient, and a pile of them would show it: the pile is plain white, under one gradient. */}
+            <mask id={`${id}-glow`} maskUnits="userSpaceOnUse" x={0} y={0} width={width} height={tall}>
+              <g stroke="#fff">
+                {GLOW.map((size) => (
+                  <path key={size} {...lines} strokeWidth={core + size} strokeOpacity={0.036} />
+                ))}
+              </g>
+            </mask>
+          </defs>
+          <rect width={width} height={tall} fill={ramp} mask={`url(#${id}-glow)`} />
         </svg>
       </div>
       <div className="journey__window" aria-hidden="true">
@@ -397,7 +398,6 @@ export const JourneyCurve = memo(function JourneyCurve({
 
 // Many faint strokes instead of a blur filter: the steps are too small to see and it is painted once.
 const GLOW = Array.from({ length: 14 }, (_, index) => 2 + index * 2.3)
-const UNDERLIGHT = Array.from({ length: 32 }, (_, index) => 12 + index * 4.2)
 const STOPS = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]
 
 const levelOf = (value: number) => (value <= 0 ? 'None' : painWord(value))
@@ -420,13 +420,13 @@ const washOf = (top: number, bottom: number) => {
 /** The ramp's colours as embers: dim orange and yellow turn brown over indigo, so their light leans rose. */
 const ember = (value: number) => `color-mix(in oklab, ${painRamp(value)}, #ff3f74 ${value >= 7 ? 25 : value <= 2 ? value * 8 : 46}%)`
 
-/** Lets the light melt away at both ends of every run instead of stopping at a wall. */
-function edgeFade({ runs }: JourneyLayout): CSSProperties {
+/** Lets the light melt away at both ends of every run, `beyond` pixels past them, instead of stopping at a wall. */
+function edgeFade({ runs }: JourneyLayout, beyond: number): CSSProperties {
   const stops = runs.flatMap((run) => {
     const left = run.points[0]?.x ?? 0
     const right = run.points.at(-1)?.x ?? 0
     const fade = Math.min(44, (right - left) / 2.5)
-    return [`transparent ${left - 14}px`, `#000 ${left + fade}px`, `#000 ${right - fade}px`, `transparent ${right + 14}px`]
+    return [`transparent ${left - beyond}px`, `#000 ${left + fade}px`, `#000 ${right - fade}px`, `transparent ${right + beyond}px`]
   })
   const mask = `linear-gradient(90deg, ${stops.join(', ')})`
   return { maskImage: mask, WebkitMaskImage: mask }

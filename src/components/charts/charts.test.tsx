@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AnimatedNumber, CometTracks, DayRibbon, GoalPath, IndexArc, JourneyCurve, LevelBars, MinutesGift, MovementArc, ReplayButton, ResponseStrip, Spark } from '.'
 import { useReveal } from './motion'
+import { placeDates } from './text'
 
 const DAY = 86_400_000
 const START = Date.parse('2026-11-02T09:00:00Z')
@@ -136,6 +137,15 @@ describe('the smaller charts', () => {
   it('gives levels with their scale', () => {
     render(<LevelBars label="Stiffness" ends={['Supple', 'Very stiff']} points={[{ id: 'a', at: START, value: 7 }, { id: 'b', at: START + DAY, value: 3 }]} />)
     expect(screen.getByRole('slider', { name: 'Stiffness' })).toHaveAttribute('aria-valuetext', '3 out of 10, Tue 3 Nov')
+  })
+
+  it('dates an uneven number of visits in an even rhythm that ends on the latest', () => {
+    const texts = Array.from({ length: 9 }, (_, index) => ({ key: `${index}`, text: '10 Nov', x: 30 + index * 40 }))
+    const keys = (narrow: boolean) => placeDates(texts, 380, narrow).map((label) => Number(label.key)).sort((a, b) => a - b)
+    expect(keys(false)).toEqual([0, 2, 4, 6, 8])
+    expect(keys(true)).toEqual([0, 8])
+    expect(placeDates(texts.slice(0, 1), 380, true)).toHaveLength(1)
+    expect(placeDates([], 380, false)).toEqual([])
   })
 
   it('says its summary at rest and the entry while it is read', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { areaSeries, easeTrend, movementTrend, painTrend, stiffnessTrend } from '@/domain/care'
-import { availableStarts, bookingDays, startProblem, zonedParts, zonedTimeToUtc } from '@/features/visits/slots'
+import { addDays, availableStarts, startProblem, weekdayOf, zonedParts, zonedTimeToUtc } from '@/features/visits/slots'
 import { daysBetween, PRACTICE_TIME_ZONE } from '@/lib/formatting/time'
 import { createDemoState, DEMO_CLIENT_IDS, DEMO_THERAPIST_IDS, refreshPassedBookings } from './fixtures'
 import type { DemoState } from './model'
@@ -9,7 +9,7 @@ import { clientObservations, isUpcoming, nextAppointment, practiceOverview, ther
 const MIN = 60_000
 const HOUR = 60 * MIN
 const DAY = 24 * HOUR
-const { mira, noa, lena, jonas } = DEMO_CLIENT_IDS
+const { mira, noa, lena, jonas, theo } = DEMO_CLIENT_IDS
 const pratana = DEMO_THERAPIST_IDS.amara
 const wassana = DEMO_THERAPIST_IDS.sora
 
@@ -26,8 +26,8 @@ const DAYS = [
 ].flatMap(([from, days]) =>
   Array.from({ length: Number(days) }, (_, index) => new Date(Date.parse(`${from}T00:00:00Z`) + index * DAY).toISOString().slice(0, 10)),
 )
-/** Every hour and a half of a day. */
-const openings = (dayKey: string) => Array.from({ length: 16 }, (_, index) => practice(dayKey, 7 + index * 90))
+/** Every hour and a half of a day, starting half an hour later each day so that every half hour gets its turn. */
+const openings = (dayKey: string) => Array.from({ length: 16 }, (_, index) => practice(dayKey, 7 + (DAYS.indexOf(dayKey) % 3) * 30 + index * 90))
 
 /** Every booking rule, checked the way a real booking is: working day, opening hours, nobody in two places at once. */
 function brokenRules(state: DemoState): string[] {
@@ -68,39 +68,47 @@ function tooClose(state: DemoState): string[] {
   })
 }
 
-const freeSlots = (state: DemoState, therapistId: string, now: number, durationMinutes: number) => {
+/** A busy practice with room left: how full each working day is, a week back and as far ahead as a client can book. */
+function wrongDays(state: DemoState, therapistId: string, now: number): string[] {
   const workingDays = state.therapists.find((item) => item.id === therapistId)?.workingDays ?? []
-  return bookingDays({ now, workingDays, timeZone: PRACTICE_TIME_ZONE })
-    .map((dayKey) => availableStarts({ dayKey, durationMinutes, busy: therapistAppointments(state, therapistId), now, timeZone: PRACTICE_TIME_ZONE, workingDays }))
-    .filter((starts) => starts.length > 0).length
+  const visits = therapistAppointments(state, therapistId)
+  const { dayKey: today, minutes } = zonedParts(now, PRACTICE_TIME_ZONE)
+  return Array.from({ length: 21 }, (_, index) => addDays(today, index - 7))
+    .filter((dayKey) => workingDays.includes(weekdayOf(dayKey)))
+    .flatMap((dayKey) => {
+      const that = visits.filter((item) => zonedParts(item.startsAt, PRACTICE_TIME_ZONE).dayKey === dayKey)
+      const wrong = [that.length < (dayKey === today ? 4 : 3) || that.length > 5 ? `${that.length} visits` : '']
+      if (dayKey === today) {
+        const done = that.filter((item) => item.status === 'completed').length
+        // An hour's visit and its wrap-up fit by 10:05; the last hour that can still be booked starts at 17:00.
+        if (minutes >= 10 * 60 + 5 && done === 0) wrong.push('nobody finished yet')
+        if (minutes < 17 * 60 && done === that.length) wrong.push('nobody still ahead')
+      } else if (dayKey > today) {
+        const free = availableStarts({ dayKey, durationMinutes: 90, busy: visits, now, timeZone: PRACTICE_TIME_ZONE, workingDays })
+        if (free.length < 2) wrong.push(`${free.length} free starts`)
+      }
+      return wrong.filter(Boolean).map((what) => `${therapistId} ${dayKey}: ${what}`)
+    })
 }
 
-describe('the demo week, whenever it is opened', () => {
+describe('the demo week, whenever it is opened', { timeout: 30_000 }, () => {
   it.each(DAYS)('is a believable, bookable practice at sixteen moments of %s', (dayKey) => {
     const problems: string[] = []
     const note = (now: number, what: string) => problems.push(`${new Date(now).toISOString()} ${what}`)
-    for (const [index, now] of openings(dayKey).entries()) {
+    for (const now of openings(dayKey)) {
       const state = createDemoState(new Date(now))
       brokenRules(state).forEach((line) => note(now, line))
       tooClose(state).forEach((line) => note(now, line))
+      for (const therapistId of [pratana, wassana]) wrongDays(state, therapistId, now).forEach((line) => note(now, line))
 
+      // Noa is next; once her 90 minutes no longer fit today, at most one last visit comes before her.
       const upcoming = therapistAppointments(state, pratana).filter((item) => isUpcoming(item, now))
-      if (upcoming[0]?.clientId !== noa) note(now, `Pratana's next visit is ${upcoming[0]?.clientId}`)
-      const focusDay = zonedParts(upcoming[0]?.startsAt ?? now, PRACTICE_TIME_ZONE).dayKey
-      const thatDay = therapistAppointments(state, pratana).filter((item) => zonedParts(item.startsAt, PRACTICE_TIME_ZONE).dayKey === focusDay)
-      if (thatDay.length < 2 || thatDay.length > 6) note(now, `Pratana has ${thatDay.length} visits on ${focusDay}`)
+      const noaFits = zonedParts(now, PRACTICE_TIME_ZONE).minutes < 16 * 60
+      if (upcoming[0]?.clientId !== noa && (noaFits || upcoming[1]?.clientId !== noa)) note(now, `Pratana's next visit is ${upcoming[0]?.clientId}`)
 
       // Nothing recorded lies ahead of the moment the demo is opened.
       if (state.appointments.some((item) => item.session?.finishedAt && Date.parse(item.session.finishedAt) > now)) note(now, 'a finished visit is still ahead')
       if ([...state.observations.map((item) => item.recordedAt), ...state.followUps.map((item) => item.respondedAt), ...state.goalScores.map((item) => item.recordedAt)].some((at) => Date.parse(at) > now)) note(now, 'an entry is dated ahead')
-
-      for (const therapistId of [pratana, wassana]) {
-        const working = therapistId === pratana ? 12 : 10
-        const booked = therapistAppointments(state, therapistId).filter((item) => isUpcoming(item, now))
-        const days = new Set(booked.map((item) => zonedParts(item.startsAt, PRACTICE_TIME_ZONE).dayKey))
-        if (days.size < working - 3) note(now, `${therapistId} has visits on ${days.size} days ahead`)
-        if (index % 4 === 0 && freeSlots(state, therapistId, now, 90) < working - 2) note(now, `${therapistId} has too few free days for 90 minutes`)
-      }
     }
     expect(problems).toEqual([])
   })
@@ -108,13 +116,8 @@ describe('the demo week, whenever it is opened', () => {
   it('shows Pratana a day already under way before noon: one visit finished, Noa next, others after', () => {
     const [, now] = clock('2026-11-24', 11, 10)
     const today = therapistAppointments(createDemoState(new Date(now)), pratana).filter((item) => zonedParts(item.startsAt, PRACTICE_TIME_ZONE).dayKey === '2026-11-24')
-    expect(today.map((item) => [item.clientId.replace('demo-client-', ''), item.status])).toEqual([
-      ['ida', 'completed'],
-      ['noa', 'confirmed'],
-      ['lena', 'confirmed'],
-      ['jonas', 'confirmed'],
-      ['theo', 'confirmed'],
-    ])
+    expect(today.map((item) => item.status)).toEqual(['completed', 'confirmed', 'confirmed', 'confirmed', 'confirmed'])
+    expect(today.slice(1).map((item) => item.clientId)).toEqual([noa, lena, jonas, theo])
   })
 
   it.each(DAYS)('has the same people in need of attention throughout %s', (dayKey) => {
@@ -146,11 +149,14 @@ describe('coming back to a saved demo', () => {
   })
 
   it('brings a visit that only fills the week back at the same weekday and time two weeks on', () => {
-    const id = 'appointment-ruben-day1'
     const saved = createDemoState(new Date(friday))
-    const before = saved.appointments.find((item) => item.id === id)!
-    const after = refreshPassedBookings(saved, new Date(friday + 4 * DAY)).appointments.find((item) => item.id === id)!
-    expect(Date.parse(after.startsAt) - Date.parse(before.startsAt)).toBe(14 * DAY)
+    const back = friday + 4 * DAY
+    const loaded = refreshPassedBookings(saved, new Date(back))
+    const moved = saved.appointments
+      .filter((item) => item.id.includes('-next-') && Date.parse(item.startsAt) < back - DAY)
+      .map((item) => (Date.parse(loaded.appointments.find(({ id }) => id === item.id)?.startsAt ?? '') - Date.parse(item.startsAt)) / DAY)
+    expect(moved.length).toBeGreaterThan(5)
+    expect(new Set(moved)).toEqual(new Set([14]))
   })
 })
 

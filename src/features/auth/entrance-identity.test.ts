@@ -38,6 +38,9 @@ describe('entrance identity rules', () => {
       'Sage Okafor',
     ])
     expect(people[0]?.subtitle).toBe('Sees Pratana and Wassana')
+    // The page offers the people with a story by name; every other client can still type theirs.
+    expect(people.filter((person) => person.suggested).map((person) => person.firstName).sort()).toEqual(['Amina', 'Elias', 'Jonas', 'Lena', 'Mira', 'Noa', 'Sage', 'Theo'])
+    expect(findIdentity(people, 'Ruben Castellane', 57, today)?.suggested).toBe(false)
     expect(people[0]).not.toHaveProperty('portrait')
   })
 

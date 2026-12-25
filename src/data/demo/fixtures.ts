@@ -1,6 +1,7 @@
 import { addMinutes } from 'date-fns'
 import {
   painEntriesFromSelections,
+  parseAreaKey,
   type ArrivalConfirmation,
   type BonusCredit,
   type CareObservation,
@@ -22,8 +23,11 @@ import {
 } from '@/features/visits/slots'
 import { daysBetween, PRACTICE_TIME_ZONE } from '@/lib/formatting/time'
 import type { DemoAppointment, DemoState, DemoTherapist } from './model'
-import { createDemoClients, createDemoTherapists } from './people'
-import { BOOKINGS, GOALS, HOME_LOGS, NOTES, VISITS, type BookingSpec } from './story'
+import { createDemoClients, createDemoTherapists, DEMO_CLIENT_IDS } from './people'
+import { FIRST_DAY, LAST_DAY, planRegulars, WRAP_UP_MINUTES, type PlannedVisit } from './plan'
+import { REGULARS, type Regular } from './regulars'
+import { isUpcoming } from './selectors'
+import { BOOKINGS, GOALS, HOME_LOGS, NOTES, VISITS, type BookingSpec, type HomeSpec, type VisitSpec } from './story'
 
 export { createDemoTherapists, DEMO_CLIENT_IDS, DEMO_THERAPIST_IDS } from './people'
 
@@ -42,12 +46,12 @@ const SLOT_GRID = Array.from(
   (_, index) => OPENING_MINUTES + index * SLOT_STEP_MINUTES,
 )
 
+const NOA_TODAY = 'appointment-noa-today'
+
 type Wish = { therapistId: string; clientId: string; day: number; minutes: number; durationMinutes: number }
 
 /** Time a finished visit really took, so the next one never starts while it ran over. */
 const heldMinutes = (item: DemoAppointment) => Math.max(item.durationMinutes, item.session?.summary?.actualMinutes ?? 0)
-/** Wrapping up after a session, before the demo may call it finished. */
-const WRAP_UP_MINUTES = 5
 
 /**
  * Seeds every visit by the rules a booking must follow: the first start that `startProblem` accepts
@@ -67,7 +71,7 @@ function seedStart(input: {
   const workingDays = input.therapists.find((therapist) => therapist.id === wish.therapistId)?.workingDays ?? []
   const busy = input.seeded
     .filter((item) => item.therapistId === wish.therapistId || item.clientId === wish.clientId)
-    .map((item) => ({ ...item, durationMinutes: heldMinutes(item) }))
+    .map((item) => ({ startsAt: item.startsAt, status: item.status, durationMinutes: heldMinutes(item) }))
   const times = [wish.minutes, ...SLOT_GRID.filter((minutes) => minutes > wish.minutes), ...SLOT_GRID.filter((minutes) => minutes < wish.minutes)]
   for (let step = 0; step < 21; step += 1) {
     const day = wish.day + (kind === 'booking' ? step : -step)
@@ -109,6 +113,41 @@ function workdayOffset(now: number, workingDays: readonly number[], workday: num
   }
 }
 
+/** The most bookings one regular can have at a time; `plan.ts` looks two weeks ahead and nobody comes more than weekly. */
+const BOOKINGS_PER_REGULAR = 2
+const regularBookingId = (key: string, index: number) => `appointment-${key}-next-${index + 1}`
+
+/** What a regular's finished visits left behind: scores falling in step with the visits, and one log at home. */
+function regularRecord({ key, area, pains, extra = 0, log, ...regular }: Regular, visits: readonly PlannedVisit[]): { visits: VisitSpec[]; home: HomeSpec[] } {
+  const clientId = DEMO_CLIENT_IDS[key]
+  const place = parseAreaKey(area)
+  if (!place) throw new Error(`Unknown area ${area}.`)
+  const at = (pain: number) => [{ ...place, pain }]
+  const painAt = (index: number) => pains[Math.max(0, pains.length - visits.length + index)] ?? pains[0] ?? 0
+  const booked = regular.duration ?? 60
+  const latest = visits.at(-1)
+  return {
+    visits: visits.map(({ therapistId, day, minutes }, index) => {
+      const pain = painAt(index)
+      const after = Math.min(pain, painAt(Math.min(index + 1, visits.length - 1)))
+      return {
+        key: `${key}-v${index + 1}`,
+        clientId,
+        therapistId,
+        day,
+        hour: minutes / 60,
+        duration: booked,
+        actual: index === visits.length - 1 ? booked + extra : booked,
+        arrival: at(pain),
+        stiffness: [[area, pain + 1]],
+        followUp: { response: after < pain ? 1 : 0, pain: at(after) },
+      }
+    }),
+    // Logged halfway since the last visit, and within the last week.
+    home: latest && latest.day <= -4 ? [{ key: `${key}-h1`, clientId, day: Math.max(-6, Math.ceil(latest.day / 2)), hour: 17 + (key.length % 4), minute: (regular.prefers * 7) % 60, pain: at(painAt(visits.length - 1)), note: log }] : [],
+  }
+}
+
 export function createDemoState(now: Date = new Date()): DemoState {
   const nowMs = now.getTime()
   const therapists = createDemoTherapists()
@@ -119,7 +158,7 @@ export function createDemoState(now: Date = new Date()): DemoState {
   const goalScores: GoalScore[] = []
   const goalOf = (clientId: string) => GOALS.find((goal) => goal.clientId === clientId)?.id
 
-  for (const home of HOME_LOGS) {
+  const addHomeLog = (home: HomeSpec) => {
     const observedAt = iso(at(home.day, home.hour * 60 + (home.minute ?? 0)))
     const goalId = goalOf(home.clientId)
     const rated = home.goal !== undefined && goalId ? { goalId, score: home.goal } : undefined
@@ -138,6 +177,7 @@ export function createDemoState(now: Date = new Date()): DemoState {
       goalScores.push({ id: `goal-score-${home.key}`, ...rated, clientId: home.clientId, recordedAt: observedAt, source: 'home', observationId: `obs-${home.key}` })
     }
   }
+  HOME_LOGS.forEach(addHomeLog)
 
   const appointments: DemoAppointment[] = []
   const confirmations: ArrivalConfirmation[] = []
@@ -154,7 +194,7 @@ export function createDemoState(now: Date = new Date()): DemoState {
     return iso(addMinutes(visit[edge], minutes))
   }
 
-  for (const visit of VISITS) {
+  const addVisit = (visit: VisitSpec) => {
     const appointmentId = `appointment-${visit.key}`
     const booked = visit.duration ?? 60
     const actual = visit.actual ?? booked
@@ -237,6 +277,7 @@ export function createDemoState(now: Date = new Date()): DemoState {
       session: { startedAt: iso(startsAt), finishedAt, summary: { bookedMinutes: booked, actualMinutes: actual, extraMinutes: extra } },
     })
   }
+  VISITS.forEach(addVisit)
 
   const wishedStart = (booking: BookingSpec): { day: number; minutes: number } => {
     const wished = booking.at
@@ -247,24 +288,51 @@ export function createDemoState(now: Date = new Date()): DemoState {
       return { day, minutes: day === 0 ? nextHalfHour(nowMs) : OPENING_MINUTES }
     }
     if ('workday' in wished) return { day: workdayOffset(nowMs, workingDays, wished.workday), minutes: wished.minutes }
-    const noa = appointments.find((item) => item.id === 'appointment-noa-today')
+    const noa = appointments.find((item) => item.id === NOA_TODAY)
     if (!noa) throw new Error('Noa’s visit is seeded first.')
     return { day: daysBetween(nowMs, noa.startsAt), minutes: localMinutes(noa.startsAt) + noa.durationMinutes + wished.afterNoa }
   }
-  for (const booking of BOOKINGS) {
-    const { id, clientId, therapistId, duration } = booking
-    const { startsAt } = seed({ clientId, therapistId, durationMinutes: duration, ...wishedStart(booking) }, 'booking')
+  const addBooking = ({ id, clientId, therapistId, duration, sessionType }: Omit<BookingSpec, 'at'>, wished: { day: number; minutes: number }) => {
+    const { startsAt } = seed({ clientId, therapistId, durationMinutes: duration, ...wished }, 'booking')
     appointments.push({
       id,
       clientId,
       therapistId,
       startsAt: iso(startsAt),
       durationMinutes: duration,
-      sessionType: booking.sessionType ?? sessionName(duration),
+      sessionType: sessionType ?? sessionName(duration),
       status: 'confirmed',
       intakeStatus: clients.find((client) => client.id === clientId)?.intakeStatus ?? 'complete',
       room: 'Garden room',
     })
+  }
+  for (const booking of BOOKINGS) addBooking(booking, wishedStart(booking))
+
+  const today = localDay(nowMs)
+  const noaToday = appointments.find((item) => item.id === NOA_TODAY && localDay(item.startsAt) === today)
+  const diaries = therapists.map(({ id, assignedClientIds, workingDays }) => {
+    const days = new Map<number, Array<{ start: number; end: number }>>()
+    for (let day = FIRST_DAY; day <= LAST_DAY; day += 1) if (workingDays.includes(weekdayOf(addDays(today, day)))) days.set(day, [])
+    for (const item of appointments.filter(({ therapistId }) => therapistId === id)) {
+      const start = localMinutes(item.startsAt)
+      days.get(daysBetween(nowMs, item.startsAt))?.push({ start, end: start + heldMinutes(item) })
+    }
+    return { therapistId: id, clientIds: assignedClientIds, days }
+  })
+  // Noa's visit is the next one for her therapist, so nobody is booked before it on the same day.
+  const planned = planRegulars(diaries, localMinutes(nowMs), (therapistId) =>
+    noaToday?.therapistId === therapistId ? localMinutes(noaToday.startsAt) + noaToday.durationMinutes : 0,
+  )
+  for (const regular of REGULARS) {
+    const mine = planned.filter((visit) => visit.regular === regular)
+    const { visits, home } = regularRecord(regular, mine.filter(({ kind }) => kind === 'history'))
+    visits.forEach(addVisit)
+    home.forEach(addHomeLog)
+    mine
+      .filter(({ kind }) => kind === 'booking')
+      .forEach(({ therapistId, day, minutes }, index) =>
+        addBooking({ id: regularBookingId(regular.key, index), clientId: DEMO_CLIENT_IDS[regular.key], therapistId, duration: regular.duration ?? 60 }, { day, minutes }),
+      )
   }
 
   return {
@@ -290,7 +358,10 @@ export function createDemoState(now: Date = new Date()): DemoState {
 }
 
 /** The bookings that fill the working week, as opposed to the few the walkthrough counts on. */
-const FILLS_THE_WEEK = new Set(BOOKINGS.filter(({ at }) => 'workday' in at || 'afterNoa' in at).map(({ id }) => id))
+const FILLS_THE_WEEK = new Set([
+  ...BOOKINGS.filter(({ at }) => 'workday' in at || 'afterNoa' in at).map(({ id }) => id),
+  ...REGULARS.flatMap(({ key }) => Array.from({ length: BOOKINGS_PER_REGULAR }, (_, index) => regularBookingId(key, index))),
+])
 const REPEAT_DAYS = 14
 
 /**
@@ -300,7 +371,8 @@ const REPEAT_DAYS = 14
  * walkthrough booking takes its slot in today's story, and one that only fills the week returns at the
  * same weekday and time two weeks on, so the days between keep their shape. Either way it takes the next
  * opening when that slot is taken. A booking still ahead keeps its time, unless it only fills the week and
- * a walkthrough booking needs the slot. An upcoming booking a record never had is added.
+ * a walkthrough booking needs the slot or, being Noa's, comes first that day: then it too moves two weeks on.
+ * An upcoming booking a record never had is added.
  * Nothing else moves: history, clients, consents and notes stay exactly as saved.
  */
 export function refreshPassedBookings(saved: DemoState, now: Date): DemoState {
@@ -350,16 +422,19 @@ export function refreshPassedBookings(saved: DemoState, now: Date): DemoState {
     const missing = !kept && saved.clients.some((client) => client.id === booking.clientId)
     if (missing || (kept && passed(kept))) placed.push(placeAt(booking, booking.startsAt, appointments.filter((item) => !yields(item))))
   }
-  for (const booking of upcoming.filter((item) => FILLS_THE_WEEK.has(item.id))) {
-    const kept = appointments.find((item) => item.id === booking.id)
-    if (!kept) {
-      if (saved.clients.some((client) => client.id === booking.clientId)) placeAt(booking, booking.startsAt, appointments)
-    } else if (passed(kept)) {
-      const days = REPEAT_DAYS * Math.ceil((daysBetween(kept.startsAt, nowMs) + 1) / REPEAT_DAYS)
-      placeAt(kept, iso(new Date(zonedTimeToUtc(addDays(localDay(kept.startsAt), days), localMinutes(kept.startsAt), PRACTICE_TIME_ZONE))), appointments)
-    } else if (yields(kept) && placed.some((item) => clash(item, kept))) {
-      placeAt(kept, kept.startsAt, appointments)
-    }
+  // A regular's bookings depend on the day the demo was opened, so only the story's own can be missing.
+  for (const { id } of BOOKINGS.filter((item) => FILLS_THE_WEEK.has(item.id))) {
+    const booking = upcoming.find((item) => item.id === id)
+    const missing = !appointments.some((item) => item.id === id) && saved.clients.some((client) => client.id === booking?.clientId)
+    if (booking && missing) placeAt(booking, booking.startsAt, appointments)
+  }
+  const noa = placed.find((item) => item.id === NOA_TODAY)
+  const beforeNoa = (item: DemoAppointment) =>
+    noa !== undefined && item.therapistId === noa.therapistId && localDay(item.startsAt) === localDay(noa.startsAt) && item.startsAt < noa.startsAt && isUpcoming(item, nowMs)
+  for (const kept of saved.appointments.filter(yields)) {
+    if (!passed(kept) && !beforeNoa(kept) && !placed.some((item) => clash(item, kept))) continue
+    const days = REPEAT_DAYS * Math.max(1, Math.ceil((daysBetween(kept.startsAt, nowMs) + 1) / REPEAT_DAYS))
+    placeAt(kept, iso(new Date(zonedTimeToUtc(addDays(localDay(kept.startsAt), days), localMinutes(kept.startsAt), PRACTICE_TIME_ZONE))), appointments)
   }
   return appointments === saved.appointments ? saved : { ...saved, appointments }
 }

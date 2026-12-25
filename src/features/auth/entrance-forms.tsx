@@ -161,7 +161,7 @@ export function IdentityForm({
             Fictional demo people
           </p>
           <div className="signin__chips">
-            {candidates.map((candidate) => (
+            {candidates.filter((candidate) => candidate.suggested).map((candidate) => (
               <button
                 key={candidate.id}
                 type="button"

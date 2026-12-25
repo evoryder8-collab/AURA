@@ -10,10 +10,11 @@ describe('demo therapist team selectors', () => {
   it('scopes a therapist to assigned clients and their own appointments', () => {
     const state = createDemoState()
 
-    const { mira, sage, elias, lena, amina, clara, marek, yuki, oskar, anouk, bruno, greta, mateo, tobias } = DEMO_CLIENT_IDS
-    expect(
-      clientsAssignedToTherapist(state, DEMO_THERAPIST_IDS.sora).map((client) => client.id),
-    ).toEqual([mira, sage, elias, lena, amina, clara, marek, yuki, oskar, anouk, bruno, greta, mateo, tobias])
+    const { mira, sage, noa } = DEMO_CLIENT_IDS
+    const hers = clientsAssignedToTherapist(state, DEMO_THERAPIST_IDS.sora).map((client) => client.id)
+    expect(hers).toEqual(state.therapists.find((therapist) => therapist.id === DEMO_THERAPIST_IDS.sora)?.assignedClientIds)
+    expect(hers).toEqual(expect.arrayContaining([mira, sage]))
+    expect(hers).not.toContain(noa)
     expect(
       appointmentsForTherapist(state, DEMO_THERAPIST_IDS.sora).every(
         (appointment) => appointment.therapistId === DEMO_THERAPIST_IDS.sora,

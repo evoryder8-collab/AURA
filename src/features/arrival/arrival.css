@@ -212,7 +212,9 @@
 }
 
 .arrival--done {
+  grid-template-rows: 1fr;
   place-items: center;
+  padding-bottom: calc(34px + var(--safe-bottom));
 }
 
 .arrival__done {

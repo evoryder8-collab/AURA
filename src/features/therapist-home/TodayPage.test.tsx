@@ -161,6 +161,9 @@ describe('a session timer left running', () => {
     today(pratana)
     expect(screen.queryByRole('link', { name: /timer was left running/ })).not.toBeInTheDocument()
     expect(screen.getByText('In session now')).toBeInTheDocument()
+    // Started without an arrival: the next step is the running table, not the arrival form.
+    expect(screen.getByRole('link', { name: 'Return to Session Mode' })).toHaveAttribute('href', expect.stringContaining('/therapist/session/'))
+    expect(screen.queryByRole('link', { name: 'Begin arrival' })).not.toBeInTheDocument()
   })
 
   it('is not shown on a colleague’s Today', () => {

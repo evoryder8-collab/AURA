@@ -82,6 +82,19 @@ describe('arrival intake', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Is left shoulder still 7/10?')
   })
 
+  it('shows nothing recorded at home on the practice’s device when the client does not share it', () => {
+    useDemoStore.getState().updateConsent(mira, 'healthData', false)
+    const at = { path: '/therapist/arrival/:appointmentId', url: `/therapist/arrival/${appointmentId}` }
+    const { unmount } = renderPage(<ArrivalPage />, { ...at, auth: demoAuth('therapist', DEMO_THERAPIST_IDS.sora) })
+    expect(screen.getByText(/What you recorded at home stays private\./)).toBeInTheDocument()
+    expect(screen.queryByText(/Left shoulder|Turning to look behind/)).not.toBeInTheDocument()
+    unmount()
+
+    // On her own phone it is her record, and all of it is there.
+    renderPage(<ArrivalPage />, { path: '/client/arrival/:appointmentId', url: `/client/arrival/${appointmentId}`, auth: demoAuth('client', mira) })
+    expect(screen.getByRole('heading', { name: 'Left shoulder' })).toBeInTheDocument()
+  })
+
   it('does not open another client’s visit', () => {
     renderPage(<ArrivalPage />, {
       path: '/client/arrival/:appointmentId',

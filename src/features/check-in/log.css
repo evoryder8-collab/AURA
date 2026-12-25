@@ -220,6 +220,17 @@
   justify-self: start;
 }
 
+@media (max-width: 360px) {
+  .log-area > .segmented button {
+    padding-inline: 6px;
+  }
+
+  /* The stage is short here: lower, so it stays clear of the side letter. */
+  .log__turn {
+    bottom: 12px;
+  }
+}
+
 .log-area__taken {
   color: var(--text-dim);
   font-size: 15px;

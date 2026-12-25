@@ -1,5 +1,5 @@
 import { Clock3, Database, LogOut, ShieldCheck, Sparkles } from 'lucide-react'
-import { useSyncExternalStore, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/design-system/Button'
 import { Card } from '@/components/design-system/Card'
@@ -7,25 +7,11 @@ import { PageHeader } from '@/components/design-system/PageHeader'
 import { env } from '@/config/env'
 import { useAuth, type AuraRole } from '@/features/auth/auth-context'
 import { fmtTime, PRACTICE_TIME_ZONE } from '@/lib/formatting/time'
+import { useMediaQuery } from '@/lib/useMediaQuery'
 import { ActivityLog } from './ActivityLog'
 import { MfaSettings } from './MfaSettings'
 import { ResetDemoData } from './ResetDemoData'
 import './settings.css'
-
-const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
-
-/** Follows the device's reduce-motion setting live. */
-function usePrefersReducedMotion() {
-  return useSyncExternalStore(
-    (onChange) => {
-      const query = window.matchMedia(REDUCED_MOTION)
-      query.addEventListener('change', onChange)
-      return () => query.removeEventListener('change', onChange)
-    },
-    () => window.matchMedia(REDUCED_MOTION).matches,
-    () => false,
-  )
-}
 
 function SettingRow({
   icon,
@@ -52,7 +38,7 @@ function SettingRow({
 export function SettingsPage({ role }: { role: AuraRole }) {
   const auth = useAuth()
   const navigate = useNavigate()
-  const reducedMotion = usePrefersReducedMotion()
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const signOut = async () => {
     await auth.signOut()
     navigate('/')
@@ -61,7 +47,6 @@ export function SettingsPage({ role }: { role: AuraRole }) {
   return (
     <div className="page settings-page">
       <PageHeader
-        eyebrow={role === 'therapist' ? 'Practice' : 'Personal'}
         title="Settings"
         lead={
           env.demoMode

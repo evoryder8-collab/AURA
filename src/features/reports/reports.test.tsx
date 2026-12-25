@@ -121,6 +121,23 @@ describe('report builder', () => {
     expect(screen.getByRole('img', { name: /back view · taken/i })).toBeInTheDocument()
   })
 
+  it('says what every choice is set to without opening it, the note and the advice word for word', async () => {
+    const user = userEvent.setup()
+    renderAt(`/therapist/clients/${MIRA}/report`, asWassana)
+    const row = (title: string) => screen.getByText(title, { selector: '.report-part__title' }).closest('summary')!
+    const note = useDemoStore.getState().notes.find((item) => item.id === 'note-mira-report-1')!
+    expect(document.querySelectorAll('.report-part details[open]')).toHaveLength(0)
+    expect(row('Areas')).toHaveTextContent(/left shoulder/i)
+    expect(row('Contains')).toHaveTextContent('Photographs are not included.')
+    expect(row('Your note')).toHaveTextContent(note.body)
+
+    const advice = screen.getByRole('textbox', { name: /your recommendation/i })
+    await user.clear(advice)
+    expect(row('Your advice')).toHaveTextContent('Nothing written yet')
+    await user.type(advice, 'Please look at the left shoulder.')
+    expect(row('Your advice')).toHaveTextContent('Please look at the left shoulder.')
+  })
+
   it('cannot export before the client agrees', async () => {
     const user = userEvent.setup()
     renderAt(`/therapist/clients/${MIRA}/report`, asWassana)

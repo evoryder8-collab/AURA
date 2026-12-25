@@ -28,11 +28,17 @@ test('notes stay separate, the client consents, and the PDF downloads', async ({
   await expect(page.getByText(FOR_DOCTOR)).toBeVisible()
 
   // The builder offers only the report note.
-  await page.getByRole('button', { name: 'Prepare report for a doctor' }).click()
+  await page.getByRole('link', { name: 'Prepare report for a doctor' }).click()
+  await page.getByText('Your note', { exact: true }).click()
   const notes = page.getByRole('radiogroup', { name: /choose a note/i })
   await expect(notes).toContainText(FOR_DOCTOR)
   await expect(page.getByText(PRIVATE)).toHaveCount(0)
   await notes.getByRole('radio', { name: new RegExp(FOR_DOCTOR.slice(0, 30)) }).click()
+  // Without opening anything, the page says what leaves the practice, word for word.
+  const settings = page.getByRole('form', { name: 'Report settings' })
+  await expect(settings).toContainText('Photographs are not included.')
+  await expect(settings.locator('summary', { hasText: 'Your note' })).toContainText(FOR_DOCTOR)
+  await page.getByText('Contains', { exact: true }).click()
   await expect(page.getByRole('checkbox', { name: /include photographs/i })).not.toBeChecked()
   await expect(page.getByRole('button', { name: /download pdf/i })).toHaveCount(0)
   await page.getByRole('button', { name: /ask mira to review/i }).click()

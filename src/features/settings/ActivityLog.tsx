@@ -25,7 +25,7 @@ export function ActivityLog() {
     (therapistCanAccessClient(state, viewerId, clientId) ? getClient(state, clientId)?.displayName : undefined) ?? 'A client'
 
   return (
-    <Card as="section" title="Activity log" aria-label="Activity log" className="settings-log">
+    <Card as="section" title="Activity log" aria-label="Activity log">
       {events.length || open.length ? (
         <ul className="activity-log">
           {open.map(({ visit, timer }) => (

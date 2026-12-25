@@ -203,7 +203,9 @@
     height: max(420px, calc(100dvh - 270px));
   }
 
+  /* Alone in its column: the page shows through beside the button. */
   .arrival__save {
+    background: none;
     width: calc(50% - var(--s-8) / 2);
     margin-left: auto;
   }

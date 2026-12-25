@@ -26,6 +26,7 @@ import { BodyStage, type BodyMarker } from '@/features/body/BodyStage'
 import type { FigureFace } from '@/features/body/anchors'
 import { dayPhrase, fmtTime, relativeDay, unbroken, whenPhrase } from '@/lib/formatting/time'
 import { healthDataShared } from '@/lib/security/demoConsent'
+import { useMediaQuery } from '@/lib/useMediaQuery'
 import './arrival.css'
 
 type Decision = { kind: 'confirm' } | { kind: 'update'; pain: number }
@@ -36,6 +37,8 @@ export function ArrivalPage() {
   const auth = useAuth()
   const navigate = useNavigate()
   const state = useDemoStore()
+  // The cards below name every area; on a phone a label would lie on the body.
+  const phone = useMediaQuery('(max-width: 480px)')
   const appointment = getAppointment(state, appointmentId)
   const client = getClient(state, appointment?.clientId)
   const therapist = getTherapist(state, appointment?.therapistId)
@@ -91,7 +94,6 @@ export function ArrivalPage() {
         area: point.area,
         pain: decision?.kind === 'update' ? decision.pain : point.pain,
         label: areaLabel(point.region, point.side),
-        tone: decision ? ('default' as const) : ('muted' as const),
       }
     }),
     ...added.map((item) => ({
@@ -179,7 +181,7 @@ export function ArrivalPage() {
             {relativeDay(appointment.startsAt)} at {fmtTime(appointment.startsAt)} with {therapist?.preferredName}
           </p>
           <div ref={figure} className="arrival__figure">
-            <BodyStage figure={client.figure} face={face} variant="picker" markers={markers} label={`${client.preferredName}'s areas to confirm`} onPick={
+            <BodyStage figure={client.figure} face={face} variant="picker" markers={markers} callouts={!phone} label={`${client.preferredName}'s areas to confirm`} onPick={
               adding
                 ? (anchor) => {
                     const region = getRegion(anchor.region)

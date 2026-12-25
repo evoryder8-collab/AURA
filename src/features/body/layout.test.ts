@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clearOfLabels, labelsCollide, layoutLabels, type PlacedLabel } from './layout'
+import { clearOfLabels, easeApart, labelsCollide, layoutLabels, type PlacedLabel, type Point } from './layout'
 
 describe('body label layout', () => {
   const bounds = { width: 800, height: 600, marginX: 60, marginY: 30 }
@@ -118,6 +118,24 @@ describe('body label layout', () => {
     }
     const xs = placed.map((item) => item.label.x).sort((a, b) => a - b)
     expect((xs[1] ?? 0) - (xs[0] ?? 0)).toBeGreaterThanOrEqual(199)
+  })
+})
+
+describe('score discs', () => {
+  const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
+
+  it('part just enough to stay readable, around the same middle', () => {
+    const [left, right] = easeApart([{ x: 100, y: 50 }, { x: 119, y: 50 }], 28) as [Point, Point]
+    expect(apart(left, right)).toBeCloseTo(28)
+    expect((left.x + right.x) / 2).toBeCloseTo(109.5)
+    expect([left.y, right.y]).toEqual([50, 50])
+  })
+
+  it('stay on their areas when they have room, and part even on one spot', () => {
+    const clear = [{ x: 0, y: 0 }, { x: 40, y: 0 }]
+    expect(easeApart(clear, 28)).toEqual(clear)
+    const [a, b] = easeApart([{ x: 5, y: 5 }, { x: 5, y: 5 }], 28) as [Point, Point]
+    expect(apart(a, b)).toBeCloseTo(28)
   })
 })
 

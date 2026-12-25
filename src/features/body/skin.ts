@@ -59,6 +59,7 @@ out vec4 outColor;
 const vec3 SKIN = vec3(0.560, 0.348, 0.240);
 const vec3 CLOTH = vec3(0.026, 0.040, 0.092);
 const vec3 HAIR = vec3(0.036, 0.022, 0.018);
+const vec3 LIPS = vec3(0.84, 0.56, 0.58);
 
 const vec3 KEY = normalize(vec3(-0.64, 0.66, 0.44));
 const vec3 FILL = normalize(vec3(0.55, 0.05, 0.80));
@@ -95,13 +96,13 @@ void main() {
   vec3 map = texture(uNormalMap, vMap).xyz * 2.0 - 1.0;
   vec3 smoothN = normalize(vNormalR);
   vec3 n = normalize(mix(mat3(normalize(vTangentR), normalize(vBitangentR), smoothN) * map, smoothN, vBody.w));
-  vec2 data = texture(uDataMap, vMap).rg;
+  vec3 data = texture(uDataMap, vMap).rgb;
   float cloth = step(0.5, vBody.z);
   float hair = data.g * (1.0 - cloth);
   float skin = (1.0 - cloth) * (1.0 - hair);
   float ao = mix(data.r, 0.85, vBody.w);
 
-  vec3 base = mix(mix(SKIN, HAIR, hair), CLOTH, cloth);
+  vec3 base = mix(mix(SKIN * mix(vec3(1.0), LIPS, data.b), HAIR, hair), CLOTH, cloth);
   vec3 wrap = mix(vec3(0.12), vec3(0.30, 0.13, 0.07), skin);
 
   // Occlusion tinted by the skin it bounces off; direct light also fades in the deepest folds.
@@ -114,28 +115,36 @@ void main() {
   vec3 color = base * light * open;
 
   float turned = 1.0 - clamp(n.z, 0.0, 1.0);
-  // Coloured light only along the outer outline: inside the body it would read as a bruise.
-  float outline = smoothstep(0.30, 0.95, turned);
-  vec3 rimCool = vec3(0.26, 0.84, 0.80) * outline * smoothstep(0.0, 0.8, n.x) * smoothstep(0.0, 0.07, vAcross) * 0.95;
-  vec3 rimWarm = vec3(0.86, 0.56, 0.86) * outline * smoothstep(0.0, 0.8, -n.x) * smoothstep(0.0, 0.07, -vAcross) * 0.62;
-  color += (rimCool + rimWarm) * mix(mix(base, vec3(0.30), 0.40), vec3(0.075), cloth) * mix(0.2, 1.0, reach);
+  // Coloured light only along the outer outline, taken from the broad form and kept out of every hollow: on a
+  // groove of the back, the throat or a knee it would read as a bruise.
+  float outline = smoothstep(0.62, 1.0, 1.0 - smoothN.z) * smoothstep(0.55, 1.0, 1.0 - n.z) * smoothstep(0.70, 0.96, ao);
+  // The fold where an arm meets the trunk belongs to neither outline.
+  float arm = abs(vBody.x);
+  outline *= 1.0 - smoothstep(0.02, 0.2, arm) * smoothstep(0.98, 0.8, arm) * smoothstep(0.45, 0.1, smoothN.y);
+  vec3 rimCool = vec3(0.30, 0.82, 0.80) * smoothstep(0.35, 0.95, smoothN.x) * smoothstep(0.02, 0.09, vAcross);
+  vec3 rimWarm = vec3(0.86, 0.56, 0.86) * smoothstep(0.35, 0.95, -smoothN.x) * smoothstep(0.02, 0.09, -vAcross) * 0.65;
+  color += (rimCool + rimWarm) * outline * mix(mix(base, vec3(0.30), 0.40), vec3(0.075), cloth);
 
   // Satin skin and hair catch two tall softboxes; the knit is matte and only lifts where it turns away.
-  float bare = 1.0 - cloth;
-  vec3 r = reflect(vec3(0.0, 0.0, -1.0), n);
+  // Brows and the edge of the hair are too sparse to shine; a sheen would turn them grey.
+  float bare = (1.0 - cloth) * (1.0 - 3.2 * hair * (1.0 - hair));
+  // Hair shines as one mass in its own brown, with the strands only breaking the sheen up a little.
+  vec3 sheenN = normalize(mix(n, smoothN, 0.62 * hair));
+  vec3 sheen = mix(vec3(1.0), vec3(0.78, 0.56, 0.44), hair) * reach * bare;
+  vec3 r = reflect(vec3(0.0, 0.0, -1.0), sheenN);
   float shine = mix(0.034, 0.070, hair);
   float fresnel = shine + (1.0 - shine) * pow(turned, 5.0) * 0.45;
   vec3 mirror = vec3(1.00, 0.90, 0.80) * softbox(r, -1.05, 0.34, 0.70) * 1.35
               + vec3(0.92, 0.88, 0.90) * softbox(r, 1.45, 0.20, 0.55) * 0.55;
-  color += mirror * fresnel * reach * bare;
-  color += vec3(1.00, 0.91, 0.82) * gloss(n, KEY, mix(0.50, 0.42, hair)) * 0.46 * reach * bare;
+  color += mirror * fresnel * sheen;
+  color += vec3(1.00, 0.91, 0.82) * gloss(sheenN, KEY, 0.50) * 0.46 * sheen;
   color += cloth * vec3(0.10, 0.15, 0.30) * pow(turned, 1.8) * 0.34 * reach;
 
   // Pain: every area is a soft pool on its own side of its own limb, glowing from inside the surface. A higher
   // score has a fuller, brighter heart, so it reads as hotter and not only as wider.
   vec3 tint = vec3(0.0);
   float heat = 0.0;
-  float heart = 0.0;
+  float core = 0.0;
   for (int i = 0; i < ${MAX_SPOTS}; i++) {
     if (i >= uCount) break;
     vec3 away = vPos - uSpot[i].xyz;
@@ -146,11 +155,14 @@ void main() {
     vec2 limb = abs(vBody.xy - uSpotLimb[i].xy);
     float same = 1.0 - smoothstep(0.55, 0.92, max(limb.x, limb.y));
     float power = uSpotNormal[i].w * (1.0 + uBreath * 0.10);
-    float w = exp(-d2 * 0.88) * smoothstep(8.0, 2.0, d2) * facing * same;
-    vec3 hue = mix(uSpotColor[i], vec3(dot(uSpotColor[i], vec3(0.3, 0.5, 0.2))), 0.45 * uSpotLimb[i].w);
+    float own = smoothstep(8.0, 2.0, d2) * facing * same;
+    float w = exp(-d2 * 0.88) * own;
+    vec3 hue = mix(uSpotColor[i], vec3(dot(uSpotColor[i], vec3(0.3, 0.5, 0.2))), 0.12 * uSpotLimb[i].w);
     tint += hue * w * power;
     heat += w * power;
-    heart += w * exp(-d2 * 1.9) * power * power * (0.85 + 0.45 * uSpotLimb[i].z) * (1.0 - 0.6 * uSpotLimb[i].w);
+    // The score sets how bright the heart is, never its slope: levelled off after the falloff it would turn into a disc.
+    float heart = 0.85 * (1.0 - exp(-1.15 * power * power * (0.85 + 0.45 * uSpotLimb[i].z) * (1.0 - 0.6 * uSpotLimb[i].w)));
+    core += (1.0 - core) * heart * exp(-d2 * 1.7) * own;
   }
   // The film curve would pull the glow towards yellow, so the glow is laid over the finished surface.
   color = film(color);
@@ -159,10 +171,10 @@ void main() {
     float cover = 1.0 - exp(-heat * 1.9);
     // The surface keeps its form under the glow, on skin and on dark cloth alike.
     float form = 0.70 + 0.30 * smoothstep(0.0, 1.0, dot(light, vec3(0.3, 0.45, 0.25)));
-    vec3 deep = pow(hue, vec3(1.45));
+    vec3 deep = pow(hue, vec3(1.75));
     vec3 ember = mix(deep * 0.72, mix(deep, hue, 0.35), smoothstep(0.15, 0.85, cover));
-    ember = mix(ember, hue * 0.55 + vec3(0.45, 0.37, 0.31), min(heart * 0.42, 0.62));
-    color = mix(color, ember * form, cover * 0.93);
+    ember = mix(ember, hue * 0.60 + vec3(0.42, 0.33, 0.20), core);
+    color = mix(color, ember * mix(form, 1.0, core), cover * 0.94);
   }
 
   if (uHover.w > 0.001) {

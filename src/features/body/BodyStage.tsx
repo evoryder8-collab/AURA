@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { painRamp } from '@/components/ui/pain'
 import type { AreaKey, BodyFigure, TableRotation } from '@/domain/care'
 import { anchorFor, anchorVisible, type BodyAnchor, type FigureFace } from './anchors'
-import { clearOfLabels, labelsCollide, layoutLabels, type PlacedLabel } from './layout'
+import { clearOfLabels, easeApart, labelsCollide, layoutLabels, type PlacedLabel } from './layout'
 import { projectFigure, type Room } from './projection'
 import type { BodyRuntime } from './runtime'
 import { bodyPicture, useBodyViews } from './views'
@@ -44,6 +44,9 @@ type Props = {
   callouts?: boolean
   className?: string
 }
+
+/** Least distance between two score discs, in px: the wider of their solid parts plus a hair. */
+const SCORE_GAP = 28
 
 /** Session Mode keeps the head clear of the "head of table" mark; the picker keeps the feet clear of the Front/Back switch. */
 const ROOM: Record<Variant, Room> = {
@@ -180,6 +183,7 @@ export function BodyStage({
   }, [labelSizes, markers, projected, variant])
 
   const labelled = callouts && !labelsCollide(placed, labelSizes)
+  const dots = labelled ? placed.map((item) => item.marker) : easeApart(placed.map((item) => item.marker), SCORE_GAP)
 
   // Labels differ in width ("Knee" vs "Right hand and wrist"); measure them so each stays inside the stage.
   useLayoutEffect(() => {
@@ -267,7 +271,7 @@ export function BodyStage({
       ) : null}
 
       <div ref={markersLayerRef} className="body-stage__markers" aria-hidden="true">
-        {placed.map((item) => (
+        {placed.map((item, index) => (
           <span
             key={`dot-${item.id}`}
             data-area={item.id}
@@ -277,7 +281,7 @@ export function BodyStage({
               !item.visible && 'is-hidden-side',
               item.data.tone && `is-${item.data.tone}`,
             )}
-            style={{ left: item.marker.x, top: item.marker.y, '--pain': painRamp(item.data.pain) } as CSSProperties}
+            style={{ left: dots[index]?.x, top: dots[index]?.y, '--pain': painRamp(item.data.pain) } as CSSProperties}
           >
             {labelled ? null : (item.data.scoreLabel ?? Math.round(item.data.pain))}
           </span>

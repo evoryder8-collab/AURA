@@ -4,19 +4,19 @@
   "units": "metres, axes of body-female.glb (+Y up, figure faces +Z, anatomical left +X)",
   "mapping": "imageX = (x - left) / (right - left) * width; imageY = (top - y) / (top - bottom) * height; pixel (0,0) is the top-left corner",
   "front": {
-    "left": -0.35323,
-    "right": 0.35323,
+    "left": -0.35324,
+    "right": 0.35324,
     "bottom": -0.02837,
-    "top": 1.68082
+    "top": 1.68084
   },
   "back": {
-    "left": 0.35323,
-    "right": -0.35323,
+    "left": 0.35324,
+    "right": -0.35324,
     "bottom": -0.02837,
-    "top": 1.68082
+    "top": 1.68084
   },
   "size": {
-    "width": 0.61144,
-    "height": 1.64937
+    "width": 0.59931,
+    "height": 1.64938
   }
 }

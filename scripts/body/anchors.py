@@ -43,7 +43,7 @@ def rays(m, figure):
         ("chest", "centre", "front", *fr(0.0, level(0.29))),
         ("abdomen", "centre", "front", *fr(0.0, level(0.66))),
         ("upper_arm", "left", "edge", lerp(gh, el, 0.48), arm_out / np.linalg.norm(arm_out)),
-        ("elbow", "left", "back", *bk(el[0], el[2])),
+        ("elbow", "left", "back", *bk(el[0] - 0.010, el[2] - 0.026)),             # the point of the elbow, not the joint line
         ("forearm", "left", "front", *fr(*lerp(el, wr, 0.36)[[0, 2]])),
         ("hand", "left", "front", *fr(*lerp(wr, mcp, 0.62)[[0, 2]])),
         ("hip", "left", "edge", hip - [0, 0, 0.015], np.array([1.0, 0, 0])),

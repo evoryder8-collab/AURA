@@ -7,7 +7,7 @@ One mesh, one material. Attributes use the integer formats of KHR_mesh_quantizat
 GLTFLoader reads without a decoder. `_BODY` holds, per vertex, the signed arm weight (left +, right -),
 the signed leg weight, whether the vertex is cloth, and whether it is on the
 rounded edge of a garment, which has no room of its own in the textures. Textures: a tangent-space normal map, and a data
-map with occlusion (R) and hair pigment (G).
+map with occlusion (R), hair pigment (G) and lip tint (B).
 """
 
 import io

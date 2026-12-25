@@ -1,38 +1,34 @@
-import { ArrowRight, CalendarPlus, Check } from 'lucide-react'
+import { CalendarPlus } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Badge } from '@/components/design-system/Badge'
 import { Button } from '@/components/design-system/Button'
+import { Card } from '@/components/design-system/Card'
 import { Modal } from '@/components/design-system/Modal'
 import { PageHeader } from '@/components/design-system/PageHeader'
 import { Spinner } from '@/components/design-system/Spinner'
-import { assetUrl } from '@/components/ui/assets'
 import { Portrait } from '@/components/ui/Portrait'
-import type { DemoAppointment, DemoTherapist } from '@/data/demo/model'
-import { clientAppointments, clientBonus, followUpOpen, isAhead } from '@/data/demo/selectors'
+import type { DemoAppointment } from '@/data/demo/model'
+import { clientAppointments, clientBonus, followUpOpen, getTherapist, isAhead } from '@/data/demo/selectors'
 import { useDemoStore } from '@/data/demo/store'
 import { useAuth } from '@/features/auth/auth-context'
-import { dayKey, fmtDay, fmtTime, minutesLabel, relativeDay, whenPhrase } from '@/lib/formatting/time'
+import { daysBetween, fmtDay, fmtTime, minutesLabel, relativeDay, whenPhrase } from '@/lib/formatting/time'
 import { useNow } from '@/lib/useNow'
-import { holdsTime, serviceName } from './slots'
+import { NextVisitCard } from './NextVisitCard'
+import { PastVisits } from './PastVisits'
+import { holdsTime } from './slots'
 import './visits.css'
 
-const visitWhen = (appointment: DemoAppointment, now: number) =>
-  `${relativeDay(appointment.startsAt, now)} at ${fmtTime(appointment.startsAt)}`
+const visitWhen = (visit: DemoAppointment, now: number) => `${relativeDay(visit.startsAt, now)} at ${fmtTime(visit.startsAt)}`
 
+/** What is next, what else is booked, and what was. */
 export function VisitsPage() {
   const { demoClientId } = useAuth()
-  const hydrated = useDemoStore((state) => state.hydrated)
-  const appointments = useDemoStore((state) => state.appointments)
-  const therapists = useDemoStore((state) => state.therapists)
-  const followUps = useDemoStore((state) => state.followUps)
-  const bonusCredits = useDemoStore((state) => state.bonusCredits)
-  const cancelAppointment = useDemoStore((state) => state.cancelAppointment)
+  const state = useDemoStore()
   const now = useNow()
   const [cancelling, setCancelling] = useState<DemoAppointment | null>(null)
   const [message, setMessage] = useState('')
 
-  if (!hydrated) return <Spinner label="Opening your visits" fullPage />
+  if (!state.hydrated) return <Spinner label="Opening your visits" fullPage />
   if (!demoClientId) {
     return (
       <div className="page">
@@ -41,139 +37,98 @@ export function VisitsPage() {
     )
   }
 
-  const therapistOf = (appointment: DemoAppointment) => therapists.find((item) => item.id === appointment.therapistId)
-  const mine = clientAppointments({ appointments }, demoClientId)
-  const [next, ...later] = mine.filter((appointment) => isAhead(appointment, now))
+  const therapistOf = (visit: DemoAppointment) => getTherapist(state, visit.therapistId)
+  const mine = clientAppointments(state, demoClientId)
+  const [next, ...later] = mine.filter((visit) => isAhead(visit, now))
+  const credits = new Map(clientBonus(state, demoClientId).credits.map((credit) => [credit.appointmentId, credit.minutes]))
   // Every visit that held time and is no longer ahead, recorded or not, so a missed or unfinished one never vanishes.
-  const past = mine.filter((appointment) => holdsTime(appointment) && !isAhead(appointment, now)).reverse()
-  const credits = new Map(clientBonus({ bonusCredits }, demoClientId).credits.map((credit) => [credit.appointmentId, credit]))
-  const checkInToday = Boolean(next && dayKey(next.startsAt) === dayKey(now) && !next.arrival)
+  const past = mine
+    .filter((visit) => holdsTime(visit) && !isAhead(visit, now))
+    .reverse()
+    .map((visit) => ({
+      visit,
+      therapist: therapistOf(visit),
+      extra: credits.get(visit.id) ?? 0,
+      response: state.followUps.find((item) => item.appointmentId === visit.id)?.response,
+      open: followUpOpen(state, visit, now),
+    }))
+  const checkIn = Boolean(next && !next.arrival && daysBetween(now, next.startsAt) === 0)
 
   const confirmCancel = () => {
     if (!cancelling) return
-    cancelAppointment(cancelling.id)
+    state.cancelAppointment(cancelling.id)
     setMessage(`Your visit ${whenPhrase(cancelling.startsAt, now)} is cancelled.`)
     setCancelling(null)
   }
 
+  const book = (primary: boolean) => (
+    <Link to="/client/visits/book" className={`button button--md button--${primary ? 'primary' : 'secondary'}`}>
+      <CalendarPlus size={18} aria-hidden="true" />
+      Book a visit
+    </Link>
+  )
+
   return (
     <div className="page visits">
-      <PageHeader
-        title="Visits"
-        actions={
-          <Link to="/client/visits/book" className={`button button--md ${checkInToday ? 'button--secondary' : 'button--primary'}`}>
-            <CalendarPlus size={18} aria-hidden="true" />
-            Book a visit
-          </Link>
-        }
-      />
+      <PageHeader title="Visits" actions={next ? book(!checkIn) : null} />
 
       <p className="visits__status" role="status">
         {message}
       </p>
 
-      {next ? (
-        <NextVisit
-          appointment={next}
-          therapist={therapistOf(next)}
-          now={now}
-          checkIn={checkInToday}
-          onCancel={() => setCancelling(next)}
-        />
-      ) : (
-        <section className="card visit-hero visit-hero--empty" aria-labelledby="next-visit-title">
-          <p className="eyebrow">Next visit</p>
-          <h2 id="next-visit-title" className="title-md">
-            Nothing booked yet
-          </h2>
-          <p className="muted">Choose a therapist and a time that suits you.</p>
-        </section>
-      )}
+      <div className="visits__grid">
+        <div className="visits__ahead">
+          {next ? (
+            <NextVisitCard visit={next} therapist={therapistOf(next)} now={now} checkIn={checkIn} full>
+              <Button variant="ghost" onClick={() => setCancelling(next)}>
+                Cancel visit
+              </Button>
+            </NextVisitCard>
+          ) : (
+            <Card as="section" className="visits__none" aria-label="Your next visit">
+              <h2>Nothing booked yet</h2>
+              <p>Choose a therapist and a time that suits you.</p>
+              <span className="visits__faces" aria-hidden="true">
+                {state.therapists.map((item) => (
+                  <Portrait key={item.id} name={item.displayName} portrait={item.portrait} size="md" />
+                ))}
+              </span>
+              {book(true)}
+            </Card>
+          )}
 
-      {later.length ? (
-        <section className="stack" aria-labelledby="later-title">
-          <h2 id="later-title" className="visits__heading">
-            Also coming up
-          </h2>
-          <ul className="list card visits__list">
-            {later.map((appointment) => {
-              const therapist = therapistOf(appointment)
-              return (
-                <li key={appointment.id} className="visit-row">
-                  <Portrait name={therapist?.displayName ?? 'Therapist'} portrait={therapist?.portrait} size="sm" />
-                  <div className="visit-row__body">
-                    <p className="visit-row__title">
-                      {visitWhen(appointment, now)}
-                    </p>
-                    <p className="visit-row__meta">
-                      {therapist?.preferredName ?? 'Your therapist'} · {serviceName(appointment.sessionType)} ·{' '}
-                      <span className="nowrap">{appointment.durationMinutes} min</span>
-                    </p>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setCancelling(appointment)}
-                    aria-label={`Cancel visit on ${fmtDay(appointment.startsAt)} at ${fmtTime(appointment.startsAt)}`}
-                  >
-                    Cancel
-                  </Button>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-      ) : null}
+          {later.length ? (
+            <Card as="section" className="later" aria-labelledby="later-title">
+              <h2 id="later-title" className="title-md">
+                Also coming up
+              </h2>
+              <ul>
+                {later.map((visit) => {
+                  const therapist = therapistOf(visit)
+                  return (
+                    <li key={visit.id}>
+                      <Portrait name={therapist?.displayName ?? 'Therapist'} portrait={therapist?.portrait} size="sm" />
+                      <strong>{visitWhen(visit, now)}</strong>
+                      <span className="past__length">
+                        {minutesLabel(visit.durationMinutes)} with {therapist?.preferredName ?? 'your therapist'}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        onClick={() => setCancelling(visit)}
+                        aria-label={`Cancel visit on ${fmtDay(visit.startsAt)} at ${fmtTime(visit.startsAt)}`}
+                      >
+                        Cancel
+                      </Button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </Card>
+          ) : null}
+        </div>
 
-      {past.length ? (
-        <section className="stack" aria-labelledby="past-title">
-          <h2 id="past-title" className="visits__heading">
-            Past visits
-          </h2>
-          <ul className="list card visits__list">
-            {past.map((appointment) => {
-              const therapist = therapistOf(appointment)
-              const summary = appointment.session?.summary
-              // The length is shown once the therapist has reviewed it (a timer may have been stopped late or
-              // left running); until then a started session claims no length either way.
-              const length =
-                summary && appointment.status === 'completed' ? `Lasted ${summary.actualMinutes} min` : appointment.session ? null : 'Not recorded'
-              const extra = credits.get(appointment.id)?.minutes ?? 0
-              const followUp = followUpOpen({ followUps }, appointment, now)
-              return (
-                <li key={appointment.id} className="visit-row visit-row--past">
-                  <Portrait name={therapist?.displayName ?? 'Therapist'} portrait={therapist?.portrait} size="sm" />
-                  <div className="visit-row__body">
-                    <p className="visit-row__title">{fmtDay(appointment.startsAt)}</p>
-                    <p className="visit-row__meta">
-                      {therapist?.displayName ?? 'Your therapist'} · {serviceName(appointment.sessionType)}
-                    </p>
-                    <p className="visit-row__meta">
-                      <span className="nowrap">Booked {appointment.durationMinutes} min</span>
-                      {length ? (
-                        <>
-                          {' '}
-                          · <span className="nowrap">{length}</span>
-                        </>
-                      ) : null}
-                    </p>
-                    {extra > 0 || followUp ? (
-                      <div className="visit-row__extras">
-                        {extra > 0 ? <Badge tone="gold">{minutesLabel(extra)} extra care</Badge> : null}
-                        {followUp ? (
-                          <Link className="visit-row__follow" to={`/client/follow-up/${appointment.id}`}>
-                            How are you feeling since? <ArrowRight size={16} aria-hidden="true" />
-                          </Link>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-      ) : null}
+        {past.length ? <PastVisits visits={past} /> : null}
+      </div>
 
       <Modal
         open={cancelling !== null}
@@ -195,59 +150,5 @@ export function VisitsPage() {
         </div>
       </Modal>
     </div>
-  )
-}
-
-function NextVisit({
-  appointment,
-  therapist,
-  now,
-  checkIn,
-  onCancel,
-}: {
-  appointment: DemoAppointment
-  therapist: DemoTherapist | undefined
-  now: number
-  checkIn: boolean
-  onCancel: () => void
-}) {
-  const name = therapist?.displayName ?? 'Your therapist'
-  return (
-    <section className="card visit-hero" aria-labelledby="next-visit-title">
-      <div className="visit-hero__body">
-        <p className="eyebrow">Next visit</p>
-        <h2 id="next-visit-title" className="visit-hero__when">
-          <span>{relativeDay(appointment.startsAt, now)}</span> <span className="num">{fmtTime(appointment.startsAt)}</span>
-        </h2>
-        <p className="visit-hero__with">
-          <Portrait name={name} portrait={therapist?.portrait} size="sm" className="visit-hero__avatar" />
-          <span>
-            with <strong>{name}</strong>
-          </span>
-        </p>
-        <p className="visit-hero__meta">
-          {serviceName(appointment.sessionType)} · <span className="nowrap">{minutesLabel(appointment.durationMinutes)}</span> ·{' '}
-          <span className="nowrap">{appointment.room}</span>
-        </p>
-        <div className="visit-hero__actions">
-          {checkIn ? (
-            <Link to={`/client/arrival/${appointment.id}`} className="button button--primary button--lg">
-              Check in for this visit
-            </Link>
-          ) : null}
-          {appointment.arrival ? (
-            <p className="visit-hero__note">
-              <Check size={16} aria-hidden="true" /> You're checked in
-            </p>
-          ) : null}
-          <Button variant="ghost" onClick={onCancel}>
-            Cancel visit
-          </Button>
-        </div>
-      </div>
-      {therapist?.portrait ? (
-        <img className="visit-hero__figure" src={assetUrl(therapist.portrait.hero)} alt="" loading="lazy" decoding="async" />
-      ) : null}
-    </section>
   )
 }

@@ -1,0 +1,279 @@
+.book__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: var(--touch);
+}
+
+.book__top button {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.book__progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  color: var(--text-dim);
+}
+
+.book__bars {
+  display: grid;
+  grid-template-columns: repeat(4, 16px);
+  gap: 4px;
+}
+
+.book__bars span {
+  height: 5px;
+  border-radius: var(--r-pill);
+  background: rgba(206, 218, 255, 0.2);
+}
+
+.book__bars span.is-done {
+  background: var(--aqua);
+}
+
+.book__step,
+.book__intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  align-items: start;
+  gap: var(--s-5);
+}
+
+.book__step {
+  animation: rise var(--t-slow) var(--ease) both;
+}
+
+.book__intro {
+  gap: 10px;
+}
+
+.book__title {
+  font-size: clamp(28px, 7.4vw, 38px);
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.book__title:focus-visible {
+  outline-offset: 6px;
+}
+
+.book__chosen {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  color: var(--text-soft);
+}
+
+.book__face {
+  display: none;
+}
+
+/* ---------- Choices ---------- */
+
+.book__people,
+.book__lengths {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.book__people button,
+.book__lengths button {
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  transition: transform var(--t-fast) var(--ease);
+  touch-action: manipulation;
+}
+
+.book__people button:active:not(:disabled),
+.book__lengths button:active {
+  transform: scale(0.985);
+}
+
+.book__people button[aria-pressed='true'],
+.book__lengths button[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--aqua);
+}
+
+.book-person {
+  --face: 142px;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  min-height: 186px;
+  padding: var(--s-5) calc(var(--face) - 20px) var(--s-5) var(--s-5);
+}
+
+.book-person:disabled {
+  cursor: not-allowed;
+}
+
+.book-person:disabled .therapist-face {
+  opacity: 0.45;
+}
+
+.book-person__copy {
+  display: grid;
+  gap: 6px;
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.book-person__copy strong {
+  font-size: 20px;
+  line-height: 1.15;
+}
+
+.book-person__copy b {
+  font-weight: 650;
+}
+
+.book-person__more {
+  white-space: pre-line;
+  color: var(--text-dim);
+  font-size: 15.5px;
+}
+
+.book-length {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 104px;
+  padding: var(--s-4) var(--s-5);
+}
+
+.book-length__minutes {
+  color: var(--text-soft);
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+.book-length__minutes strong {
+  display: block;
+  color: var(--text);
+  font-size: 44px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.book-length__copy {
+  display: grid;
+  gap: 2px;
+  color: var(--text-dim);
+  font-size: 15.5px;
+  line-height: 1.35;
+}
+
+.book-length__copy strong {
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.book-length svg {
+  color: var(--text-dim);
+}
+
+.book__check {
+  display: grid;
+  gap: var(--s-5);
+  max-width: 620px;
+}
+
+.book__error {
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-md);
+  background: rgba(242, 161, 150, 0.16);
+  font-weight: 600;
+}
+
+/* ---------- Booked ---------- */
+
+.book-done {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-5);
+  padding: var(--s-10) var(--s-6);
+  text-align: center;
+}
+
+.book-done .book__title {
+  max-width: 20ch;
+}
+
+.book-done p {
+  color: var(--text-soft);
+  text-wrap: balance;
+}
+
+.book-done__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s-3);
+}
+
+@media (max-width: 420px) {
+  .book-done__actions .button {
+    width: 100%;
+  }
+}
+
+@media (min-width: 700px) {
+  .book__people {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .book-person {
+    --face: 56%;
+    min-height: 300px;
+    align-items: start;
+    padding: var(--s-6) 44% var(--s-6) var(--s-6);
+  }
+
+  .book-person__copy strong {
+    font-size: 24px;
+  }
+
+  .book-length {
+    grid-template-columns: 110px minmax(0, 1fr) auto;
+    padding-inline: var(--s-6);
+  }
+}
+
+/* A wide screen: the question and the therapist on the left, the answers on the right. */
+@media (min-width: 1000px) {
+  .book__step:has(.book__face) {
+    grid-template-columns: 360px minmax(0, 660px);
+    gap: var(--s-10);
+  }
+
+  .book-person {
+    min-height: 380px;
+  }
+
+  .book__face {
+    --face: 340px;
+    position: relative;
+    isolation: isolate;
+    display: block;
+    height: 340px;
+    -webkit-mask: linear-gradient(#000 78%, transparent);
+    mask: linear-gradient(#000 78%, transparent);
+  }
+
+  .book__chosen .portrait {
+    display: none;
+  }
+}

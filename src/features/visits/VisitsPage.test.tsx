@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEMO_CLIENT_IDS, DEMO_THERAPIST_IDS } from '@/data/demo/fixtures'
 import { useDemoStore } from '@/data/demo/store'
+import { responseLabel } from '@/features/follow-up/responses'
 import { renderAs, seedDemo, TEST_NOW } from './testing'
 import { VisitsPage } from './VisitsPage'
 
@@ -20,10 +21,11 @@ describe('Visits', () => {
 
   it('leads with the next visit, its therapist and time, and only shows this client’s visits', () => {
     show()
-    const hero = screen.getByRole('region', { name: /tomorrow 10:00/i })
+    const hero = screen.getByRole('region', { name: 'Your next visit' })
+    expect(within(hero).getByRole('heading', { name: 'Tomorrow at 10:00' })).toBeInTheDocument()
     expect(within(hero).getByText('Wassana Schlaepfer')).toBeInTheDocument()
     expect(within(hero).getByText(/60 minutes/)).toBeInTheDocument()
-    expect(within(hero).queryByRole('link', { name: 'Check in for this visit' })).not.toBeInTheDocument()
+    expect(within(hero).queryByRole('link', { name: 'Check in' })).not.toBeInTheDocument()
     // Sage's and Noa's visits belong to other clients.
     expect(screen.queryByText(/Focused session/)).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Book a visit' })).toHaveAttribute('href', '/client/visits/book')
@@ -34,7 +36,7 @@ describe('Visits', () => {
     today.setHours(17)
     useDemoStore.getState().updateAppointment('appointment-mira-tomorrow', { startsAt: today.toISOString() })
     show()
-    expect(screen.getByRole('link', { name: 'Check in for this visit' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Check in' })).toHaveAttribute(
       'href',
       '/client/arrival/appointment-mira-tomorrow',
     )
@@ -58,7 +60,7 @@ describe('Visits', () => {
     expect(screen.getByRole('heading', { name: 'Nothing booked yet' })).toBeInTheDocument()
   })
 
-  it('shows booked and actual minutes, and extra care straight from the Bonus Care ledger', () => {
+  it('shows how long a visit was and how the day after felt, and extra care straight from the Bonus Care ledger', () => {
     // The ledger is the only source: a credit that differs from the raw overrun must win.
     useDemoStore.setState((state) => ({
       bonusCredits: state.bonusCredits.map((credit) =>
@@ -70,11 +72,13 @@ describe('Visits', () => {
     const rows = within(past).getAllByRole('listitem')
     expect(rows).toHaveLength(6)
     const latest = rows[0]!
-    expect(latest).toHaveTextContent('Pratana Halstrick')
-    expect(latest).toHaveTextContent('Booked 60 min')
-    expect(latest).toHaveTextContent('Lasted 65 min')
+    expect(latest).toHaveTextContent('65 minutes with Pratana')
     expect(latest).toHaveTextContent('3 minutes extra care')
-    expect(latest).not.toHaveTextContent('5 minutes extra care')
+    expect(latest).toHaveTextContent('+3 min')
+    expect(latest).not.toHaveTextContent('+5 min')
+    const answer = useDemoStore.getState().followUps.find((item) => item.appointmentId === 'appointment-mira-v6')
+    if (!answer) throw new Error('no follow-up')
+    expect(latest).toHaveTextContent(responseLabel(answer.response))
   })
 
   it('keeps a visit that passed without a session under Past visits, marked as not recorded', () => {
@@ -82,8 +86,7 @@ describe('Visits', () => {
     show()
     const past = screen.getByRole('region', { name: 'Past visits' })
     const missed = within(past).getAllByRole('listitem')[0]!
-    expect(missed).toHaveTextContent('Wassana Schlaepfer')
-    expect(missed).toHaveTextContent('Booked 60 min · Not recorded')
+    expect(missed).toHaveTextContent('Booked 60 minutes with Wassana, not recorded')
     expect(screen.getByRole('heading', { name: 'Nothing booked yet' })).toBeInTheDocument()
   })
 
@@ -100,9 +103,10 @@ describe('Visits', () => {
       '/client/follow-up/appointment-mira-tomorrow',
     )
     // The length waits for the therapist's review: a timer may have been stopped late or left running.
-    expect(latest()).not.toHaveTextContent('Lasted')
+    expect(latest()).toHaveTextContent('Booked 60 minutes with Wassana')
     act(() => store.confirmBonus('appointment-mira-tomorrow', 0))
-    expect(latest()).toHaveTextContent('Lasted 60 min')
+    expect(latest()).toHaveTextContent('60 minutes with Wassana')
+    expect(latest()).not.toHaveTextContent('Booked')
   })
 
   it('never shows the client the length of a timer left running, and shows the corrected length once reviewed', () => {
@@ -124,7 +128,7 @@ describe('Visits', () => {
 
     act(() => store.correctSessionFinish(id, new Date(start + 65 * 60_000).toISOString(), DEMO_THERAPIST_IDS.sora))
     act(() => store.confirmBonus(id, 5))
-    expect(row()).toHaveTextContent('Lasted 65 min')
+    expect(row()).toHaveTextContent('65 minutes with Wassana')
     expect(useDemoStore.getState().bonusCredits.find((credit) => credit.appointmentId === id)?.minutes).toBe(5)
     expect(useDemoStore.getState().auditEvents).toEqual([
       expect.objectContaining({ action: 'session.finish_corrected', actorId: DEMO_THERAPIST_IDS.sora, appointmentId: id, recordedMinutes: 10080, correctedMinutes: 65 }),

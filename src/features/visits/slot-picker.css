@@ -1,36 +1,53 @@
 .slot-picker {
   display: grid;
+  align-content: start;
   gap: var(--s-6);
 }
 
-.slot-picker__block {
+.slot-picker__block,
+.slot-halves {
   display: grid;
   gap: var(--s-3);
 }
 
 .slot-picker__label {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-soft);
+  font-size: 17.5px;
+  font-weight: 650;
+}
+
+.slot-halves {
+  gap: var(--s-4);
+}
+
+.slot-half p {
+  margin-bottom: 6px;
+  color: var(--text-dim);
+  font-size: 15px;
 }
 
 .slot-days {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  /* Two working weeks: five and five. */
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--s-2);
+  max-width: 480px;
+}
+
+.slot-times {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
   gap: var(--s-2);
 }
 
 .slot-day,
 .slot-time {
-  min-height: var(--touch);
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  background: rgba(255, 255, 255, 0.035);
-  color: var(--text-soft);
+  min-height: 50px;
+  border: 0;
+  border-radius: 16px;
+  background: rgba(206, 218, 255, 0.1);
+  color: var(--text);
   transition:
     background var(--t-fast) var(--ease),
-    border-color var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease),
     transform var(--t-fast) var(--ease);
   touch-action: manipulation;
 }
@@ -39,40 +56,31 @@
   display: grid;
   justify-items: center;
   gap: 1px;
-  padding: 8px 2px;
-  line-height: 1.15;
+  padding: 9px 2px;
+  line-height: 1.2;
 }
 
 .slot-day__weekday,
 .slot-day__month {
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--text-dim);
+  font-size: 14px;
+  color: var(--text-soft);
 }
 
 .slot-day__date {
-  font-size: 19px;
-  font-weight: 650;
-  color: var(--text);
-}
-
-.slot-times {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
-  gap: var(--s-2);
+  font-size: 21px;
+  font-weight: 700;
 }
 
 .slot-time {
-  min-height: 48px;
-  font-size: 15.5px;
-  font-weight: 600;
+  font-size: 17px;
+  font-weight: 650;
 }
 
-.slot-day:hover:not(:disabled),
-.slot-time:hover {
-  border-color: var(--line-strong);
-  background: rgba(255, 255, 255, 0.07);
+@media (hover: hover) {
+  .slot-day:hover:not(:disabled, [aria-pressed='true']),
+  .slot-time:hover:not([aria-pressed='true']) {
+    background: rgba(206, 218, 255, 0.18);
+  }
 }
 
 .slot-day:active:not(:disabled),
@@ -80,38 +88,31 @@
   transform: scale(0.96);
 }
 
-/* Chosen: brighter glass, aqua edge and bolder type — not colour alone. */
+/* Chosen: a light chip with dark, heavier type, so it stands out without its colour too. */
 .slot-day[aria-pressed='true'],
 .slot-time[aria-pressed='true'] {
-  border-color: rgba(138, 230, 214, 0.65);
-  background: linear-gradient(180deg, rgba(138, 230, 214, 0.2), rgba(138, 230, 214, 0.08));
-  color: var(--text);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.12) inset,
-    0 8px 22px rgba(63, 181, 163, 0.18);
+  background: var(--aqua);
+  color: var(--ink-950);
+  font-weight: 750;
 }
 
-.slot-day[aria-pressed='true'] .slot-day__weekday,
-.slot-day[aria-pressed='true'] .slot-day__month {
-  color: var(--aqua);
+.slot-day[aria-pressed='true'] > span {
+  color: inherit;
 }
 
 .slot-day:disabled {
   cursor: not-allowed;
-  opacity: 0.42;
-  border-style: dashed;
+  background: none;
+  opacity: 0.5;
 }
 
 .slot-time--custom {
-  border-style: dashed;
-  color: var(--aqua);
+  justify-self: start;
+  padding-inline: 20px;
 }
 
 .slot-time--custom[aria-expanded='true'] {
-  border-style: solid;
-  border-color: rgba(138, 230, 214, 0.65);
-  background: linear-gradient(180deg, rgba(138, 230, 214, 0.2), rgba(138, 230, 214, 0.08));
-  color: var(--text);
+  background: rgba(206, 218, 255, 0.24);
 }
 
 .slot-custom {
@@ -121,5 +122,4 @@
 .slot-custom__input {
   font-size: 20px;
   font-weight: 600;
-  letter-spacing: 0.02em;
 }

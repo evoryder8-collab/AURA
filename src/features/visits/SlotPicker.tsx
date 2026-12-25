@@ -31,6 +31,11 @@ export function SlotPicker({
   const [customOpen, setCustomOpen] = useState(false)
   const [customValue, setCustomValue] = useState('')
   const day = days.find((item) => item.key === dayKey)
+  const isMorning = (start: string) => fmtTime(start) < '12:00'
+  const halves = [
+    { name: 'Morning', starts: day?.starts.filter(isMorning) ?? [] },
+    { name: 'Afternoon', starts: day?.starts.filter((start) => !isMorning(start)) ?? [] },
+  ].filter(({ starts }) => starts.length)
   const earliest = clockTime(OPENING_MINUTES)
   return (
     <div className="slot-picker">
@@ -66,23 +71,30 @@ export function SlotPicker({
       {day ? (
         <div className="slot-picker__block">
           <p className="slot-picker__label" id={timeLabel}>
-            Start time · {formatDayKey(day.key)}
+            Start time on {formatDayKey(day.key)}
           </p>
-          <div className="slot-times" role="group" aria-labelledby={timeLabel}>
-            {day.starts.map((start) => (
-              <button
-                key={start}
-                type="button"
-                className="slot-time num"
-                aria-pressed={start === startsAt}
-                onClick={() => {
-                  setCustomOpen(false)
-                  setCustomValue('')
-                  onStart(start)
-                }}
-              >
-                {fmtTime(start)}
-              </button>
+          <div className="slot-halves" role="group" aria-labelledby={timeLabel}>
+            {halves.map(({ name, starts }) => (
+              <div key={name} className="slot-half">
+                <p>{name}</p>
+                <div className="slot-times">
+                  {starts.map((start) => (
+                    <button
+                      key={start}
+                      type="button"
+                      className="slot-time num"
+                      aria-pressed={start === startsAt}
+                      onClick={() => {
+                        setCustomOpen(false)
+                        setCustomValue('')
+                        onStart(start)
+                      }}
+                    >
+                      {fmtTime(start)}
+                    </button>
+                  ))}
+                </div>
+              </div>
             ))}
             {custom ? (
               <button type="button" className="slot-time slot-time--custom" aria-expanded={customOpen} onClick={() => setCustomOpen(true)}>

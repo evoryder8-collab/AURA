@@ -1,0 +1,79 @@
+.story {
+  display: grid;
+  justify-items: start;
+}
+
+.story h3 {
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.story .then-now--lg {
+  margin: 12px 0 14px;
+}
+
+.story__change {
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.story__change span {
+  font-weight: 450;
+  color: var(--text-soft);
+}
+
+.story .story__spark {
+  width: 100%;
+  height: 64px;
+  margin: 8px 0 6px;
+}
+
+.story__since,
+.story__also {
+  font-size: 15.5px;
+  line-height: 1.4;
+  color: var(--text-soft);
+  text-wrap: pretty;
+}
+
+.story h3 + .story__since {
+  margin-top: 8px;
+  font-size: 17px;
+}
+
+.story__also {
+  margin-top: 6px;
+}
+
+.words {
+  margin: 0;
+}
+
+.words blockquote {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.words figcaption {
+  margin-top: 4px;
+  font-size: 15px;
+  color: var(--text-dim);
+}
+
+@container (min-width: 820px) {
+  .story h3 {
+    font-size: 25px;
+  }
+
+  .story .story__spark {
+    height: 88px;
+  }
+
+  .words blockquote {
+    font-size: 19px;
+  }
+}

@@ -1,0 +1,50 @@
+import { Lock } from 'lucide-react'
+import type { ReactNode } from 'react'
+import type { DemoState } from '@/data/demo/model'
+import { getTherapist, type ClientSummary } from '@/data/demo/selectors'
+import { SESSION_RESPONSE_LABEL } from '@/domain/care'
+import { serviceName } from '@/features/visits/slots'
+import { fmtShortDate, minutesLabel, relativeDay, unbroken } from '@/lib/formatting/time'
+import './facts.css'
+
+type Props = { state: DemoState; therapistId: string }
+
+const byWhom = ({ state, therapistId }: Props, id: string) => (id === therapistId ? 'you' : (getTherapist(state, id)?.preferredName ?? 'a colleague'))
+
+export function Fact({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="fact">
+      <h3>{title}</h3>
+      {children}
+    </div>
+  )
+}
+
+/** The last completed visit and how the client said they felt the next day: what was recorded, not what it means. */
+export function LastVisitFact({ summary: { healthShared, lastVisit }, now, ...props }: Props & { summary: ClientSummary; now: number }) {
+  if (!lastVisit) return null
+  const reply = healthShared ? props.state.followUps.find((item) => item.appointmentId === lastVisit.id) : undefined
+  return (
+    <Fact title="Last visit">
+      <p>
+        {unbroken(relativeDay(lastVisit.startsAt, now))} with {byWhom(props, lastVisit.therapistId)}, {serviceName(lastVisit.sessionType).toLocaleLowerCase()},{' '}
+        {unbroken(minutesLabel(lastVisit.session?.summary?.actualMinutes ?? lastVisit.durationMinutes))}.
+        {reply ? ` Felt ${SESSION_RESPONSE_LABEL[`${reply.response}`].toLocaleLowerCase()} the next day${reply.note ? `: “${reply.note}”` : '.'}` : ''}
+      </p>
+    </Fact>
+  )
+}
+
+/** The practice's latest working note, always marked as private. */
+export function LastNoteFact({ clientId, ...props }: Props & { clientId: string }) {
+  const note = props.state.notes.filter((item) => item.clientId === clientId && item.visibility === 'private').sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+  if (!note) return null
+  return (
+    <Fact title="Last note">
+      <p>{note.body}</p>
+      <p className="fact__private">
+        <Lock size={15} aria-hidden="true" /> Private, never shared. By {byWhom(props, note.therapistId)}, {unbroken(fmtShortDate(note.createdAt))}.
+      </p>
+    </Fact>
+  )
+}

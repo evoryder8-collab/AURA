@@ -37,7 +37,7 @@ System font. Nothing is smaller than 14px, except axis ticks at 13px. Sentence c
 ## Primitives
 
 - `components/design-system`: `Card` (tones `default`, `hero`, `flat`, `soft`, `gold`, `concern`), `Button` (primary is sunset, one per screen; `secondary`, `ghost`, `danger`; sizes `sm`, `md`, `lg`; `fullWidth`), `Modal` (a sheet on phones, centred from 760px), `Field`, `Input`, `Select`, `Textarea`, `Badge`, `PageHeader`, `Spinner`.
-- `components/ui`: `Portrait` (falls back to initials), `PainChip`, `painRamp`, `painWord`, `ScoreScale` (0 to 10, arrow keys), `Segmented` (labels wrap to two lines, then the choice stacks into fewer columns by itself).
+- `components/ui`: `Portrait` (falls back to initials), `PainChip`, `painRamp`, `painWord`, `ScoreScale` (0 to 10, arrow keys), `Ranges` (keeps "5–6/10" and "10:00–10:45" on one line), `Segmented` (labels wrap to two lines, then the choice stacks into fewer columns by itself).
 - Layout classes: `.page`, `.stack`, `.row`, `.row--between`, `.row--wrap`, `.grid-2`, `.list`, `.empty`, `.back-link`, `.divider`, `.visually-hidden`. `.icon-button` is the 44px round control.
 - Feature styles live in a CSS file beside the feature and use the tokens. Never hard-code a new palette.
 

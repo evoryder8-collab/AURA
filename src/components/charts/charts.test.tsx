@@ -44,6 +44,16 @@ describe('JourneyCurve', () => {
     expect(onTravel).toHaveBeenLastCalledWith(null)
   })
 
+  it('lets go of the figure when the entries change to one while the light is on its way', () => {
+    vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} })
+    const onTravel = vi.fn()
+    const { rerender } = render(<JourneyCurve label="Left shoulder pain" entries={ENTRIES} onTravel={onTravel} />)
+    expect(onTravel).toHaveBeenLastCalledWith(expect.closeTo(ENTRIES[0]!.value))
+    rerender(<JourneyCurve label="Left shoulder pain" entries={ENTRIES.slice(-1)} onTravel={onTravel} />)
+    expect(onTravel).toHaveBeenLastCalledWith(null)
+    vi.unstubAllGlobals()
+  })
+
   it('describes the whole period, visits and silences included', () => {
     render(
       <JourneyCurve

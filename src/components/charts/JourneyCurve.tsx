@@ -122,6 +122,8 @@ export const JourneyCurve = memo(function JourneyCurve({
   }
 
   const drawKey = `${points.map((point) => `${point.id}:${point.value}`).join()}|${layout.start}|${layout.end}`
+  // A drawing that ends before its light has landed lets go of what followed it; a new one takes over right after.
+  useLayoutEffect(() => () => onTravel?.(null), [drawKey, onTravel])
   const { ref, phase, progress } = useReveal<HTMLDivElement>({
     duration: points.length > 1 ? drawMs : 700,
     ease: easeTravel,

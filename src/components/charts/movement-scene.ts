@@ -59,10 +59,21 @@ const EDGE = 3
 const BAND = 8
 const LIGHT = 11
 /** Numbers read best where the title is: the other corner has to make the figure this much larger to be worth it. */
-const WORTH = 1.12
+const WORTH = 1.2
+
+/** With little room a line to the words may cross the arc; with none, words stand on the body: they carry a dark outline. */
+type Room = 'plenty' | 'little' | 'none'
 
 const overlap = (a: Box, b: Box, gap: number) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap
-const touches = (box: Box, [x, y, r]: Disc, gap: number) => Math.hypot(Math.max(box.x - x, 0, x - box.x - box.w), Math.max(box.y - y, 0, y - box.y - box.h)) < r + gap
+// Asked a few hundred thousand times before a card shows, so it does without square roots and lists.
+function touches(box: Box, disc: readonly number[], gap: number): boolean {
+  const x = disc[0] ?? 0
+  const y = disc[1] ?? 0
+  const r = disc[2] ?? 0
+  const dx = x < box.x ? box.x - x : x > box.x + box.w ? x - box.x - box.w : 0
+  const dy = y < box.y ? box.y - y : y > box.y + box.h ? y - box.y - box.h : 0
+  return dx * dx + dy * dy < (r + gap) ** 2
+}
 
 export function composeMovement({
   figure,
@@ -122,7 +133,7 @@ export function composeMovement({
   ].map((mark) => ({ ...mark, w: Math.ceil(textWidth(mark.text, LABEL)) + 2, h: LABEL + 3 }))
 
   /** The picture at a scale, with the figure as far to one side as `shift` (0 left, 1 right) says; null if anything touches. */
-  const attempt = (scale: number, shift: number, corner: Corner, clear: boolean) => {
+  const attempt = (scale: number, shift: number, corner: Corner, room: Room) => {
     const { left, right } = (whole.right - whole.left) * scale <= width - 2 * EDGE ? whole : least
     const spare = width - 2 * EDGE - (right - left) * scale
     if (spare < 0) return null
@@ -133,33 +144,34 @@ export function composeMovement({
     if (px({ x: 0, y: bounds.top })[1] < EDGE) return null
     const plate: Box = { x: corner === 'left' ? 0 : width - number.width, y: 0, w: number.width, h: number.height }
     if (balls.some((ball) => touches(plate, disc(ball), GAP)) || line.some((point) => touches(plate, [...px(point), BAND], 0))) return null
-    const still = clear ? (bodies.at(-1) ?? []).filter(({ solid }) => solid).map(disc) : []
+    const still = room !== 'none' ? (bodies.at(-1) ?? []).filter(({ solid }) => solid).map(disc) : []
     const point = (degrees: number, by: number) => px(on(camera, settled, movement, radius + by / scale, degrees))
     const arc = line.slice(-19).map((at): Disc => [...px(at), 2])
-    const marks = placeMarks(point, wanted, plate, [...still, [...point(end, 0), LIGHT]], arc, width, height)
+    const marks = placeMarks(point, wanted, plate, [...still, [...point(end, 0), LIGHT]], arc, room === 'plenty', width, height)
     return marks && { scale, px, marks, corner }
   }
 
   // The largest figure that leaves everything clear, as near to the middle as it can stand.
   const largest = Math.min((width - 2 * EDGE) / (bounds.right - bounds.left), (height - EDGE) / (bounds.top - bounds.bottom))
-  const best = (corner: Corner, clear = true, from = 1, step = 0.06): ReturnType<typeof attempt> => {
-    for (let share = from; share > (clear ? 0.64 : 0.3); share -= step) {
+  const best = (corner: Corner, room: Room, from = 1, step = 0.06): ReturnType<typeof attempt> => {
+    for (let share = from; share > (room === 'none' ? 0.3 : 0.64); share -= step) {
       for (const shift of [0.5, 0.65, 0.35, 0.85, 0.15, 1, 0]) {
-        const found = attempt(largest * share, shift, corner, clear)
+        const found = attempt(largest * share, shift, corner, room)
         // Between this size and the last one tried there may be a slightly larger one.
-        if (found) return step > 0.02 && share < from ? best(corner, clear, share + 0.04, 0.02) : found
+        if (found) return step > 0.02 && share < from ? best(corner, room, share + 0.04, 0.02) : found
       }
     }
     return null
   }
-  const left = best('left')
-  const right = left && left.scale * WORTH > largest ? null : best('right')
-  // Where words find no free place beside so large a figure, they stand on it: they carry a dark outline.
-  const over = left || right ? null : best('left', false)
+  const composed = (room: Room) => {
+    const left = best('left', room)
+    const right = left && left.scale * WORTH > largest ? null : best('right', room)
+    return right && right.scale > (left?.scale ?? 0) * WORTH ? right : left
+  }
   // Before anything is measured there may be no room at all.
   const small = largest * 0.6
   const bare = { scale: small, marks: [], corner: 'left' as const, px: ({ x, y }: { x: number; y: number }): Spot => [width / 2 + (x - (bounds.left + bounds.right) / 2) * small, height + (bounds.bottom - y) * small] }
-  const { scale, px, marks, corner } = (right && right.scale > (left?.scale ?? 0) * WORTH ? right : left) ?? over ?? bare
+  const { scale, px, marks, corner } = composed('plenty') ?? composed('little') ?? composed('none') ?? bare
 
   const [ox, oy] = px({ x: 0, y: 0 })
   const cut = ox + whole.left * scale < 0 ? 'left' : ox + whole.right * scale > width ? 'right' : undefined
@@ -195,35 +207,40 @@ type Wanted = { key: 'first' | 'typical'; text: string; degrees: number; w: numb
 /** Ways to step aside, the nearest first: turned away from straight outwards, and further out. */
 const STEPS = [0, 6, 12, 20, 30, 42, 56, 74]
   .flatMap((out) => [0, 20, -20, 40, -40, 60, -60, 80, -80, 105, -105].map((turn) => ({ out, turn, cost: out + Math.abs(turn) * 0.3 })))
+  // Inside the arc, where there is room between it and the body.
+  .concat([180, 160, -160, 140, -140].map((turn) => ({ out: 0, turn, cost: turn === 180 ? 18 : 22 })))
   .toSorted((a, b) => a.cost - b.cost)
 
 /**
  * Sets each mark's words just outside the arc at its angle. Words that would touch each other, the number, the light or
  * the body step aside; a thin line then leads to them, clear of the same things. Null when there is no room.
  */
-function placeMarks(point: (degrees: number, by: number) => Spot, wanted: readonly Wanted[], plate: Box, body: readonly Disc[], arc: readonly Disc[], width: number, height: number): Mark[] | null {
-  const dots = wanted.map(({ degrees }): Disc => [...point(degrees, 0), 5])
-  const taboo = [...body, ...arc, ...dots]
+function placeMarks(point: (degrees: number, by: number) => Spot, wanted: readonly Wanted[], plate: Box, body: readonly Disc[], arc: readonly Disc[], tidy: boolean, width: number, height: number): Mark[] | null {
+  const taboo = [...body, ...arc, ...wanted.map(({ degrees }): Disc => [...point(degrees, 0), 5])]
   const place = ({ key, text, degrees, w, h }: Wanted, taken: readonly Mark[]): (Mark & { cost: number }) | null => {
     const [at, tip] = [point(degrees, 0), point(degrees, AWAY)]
     const outwards = Math.atan2(tip[1] - at[1], tip[0] - at[0])
-    for (const { out, turn, cost } of STEPS) {
+    let best: (Mark & { cost: number }) | null = null
+    for (const { out, turn, cost: start } of STEPS) {
+      if (best && best.cost <= start) break
       const heading = outwards + (turn * Math.PI) / 180
       const [nx, ny] = [Math.cos(heading), Math.sin(heading)]
       const [cx, cy] = [at[0] + nx * (AWAY + w / 2 + out), at[1] + ny * (AWAY + h / 2 + out)]
       // At the edge of the picture words slide inwards along it.
       const box = { x: Math.min(Math.max(cx - w / 2, EDGE), width - EDGE - w), y: cy - h / 2, w, h }
       if (box.y < 0 || box.y + h > height - 2 || overlap(box, plate, GAP)) continue
-      if (taken.some((other) => overlap(box, other.box, GAP) || other.line.some((spot) => touches(box, [...spot, 0], 3))) || taboo.some((disc) => touches(box, disc, 4))) continue
+      if (taken.some((other) => overlap(box, other.box, GAP) || other.line.some((spot) => touches(box, spot, 3))) || taboo.some((disc) => touches(box, disc, 4))) continue
       const near: Spot = [Math.min(Math.max(at[0], box.x + 6), box.x + w - 6), Math.min(Math.max(at[1], box.y), box.y + h)]
       const gap = Math.hypot(near[0] - at[0], near[1] - at[1])
       const along = (pixels: number): Spot => [at[0] + ((near[0] - at[0]) * pixels) / gap, at[1] + ((near[1] - at[1]) * pixels) / gap]
       const line = gap > 20 ? Array.from({ length: 9 }, (_, i) => along(7 + ((gap - 10) * i) / 8)) : []
       const blocked = [plate, ...taken.map((other) => other.box)]
-      if (line.some((spot) => blocked.some((other) => touches(other, [...spot, 0], 3)) || body.some(([x, y, r]) => Math.hypot(spot[0] - x, spot[1] - y) < r))) continue
-      return { key, text, box, at, line, cost: cost + (line.length ? 12 : 0) }
+      if (line.some((spot) => blocked.some((other) => touches(other, spot, 3)) || body.some(([x, y, r]) => Math.hypot(spot[0] - x, spot[1] - y) < r))) continue
+      if (tidy && line.slice(2).some((spot) => arc.some(([x, y]) => Math.hypot(spot[0] - x, spot[1] - y) < BAND))) continue
+      const cost = start + (line.length ? 12 : 0) + (body.some((disc) => touches(box, disc, 9)) ? 12 : 0)
+      if (!best || cost < best.cost) best = { key, text, box, at, line, cost }
     }
-    return null
+    return best
   }
   const tries = [wanted, wanted.toReversed()].flatMap((order) => {
     const placed: Array<Mark & { cost: number }> = []

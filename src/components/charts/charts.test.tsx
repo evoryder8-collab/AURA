@@ -275,6 +275,23 @@ describe('the smaller charts', () => {
     expect([...container.querySelectorAll('.movement__marks text')].map((text) => text.textContent)).toEqual(expect.arrayContaining(['First 95°', 'Typical 180°']))
   })
 
+  it('keeps the still while the graphics are away and shows the live figure when they return', async () => {
+    let restore: () => void = () => {}
+    const draw = vi.fn()
+    vi.doMock('@/features/body/mover', () => ({
+      createMover: (_figure: string, onContext: (available: boolean) => void) => {
+        restore = () => onContext(true)
+        return Promise.resolve({ available: () => false, draw, release: () => {} })
+      },
+    }))
+    const { container } = render(<MovementArc figure="female" movement="trunk_flexion" label="Bending forward" latest={55} typical={60} />)
+    await waitFor(() => expect(container.querySelector('.movement')).toHaveAttribute('data-figure', 'still'))
+    act(() => restore())
+    expect(container.querySelector('.movement')).toHaveAttribute('data-figure', 'live')
+    expect(container.querySelector('.movement img')).toBeNull()
+    vi.doUnmock('@/features/body/mover')
+  })
+
   it('stands at the latest measurement from the start with reduced motion', () => {
     vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} })
     const query = vi.spyOn(window, 'matchMedia').mockImplementation((media) => ({ matches: media.includes('reduce'), media, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList)

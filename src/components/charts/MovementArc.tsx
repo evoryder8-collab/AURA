@@ -213,7 +213,8 @@ function useMover(figure: BodyFigure, stage: React.RefObject<Element | null>) {
         .then((mover) => {
           own = mover
           if (disposed) mover.release()
-          else settle(mover)
+          // Opened while the graphics are away: the still picture stays until they return.
+          else settle(mover.available() ? mover : null)
         })
         // No WebGL or no model: the still picture stays.
         .catch(() => settle(null))

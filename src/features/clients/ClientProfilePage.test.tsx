@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEMO_CLIENT_IDS, DEMO_THERAPIST_IDS } from '@/data/demo/fixtures'
@@ -7,7 +7,10 @@ import { seedDemo, TEST_NOW } from '@/features/visits/testing'
 import { demoAuth, renderPage } from '@/test/renderWithDemo'
 import { ClientProfilePage } from './ClientProfilePage'
 
-describe('ClientProfilePage history', () => {
+const open = (clientId: string, therapistId: string = DEMO_THERAPIST_IDS.amara) =>
+  renderPage(<ClientProfilePage />, { path: '/therapist/clients/:clientId', url: `/therapist/clients/${clientId}`, auth: demoAuth('therapist', therapistId) })
+
+describe('ClientProfilePage', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(TEST_NOW)
@@ -29,13 +32,57 @@ describe('ClientProfilePage history', () => {
       ],
     }))
     const user = userEvent.setup()
-    renderPage(<ClientProfilePage />, {
-      path: '/therapist/clients/:clientId',
-      url: `/therapist/clients/${DEMO_CLIENT_IDS.mira}`,
-      auth: demoAuth('therapist', DEMO_THERAPIST_IDS.sora),
-    })
+    open(DEMO_CLIENT_IDS.mira, DEMO_THERAPIST_IDS.sora)
     await user.click(screen.getByRole('button', { name: 'History' }))
     expect(screen.getByText('Left knee clicks on the stairs')).toBeInTheDocument()
     expect(screen.getByText('Slept better than usual')).toBeInTheDocument()
+  })
+
+  it('shows nothing the client recorded once they stop sharing health details, and still shows the visit', async () => {
+    const noa = DEMO_CLIENT_IDS.noa
+    const quotes = useDemoStore.getState().observations.flatMap((entry) => (entry.clientId === noa && entry.note ? [entry.note] : []))
+    const goal = useDemoStore.getState().goals.find((item) => item.clientId === noa)!
+    expect(quotes.length).toBeGreaterThan(0)
+    useDemoStore.setState((state) => ({
+      clients: state.clients.map((client) => (client.id === noa ? { ...client, consents: { ...client.consents, healthData: false } } : client)),
+    }))
+    const user = userEvent.setup()
+    open(noa)
+    expect(screen.getByRole('link', { name: 'Begin arrival' })).toBeInTheDocument()
+    for (const tab of ['Overview', 'History', 'Progress']) {
+      await user.click(screen.getByRole('button', { name: tab }))
+      const page = document.body.textContent ?? ''
+      expect(page).not.toMatch(/out of 10|\d to \d/)
+      expect(page).not.toContain(goal.wording)
+      for (const quote of quotes) expect(page).not.toContain(quote)
+    }
+  })
+
+  it('offers the step that comes next: arrival first, then the table, and nothing on a colleague’s visit', () => {
+    const visit = useDemoStore.getState().appointments.find((item) => item.id === 'appointment-noa-today')!
+    const first = open(visit.clientId)
+    expect(screen.getByRole('link', { name: 'Begin arrival' })).toHaveAttribute('href', `/therapist/arrival/${visit.id}`)
+    first.unmount()
+
+    useDemoStore.getState().completeArrival({ appointmentId: visit.id, confirm: [], updates: [] })
+    const second = open(visit.clientId)
+    expect(screen.getByRole('link', { name: 'Open Session Mode' })).toHaveAttribute('href', `/therapist/session/${visit.id}`)
+    second.unmount()
+
+    useDemoStore.setState((state) => ({
+      appointments: state.appointments.map((item) => (item.id === visit.id ? { ...item, therapistId: DEMO_THERAPIST_IDS.sora } : item)),
+    }))
+    open(visit.clientId)
+    expect(screen.getByText(/with Wassana/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /arrival|Session Mode/ })).not.toBeInTheDocument()
+  })
+
+  it('saves which body to draw, and changes nothing else about the client', async () => {
+    const before = useDemoStore.getState().clients.find((client) => client.id === DEMO_CLIENT_IDS.noa)!
+    const other = before.figure === 'female' ? 'male' : 'female'
+    const user = userEvent.setup()
+    open(before.id)
+    await user.click(within(screen.getByRole('group', { name: 'Body shown' })).getByRole('button', { name: other === 'male' ? 'Male' : 'Female' }))
+    expect(useDemoStore.getState().clients.find((client) => client.id === before.id)).toEqual({ ...before, figure: other })
   })
 })

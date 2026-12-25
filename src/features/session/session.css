@@ -570,3 +570,36 @@
     margin-top: 2px;
   }
 }
+
+/* The same short phone, wide enough for the words: the start and the end stand either side of "Remaining", and each
+   table button keeps its icon beside its word. The body keeps its height and Finish stays on the first screen. */
+@media (min-width: 360px) and (max-width: 480px) and (max-height: 700px) {
+  .session__screen {
+    gap: 7px;
+  }
+
+  .session__clock-label,
+  .session__clock-meta:has(span + span) {
+    grid-area: 1 / 1;
+  }
+
+  .session__clock-meta:has(span + span) {
+    align-items: end;
+    font-size: 14.5px;
+  }
+
+  .session__tool {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: var(--touch);
+    padding-inline: 2px;
+    font-size: 14.5px;
+    white-space: nowrap;
+  }
+
+  .session__tool svg {
+    width: 18px;
+  }
+}

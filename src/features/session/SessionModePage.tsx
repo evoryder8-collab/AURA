@@ -181,7 +181,7 @@ export function SessionModePage() {
               <span>{abandoned ? `Started ${fmtDay(startedAt)} at ${fmtTime(startedAt)}` : `Started ${fmtTime(startedAt)}`}</span>
               {abandoned ? null : (
                 <span>
-                  {extra ? 'Booked until' : 'Ends'} {fmtTime(endsAt)}
+                  {extra ? 'Booked to' : 'Ends'} {fmtTime(endsAt)}
                 </span>
               )}
             </p>

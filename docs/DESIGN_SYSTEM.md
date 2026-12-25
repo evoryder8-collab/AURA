@@ -37,7 +37,7 @@ System font. Nothing is smaller than 14px, except axis ticks at 13px. Sentence c
 ## Primitives
 
 - `components/design-system`: `Card` (tones `default`, `hero`, `flat`, `soft`, `gold`, `concern`), `Button` (primary is sunset, one per screen; `secondary`, `ghost`, `danger`; sizes `sm`, `md`, `lg`; `fullWidth`), `Modal` (a sheet on phones, centred from 760px), `Field`, `Input`, `Select`, `Textarea`, `Badge`, `PageHeader`, `Spinner`.
-- `components/ui`: `Portrait` (falls back to initials), `PainChip`, `painRamp`, `painWord`, `ScoreScale` (0 to 10, arrow keys), `Segmented` (labels wrap to two lines, then the choice stacks into fewer columns by itself).
+- `components/ui`: `Portrait` (falls back to initials), `PainChip`, `painRamp`, `painWord`, `ScoreScale` (0 to 10, arrow keys), `Ranges` (keeps "5–6/10" and "10:00–10:45" on one line), `Segmented` (labels wrap to two lines, then the choice stacks into fewer columns by itself).
 - Layout classes: `.page`, `.stack`, `.row`, `.row--between`, `.row--wrap`, `.grid-2`, `.list`, `.empty`, `.back-link`, `.divider`, `.visually-hidden`. `.icon-button` is the 44px round control.
 - Feature styles live in a CSS file beside the feature and use the tokens. Never hard-code a new palette.
 
@@ -53,13 +53,17 @@ Plain props in, no store access and no domain rules: the screen passes values fr
 | How did it feel after each visit? | `ResponseStrip` | `label`, `visits` (`id, at, value` from -2 to 2 or `null`, `word, who, portrait?`), `summary?` |
 | How did one 0 to 10 measure change by visit? | `LevelBars` | `label`, `points` (`id, at, value, who?`), `ends`, `max?`, `format?`, `summary?` |
 | How near is a goal? Higher is easier | `GoalPath` | `label`, `points` (`id, at, value`), `summary?` |
-| The shape of a series, in a row or a card | `Spark` | `label`, `points` (`at, value`), `from?`, `to?` |
+| The shape of a series, in a row or a card | `Spark` | `label`, `points` (`at, value`), `from?`, `to?`, `ends?` |
 | One index from 0 to 100 | `IndexArc` | `label`, `value`, `first?`, `caption?` |
-| What does today look like? | `DayRibbon` | `label`, `bookings` (`id, start, minutes, name, state`), `now`, `onSelect?` |
+| What does today look like? | `DayRibbon` | `label`, `bookings` (`id, start, minutes, name, state, detail?, pain?`), `now`, `onSelect?` |
+| How is a whole practice doing? | `CometField` | `label`, `groups` (lists of `id, name, first, latest`) |
 | How much extra care was given? | `MinutesGift` | `parts` (`id, name, minutes, portrait?, detail?`), `unit?` |
 
 - In `CometTracks`, `place` runs from 0 to 1 and 1 is always better, so turn pain and stiffness around (`1 - value / 10`). Pain rows take `tone: 'pain'`. Take the words in `change` from `changeAmount()`, and `polarity` from the trend, so a difference too small to count has no colour of its own.
 - `JourneyCurve` prints its first and latest score by itself, so the heading above says what they mean ("Down from 7 to 2", from `changePhrase()`). With one entry it becomes a small composition without a plot, with none a sentence. `cursor` and `onCursor` keep a body map or a list on the same moment; `onTravel` gives the level under the light on every frame of the entrance, and `ready={false}` holds that entrance until the body map has loaded.
+- `Spark` always shows the whole 0 to 10 scale. Dots bridge more than 8 days without an entry. `ends` (two captions, usually dates) makes it a small chart with both scores written at its ends; give it 130px of height or more.
+- `DayRibbon` stands tall when there is room and any booking has a `detail` or a `pain`. Where the names do not fit, it is a list that its hours carry.
+- `CometField` is one still picture with one spoken `label`: put the same people in a list under it. Where the names do not fit under the comets, each person gets a named row.
 - To run it again, put `ReplayButton` (`playing`, `onToggle`, `label?`, and `text` to print its words) beside the heading and pass `playing` and `onPlayEnd`. Never a full-width bar.
 - `AnimatedNumber` counts to a value. `useReveal` gives your own drawing the same entrance: it returns `ref`, `phase` (`waiting`, `running`, `done`) and `progress`.
 - Every chart has a spoken name and summary. Those with several values are one tab stop: arrow keys, Home and End move the reading, Escape puts it down, and finger or pointer do the same.

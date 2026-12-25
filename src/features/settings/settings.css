@@ -8,16 +8,21 @@
 
 @media (min-width: 900px) {
   .settings-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1.15fr 1fr;
   }
 }
 
-.settings-grid > .card {
+.settings-grid > div {
   display: grid;
   gap: var(--s-4);
 }
 
-.settings-grid > .card > .card__header {
+.settings-grid .card {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.settings-grid .card > .card__header {
   margin-bottom: 0;
 }
 
@@ -28,20 +33,9 @@
   gap: var(--s-3);
 }
 
-.setting-row + .setting-row {
-  padding-top: var(--s-4);
-  border-top: 1px solid var(--line);
-}
-
 .setting-row__icon {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  border: 1px solid var(--line);
-  background: var(--glass-hi);
-  color: var(--aqua);
+  color: var(--text-dim);
+  transform: translateY(2px);
 }
 
 .setting-row__copy {
@@ -50,14 +44,29 @@
   min-width: 0;
 }
 
-.setting-row__copy > span {
-  color: var(--text-dim);
-  font-size: 14.5px;
+.setting-row__copy strong {
+  font-size: 17px;
 }
 
-.setting-row__copy strong strong,
-.setting-row__copy span strong {
+.setting-row__copy > span,
+.settings-note {
+  font-size: 16px;
+  line-height: 1.45;
   color: var(--text-soft);
+}
+
+.settings-done {
+  font-weight: 600;
+  color: var(--aqua);
+}
+
+.settings-done:empty {
+  display: none;
+}
+
+.setting-row__copy span strong {
+  font-size: inherit;
+  color: var(--text);
 }
 
 .setting-row__action {
@@ -96,38 +105,45 @@
   font-family: var(--font-mono);
   padding: 10px 12px;
   border-radius: var(--r-sm);
-  border: 1px solid var(--line);
-  background: rgba(3, 12, 14, 0.45);
+  background: rgba(3, 6, 20, 0.5);
 }
 
+/* Who did what, for which visit, and when. */
 .activity-log {
   display: grid;
-  gap: var(--s-3);
+  gap: var(--s-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .activity-log__item {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--s-3);
-  align-items: start;
+  gap: 2px var(--s-3);
 }
 
-.activity-log__item + .activity-log__item {
-  padding-top: var(--s-3);
-  border-top: 1px solid var(--line);
+.activity-log__item > svg {
+  margin-top: 2px;
+  color: var(--text-dim);
 }
 
-.activity-log__open {
+.activity-log__item.is-open > svg,
+.activity-log__item.is-open .activity-log__when {
   color: var(--lantern);
-  font-weight: 700;
 }
 
-.activity-log__icon {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  color: var(--lantern);
-  background: rgba(255, 205, 122, 0.12);
+.activity-log__item strong {
+  font-size: 17px;
+}
+
+.activity-log__item div p,
+.activity-log__none {
+  color: var(--text-soft);
+}
+
+.activity-log__when {
+  grid-column: 2;
+  font-size: 16px;
+  font-weight: 600;
 }

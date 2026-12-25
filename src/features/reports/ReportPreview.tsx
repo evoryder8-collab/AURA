@@ -1,6 +1,8 @@
+import { clsx } from 'clsx'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { ChartSvg, FigureOverlay, LegendSvg } from './drawing'
-import { PRINT, legendKinds, type Prims } from './print'
+import { Ranges } from '@/components/ui/Ranges'
+import { ChartSvg, FigureOverlay, Marker } from './drawing'
+import { MARKER_LABEL, PRINT, legendKinds, type Prims } from './print'
 import { chartHeight, chartLayout, figureLayout, type BodyAssets } from './geometry'
 import type { ReportChart, ReportFigure, ReportView } from './model'
 
@@ -41,7 +43,8 @@ const paperColours = {
  * Drawings are laid out in print points at three quarters of their on-screen width, so a
  * label printed at 8.5 pt reads at about 11 px on a phone instead of shrinking with the page.
  */
-function useDesignWidth(max: number) {
+/** `scale` is how many printed points one screen pixel stands for: 0.75 is paper size, less is larger. */
+function useDesignWidth(max: number, scale = 0.75) {
   const ref = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(max)
   useEffect(() => {
@@ -49,16 +52,17 @@ function useDesignWidth(max: number) {
     if (!element) return
     const observer = new ResizeObserver(([entry]) => {
       const px = entry?.contentRect.width ?? 0
-      if (px > 0) setWidth(Math.min(max, Math.round(px * 0.75)))
+      if (px > 0) setWidth(Math.min(max, Math.round(px * scale)))
     })
     observer.observe(element)
     return () => observer.disconnect()
-  }, [max])
+  }, [max, scale])
   return { ref, width }
 }
 
 function Chart({ chart, from, to }: { chart: ReportChart; from: string; to: string }) {
-  const { ref, width } = useDesignWidth(507)
+  // Larger than on paper: printed 7 point figures are too small to read on a screen.
+  const { ref, width } = useDesignWidth(507, 0.6)
   const layout = chartLayout(chart, from, to, width, chartHeight(chart))
   return (
     <figure className="paper__chart" ref={ref}>
@@ -66,7 +70,16 @@ function Chart({ chart, from, to }: { chart: ReportChart; from: string; to: stri
         <strong>{chart.title}</strong>
         <span>{chart.attribution}</span>
       </figcaption>
-      <LegendSvg prims={htmlPrims} kinds={legendKinds(chart.points)} width={width} />
+      <ul className="paper__legend">
+        {legendKinds(chart.points).map((kind) => (
+          <li key={kind}>
+            <svg viewBox="0 0 12 12" width="17" height="17" aria-hidden="true">
+              <Marker prims={htmlPrims} kind={kind} x={6} y={6} />
+            </svg>
+            {MARKER_LABEL[kind]}
+          </li>
+        ))}
+      </ul>
       <ChartSvg prims={htmlPrims} layout={layout} />
       <p>{chart.summary}</p>
       {chart.gaps.map((gap) => (
@@ -136,12 +149,15 @@ function Quote({ text, attribution }: { text: string; attribution: string }) {
   )
 }
 
-/** The document exactly as it will be shared, from the same view as the PDF. */
-export function ReportPreview({ view, body, label = 'Report preview' }: { view: ReportView; body: BodyAssets | null | undefined; label?: string }) {
-  const { from, to } = view.range
-  const figures = view.figures ?? []
+type PaperProps = { view: ReportView; body: BodyAssets | null | undefined }
+
+/**
+ * The document exactly as it will be shared, from the same view as the PDF. `topOnly` stops after the
+ * recommendation, with the next section fading out; whoever uses it must offer the whole report beside it.
+ */
+export function ReportPreview({ view, body, label = 'Report preview', topOnly = false }: PaperProps & { label?: string; topOnly?: boolean }) {
   return (
-    <article className="paper" aria-label={label} style={paperColours}>
+    <article className={clsx('paper', topOnly && 'paper--top')} aria-label={label} style={paperColours}>
       <header className="paper__brand">
         <span className="paper__wordmark">AURA</span>
         <span className="paper__eyebrow">Report for a doctor · {view.preparedOn}</span>
@@ -204,7 +220,9 @@ export function ReportPreview({ view, body, label = 'Report preview' }: { view: 
                     {area.latest}
                   </td>
                   <td data-label="Recorded">{area.recorded}</td>
-                  <td data-label="Range in period">{area.range}</td>
+                  <td data-label="Range in period">
+                    <Ranges text={area.range} />
+                  </td>
                   <td data-label="Scores">{area.count}</td>
                 </tr>
               ))}
@@ -215,11 +233,22 @@ export function ReportPreview({ view, body, label = 'Report preview' }: { view: 
           <p key={area.area}>{area.trend}</p>
         ))}
       </section>
+      {topOnly ? null : <Rest view={view} body={body} />}
+    </article>
+  )
+}
 
+function Rest({ view, body }: PaperProps) {
+  const { from, to } = view.range
+  const figures = view.figures ?? []
+  return (
+    <>
       {view.therapistNote ? (
         <section className="paper__panel paper__panel--aqua" aria-label="Therapist observation">
           <p className="paper__eyebrow">Therapist observation</p>
-          <p className="paper__note">{view.therapistNote.text}</p>
+          <p className="paper__note">
+            <Ranges text={view.therapistNote.text} />
+          </p>
           <p className="paper__muted">{view.therapistNote.attribution}</p>
         </section>
       ) : null}
@@ -278,7 +307,9 @@ export function ReportPreview({ view, body, label = 'Report preview' }: { view: 
       {view.visits ? (
         <section>
           <h3>Visits</h3>
-          <p className="paper__muted">{view.visits.summary}</p>
+          <p className="paper__muted">
+            <Ranges text={view.visits.summary} />
+          </p>
           <div className="paper__table-wrap">
             <table className="paper__table">
               <thead>
@@ -350,6 +381,6 @@ export function ReportPreview({ view, body, label = 'Report preview' }: { view: 
         ))}
       </section>
       <footer className="paper__footer">Prepared with AURA · synthetic demo data</footer>
-    </article>
+    </>
   )
 }

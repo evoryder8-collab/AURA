@@ -1,11 +1,13 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { AlertTriangle, ChevronLeft, Lock, Send, Users, X } from 'lucide-react'
-import { useId, useMemo, useRef, useState } from 'react'
+import { AlertTriangle, ChevronLeft, FileText, Lock, Send, Users, X } from 'lucide-react'
+import { clsx } from 'clsx'
+import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/design-system/Button'
 import { Spinner } from '@/components/design-system/Spinner'
 import { Field, Input, Textarea } from '@/components/design-system/FormField'
 import { Modal } from '@/components/design-system/Modal'
+import { Ranges } from '@/components/ui/Ranges'
 import { Segmented } from '@/components/ui/Segmented'
 import type { DemoClient, DemoReport } from '@/data/demo/model'
 import { useDemoStore, type ReportDraft } from '@/data/demo/store'
@@ -29,6 +31,7 @@ import {
 import { useAuth } from '@/features/auth/auth-context'
 import { ConfirmItsYou } from '@/features/consent/ConfirmItsYou'
 import { useConsentGuard } from '@/features/consent/freshAuth'
+import { useMediaQuery } from '@/lib/useMediaQuery'
 import { photosInPeriod, reportInputs } from './inputs'
 import {
   SECTION_LABEL,
@@ -84,6 +87,45 @@ const RANGE_OPTIONS: ReadonlyArray<{ value: RangePreset; label: string }> = [
 const BODY_SECTIONS = REPORT_SECTIONS.filter((section) => section !== 'photos')
 
 const time = (iso: string) => new Date(iso).getTime()
+const list = new Intl.ListFormat('en-GB', { type: 'conjunction' })
+const upperFirst = (text: string) => text.charAt(0).toLocaleUpperCase('en-GB') + text.slice(1)
+
+/** One choice in the report: what it says now, word for word, and under it the controls that change it. */
+function Part({ title, value, warning, children }: { title: string; value: ReactNode; warning?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="report-part">
+      <details>
+        <summary>
+          <span className="report-part__title">{title}</span>
+          <span className="report-part__value">{value}</span>
+          <span className="report-part__change">Change</span>
+        </summary>
+        <fieldset className="report-fieldset" aria-label={title}>
+          {children}
+        </fieldset>
+      </details>
+      {warning}
+    </div>
+  )
+}
+
+/** A page of its own over the builder. */
+function Sheet({ title, closeLabel, children }: { title: string; closeLabel: string; children: ReactNode }) {
+  return (
+    <Dialog.Portal>
+      <Dialog.Overlay className="report-sheet__overlay" />
+      <Dialog.Content className="report-sheet" aria-describedby={undefined}>
+        <div className="report-sheet__bar">
+          <Dialog.Title className="report-sheet__title">{title}</Dialog.Title>
+          <Dialog.Close className="icon-button" aria-label={closeLabel}>
+            <X size={20} aria-hidden="true" />
+          </Dialog.Close>
+        </div>
+        <div className="report-sheet__body">{children}</div>
+      </Dialog.Content>
+    </Dialog.Portal>
+  )
+}
 
 /** The fields a saved report and a draft share, in one order, to tell whether anything changed. */
 const comparable = (report: Omit<ReportDraft, 'clientId'>) =>
@@ -141,6 +183,8 @@ function Builder({ client, therapistId, saved }: { client: DemoClient; therapist
   const body = useBodyAssets(client.figure)
   const id = useId()
   const errorsRef = useRef<HTMLDivElement>(null)
+  // Below this width the preview stands between the choices and the buttons, so only its top is shown there.
+  const narrow = useMediaQuery('(max-width: 999.98px)')
   const [now] = useState(() => new Date())
   const [confirming, setConfirming] = useState(false)
   const photoAccess = useConsentGuard(client)('view_photo')
@@ -259,6 +303,10 @@ function Builder({ client, therapistId, saved }: { client: DemoClient; therapist
   // Unchanged, a sent report previews the copy the client was sent, not today's records.
   const preview = !dirty && savedView ? savedView : buildReportView(reportInputs(state, previewReport))
 
+  // Photographs appear only to someone the progress photos would show them to.
+  const shown = photoAccess.allowed ? preview : { ...preview, photos: null }
+  const whole = <ReportPreview view={shown} body={body} label="Live preview of the report" />
+
   const views = figureViews(reportDraft.areas, reportDraft.view)
   const hidden = hiddenAreas(reportDraft.areas, views)
 
@@ -310,15 +358,14 @@ function Builder({ client, therapistId, saved }: { client: DemoClient; therapist
       <Link to={`/therapist/clients/${clientId}`} className="back-link">
         <ChevronLeft size={18} aria-hidden="true" /> {client.displayName}
       </Link>
-      <header className="stack report-head">
-        <p className="eyebrow">Prepare report for a doctor</p>
-        <h1 className="title-lg">{client.displayName}</h1>
-        <p className="lead">Choose what goes in, check the preview, then ask {client.preferredName} to agree before anything is shared.</p>
+      <header className="report-head">
+        <h1 className="title-lg">{client.displayName}’s report for a doctor</h1>
+        <p className="lead">Check what goes in, read the preview, then ask {client.preferredName} to agree. Nothing is shared before that.</p>
       </header>
 
-      <div className="report-status card" role="status" aria-live="polite">
-        {!saved ? <p>New report · not saved yet</p> : null}
-        {status === 'draft' ? <p>Draft · {client.preferredName} hasn’t been asked yet.</p> : null}
+      <div className={clsx('report-status', status === 'consented' && 'card')} role="status" aria-live="polite">
+        {!saved ? <p>New report, not saved yet.</p> : null}
+        {status === 'draft' ? <p>Draft. {client.preferredName} hasn’t been asked yet.</p> : null}
         {status === 'awaiting_consent' ? (
           <p>Waiting for {client.preferredName}. {client.preferredName} can read it on the Me page, or review it with you now.</p>
         ) : null}
@@ -338,23 +385,38 @@ function Builder({ client, therapistId, saved }: { client: DemoClient; therapist
           </div>
         ) : null}
         {message ? <p className="report-message">{message}</p> : null}
-        {saved && saved.status !== 'consented' ? <p className="muted small">The PDF can be downloaded once {client.preferredName} agrees.</p> : null}
+        {saved && saved.status !== 'consented' ? <p className="report-later">The PDF can be downloaded once {client.preferredName} agrees.</p> : null}
       </div>
 
       <div className="report-builder">
-        <form className="report-form stack" onSubmit={(event) => event.preventDefault()} aria-label="Report settings">
-          <fieldset className="report-fieldset">
-            <legend>Who it is for</legend>
+        <form className="report-form" onSubmit={(event) => event.preventDefault()} aria-label="Report settings">
+          <Part
+            title="For"
+            value={
+              <>
+                <strong>{draft.recipient.trim() || 'No recipient yet'}</strong>
+                {draft.purpose.trim() ? `, for ${lowerFirst(draft.purpose.trim())}` : ', with no purpose yet'}
+              </>
+            }
+          >
             <Field label="Recipient" hint="For example: Family doctor, or the doctor’s name">
               <Input value={draft.recipient} onChange={(event) => set('recipient', event.target.value)} autoComplete="off" />
             </Field>
             <Field label="Purpose" hint="Reads after “for”, for example: a review of the persistent left shoulder pain">
               <Input value={draft.purpose} onChange={(event) => set('purpose', event.target.value)} autoComplete="off" />
             </Field>
-          </fieldset>
-
-          <fieldset className="report-fieldset">
-            <legend>Date range</legend>
+          </Part>
+          <Part
+            title="Covers"
+            value={`${fmtPeriod(draft.dateFrom, draft.dateTo)}, ${preview.periodDetail}`}
+            warning={
+              rangeInvalid ? (
+                <p className="report-warning" role="alert">
+                  <AlertTriangle size={18} aria-hidden="true" /> Choose a start date on or before the end date.
+                </p>
+              ) : null
+            }
+          >
             <Segmented label="Date range" value={draft.preset} options={RANGE_OPTIONS} onChange={choosePreset} className="report-segmented" />
             {draft.preset === 'custom' ? (
               <div className="grid-2">
@@ -366,13 +428,8 @@ function Builder({ client, therapistId, saved }: { client: DemoClient; therapist
                 </Field>
               </div>
             ) : null}
-            <p className="field__hint">
-              {rangeInvalid ? 'Choose a start date on or before the end date.' : `${fmtPeriod(draft.dateFrom, draft.dateTo)} · ${preview.periodDetail}`}
-            </p>
-          </fieldset>
-
-          <fieldset className="report-fieldset">
-            <legend>Areas</legend>
+          </Part>
+          <Part title="Areas" value={reportDraft.areas.length ? upperFirst(list.format(reportDraft.areas.map((area) => lowerFirst(areaKeyLabel(area))))) : 'None chosen yet'}>
             {areaOptions.length ? (
               <div className="report-options">
                 {areaOptions.map((area) => {
@@ -383,8 +440,8 @@ function Builder({ client, therapistId, saved }: { client: DemoClient; therapist
                       <input type="checkbox" checked={draft.areas.includes(area)} onChange={() => set('areas', toggle(draft.areas, area))} />
                       <span>
                         <strong>{areaKeyLabel(area)}</strong>
-                        <span className="muted small">
-                          {latest ? `Latest ${latest.pain}/10 · ${inRange.length} ${inRange.length === 1 ? 'score' : 'scores'} in this period` : 'No score in this period'}
+                        <span className="report-hint">
+                          {latest ? `Latest ${latest.pain} out of 10, ${inRange.length} ${inRange.length === 1 ? 'score' : 'scores'} in this period` : 'No score in this period'}
                         </span>
                       </span>
                     </label>
@@ -394,24 +451,31 @@ function Builder({ client, therapistId, saved }: { client: DemoClient; therapist
             ) : (
               <p className="muted">{client.preferredName} hasn’t recorded any area yet.</p>
             )}
-          </fieldset>
-
-          <fieldset className="report-fieldset">
-            <legend>Body figure</legend>
+          </Part>
+          <Part
+            title="Body figure"
+            value={`${views.length === 2 ? 'Front and back' : `The ${views[0]}`}${draft.view === 'auto' ? ', so every selected area is visible' : ''}`}
+            warning={
+              hidden.length ? (
+                <p className="report-warning" role="alert">
+                  <AlertTriangle size={18} aria-hidden="true" /> This view can’t show {hidden.map((area) => lowerFirst(areaKeyLabel(area))).join(' or ')}. Choose Automatic or Front and back.
+                </p>
+              ) : null
+            }
+          >
             <Segmented label="Body figure view" value={draft.view} options={VIEW_OPTIONS} onChange={(value) => set('view', value)} className="report-segmented" />
-            <p className="field__hint">
-              Shows {views.length === 2 ? 'the front and the back' : `the ${views[0]}`}
-              {draft.view === 'auto' ? ', chosen so every selected area is visible' : ''}.
-            </p>
-            {hidden.length ? (
-              <p className="report-warning" role="alert">
-                <AlertTriangle size={18} aria-hidden="true" /> This view can’t show {hidden.map((area) => lowerFirst(areaKeyLabel(area))).join(' or ')}. Choose Automatic or Front and back.
-              </p>
-            ) : null}
-          </fieldset>
-
-          <fieldset className="report-fieldset">
-            <legend>Sections</legend>
+          </Part>
+          <Part
+            title="Contains"
+            value={`${draft.sections.length ? upperFirst(list.format(BODY_SECTIONS.filter((section) => draft.sections.includes(section)).map((section) => lowerFirst(SECTION_LABEL[section])))) : 'No sections'}. Photographs are ${draft.includePhotos ? '' : 'not '}included.`}
+            warning={
+              draft.includePhotos ? (
+                <p className="report-warning" role="alert">
+                  <AlertTriangle size={18} aria-hidden="true" /> {client.preferredName} must agree to share photographs specifically. The report asks about them separately.
+                </p>
+              ) : null
+            }
+          >
             <div className="report-options">
               {BODY_SECTIONS.map((section) => (
                 <label key={section} className="report-check">
@@ -430,7 +494,7 @@ function Builder({ client, therapistId, saved }: { client: DemoClient; therapist
               />
               <span>
                 <strong>Include photographs</strong>
-                <span className="muted small" id={`${id}-photos`}>
+                <span className="report-hint" id={`${id}-photos`}>
                   {photographyOff
                     ? `${client.preferredName} has photography turned off, so no photographs can be included.`
                     : !photosInRange
@@ -448,15 +512,8 @@ function Builder({ client, therapistId, saved }: { client: DemoClient; therapist
                 </Button>
               </div>
             ) : null}
-            {draft.includePhotos ? (
-              <p className="report-warning" role="alert">
-                <AlertTriangle size={18} aria-hidden="true" /> {client.preferredName} must agree to share photographs specifically. The report asks about them separately.
-              </p>
-            ) : null}
-          </fieldset>
-
-          <fieldset className="report-fieldset">
-            <legend>Note for the report</legend>
+          </Part>
+          <Part title="Your note" value={draft.noteText.trim() ? <Ranges text={`“${draft.noteText.trim()}”`} /> : 'No note'}>
             <p className="field__hint">Only notes written for a report are listed. Private notes never appear here and never leave the practice.</p>
             <div className="report-options" role="radiogroup" aria-label="Choose a note">
               {noteChoices.map((note) => (
@@ -464,9 +521,11 @@ function Builder({ client, therapistId, saved }: { client: DemoClient; therapist
                   <input type="radio" name={`${id}-note`} checked={draft.noteChoice === note.id} onChange={() => chooseNote(note)} />
                   <span>
                     <strong>
-                      {names[note.therapistId] ?? 'Therapist'} · {fmtMed(note.updatedAt)}
+                      {names[note.therapistId] ?? 'Therapist'}, {fmtMed(note.updatedAt)}
                     </strong>
-                    <span className="report-note-body">{note.body}</span>
+                    <span className="report-note-body">
+                      <Ranges text={note.body} />
+                    </span>
                   </span>
                 </label>
               ))}
@@ -490,15 +549,44 @@ function Builder({ client, therapistId, saved }: { client: DemoClient; therapist
             <Field label="Wording in the report" hint="This exact wording appears in the document. Editing it here doesn’t change the saved note.">
               <Textarea rows={5} value={draft.noteText} onChange={(event) => set('noteText', event.target.value)} />
             </Field>
-          </fieldset>
-
-          <fieldset className="report-fieldset">
-            <legend>Recommendation</legend>
+          </Part>
+          <Part title="Your advice" value={draft.recommendation.trim() ? `“${draft.recommendation.trim()}”` : 'Nothing written yet'}>
             <Field label="Your recommendation" hint="One plain sentence, shown first in the report.">
               <Textarea rows={3} value={draft.recommendation} onChange={(event) => set('recommendation', event.target.value)} />
             </Field>
-          </fieldset>
+          </Part>
+        </form>
 
+        {/* Focusable: on wide screens the preview scrolls on its own, and keyboard users must be able to scroll it. */}
+        <section className="report-preview-pane" aria-labelledby={`${id}-preview`} tabIndex={narrow ? undefined : 0}>
+          <div className="report-preview-head">
+            <h2 className="title-md" id={`${id}-preview`}>
+              Preview
+            </h2>
+            <p>
+              {narrow
+                ? `The top of what ${client.preferredName} will read.`
+                : `What ${client.preferredName} and ${draft.recipient.trim() ? recipientInSentence(draft.recipient, 'the') : 'the doctor'} will read.`}
+            </p>
+          </div>
+          {narrow ? (
+            <Dialog.Root>
+              <ReportPreview view={shown} body={body} label="The top of the report" topOnly />
+              <Dialog.Trigger asChild>
+                <Button variant="secondary" fullWidth icon={<FileText size={18} aria-hidden="true" />}>
+                  Read the whole report
+                </Button>
+              </Dialog.Trigger>
+              <Sheet title="The whole report" closeLabel="Close the report">
+                {whole}
+              </Sheet>
+            </Dialog.Root>
+          ) : (
+            whole
+          )}
+        </section>
+
+        <div className="report-finish">
           {showErrors && problems.length ? (
             <div className="report-errors" role="alert" tabIndex={-1} ref={errorsRef}>
               <p>
@@ -520,26 +608,14 @@ function Builder({ client, therapistId, saved }: { client: DemoClient; therapist
             ) : null}
             {canAsk || status === 'awaiting_consent' ? (
               <Button variant="secondary" icon={<Users size={18} aria-hidden="true" />} onClick={() => (canAsk ? save('together') : setTogether(true))}>
-                {client.preferredName} is here — review together
+                {client.preferredName} is here, review together
               </Button>
             ) : null}
             <Button variant="ghost" onClick={() => save()} disabled={!dirty || rangeInvalid}>
               {saved ? 'Save changes' : 'Save draft'}
             </Button>
           </div>
-        </form>
-
-        {/* Focusable: on wide screens the preview scrolls on its own, and keyboard users must be able to scroll it. */}
-        <section className="report-preview-pane" aria-labelledby={`${id}-preview`} tabIndex={0}>
-          <div className="report-preview-head">
-            <h2 className="title-md" id={`${id}-preview`}>
-              Preview
-            </h2>
-            <p className="muted small">What {client.preferredName} and {draft.recipient.trim() ? recipientInSentence(draft.recipient, 'the') : 'the doctor'} will read.</p>
-          </div>
-          {/* Photographs appear only to someone the progress photos would show them to. */}
-          <ReportPreview view={photoAccess.allowed ? preview : { ...preview, photos: null }} body={body} label="Live preview of the report" />
-        </section>
+        </div>
       </div>
 
       <Modal open={confirming} onOpenChange={setConfirming} title="Progress photos">
@@ -547,20 +623,9 @@ function Builder({ client, therapistId, saved }: { client: DemoClient; therapist
       </Modal>
 
       <Dialog.Root open={together && saved !== undefined} onOpenChange={closeTogether}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="report-sheet__overlay" />
-          <Dialog.Content className="report-sheet" aria-describedby={undefined}>
-            <div className="report-sheet__bar">
-              <Dialog.Title className="report-sheet__title">Review with {client.preferredName}</Dialog.Title>
-              <Dialog.Close className="icon-button" aria-label="Close review">
-                <X size={20} aria-hidden="true" />
-              </Dialog.Close>
-            </div>
-            <div className="report-sheet__body">
-              {saved ? <ReportReview report={saved} mode="together" onClose={() => closeTogether(false)} /> : null}
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
+        <Sheet title={`Review with ${client.preferredName}`} closeLabel="Close review">
+          {saved ? <ReportReview report={saved} mode="together" onClose={() => closeTogether(false)} /> : null}
+        </Sheet>
       </Dialog.Root>
     </div>
   )

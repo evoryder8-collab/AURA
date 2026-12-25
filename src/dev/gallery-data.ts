@@ -1,3 +1,4 @@
+import type { FieldComet } from '@/components/charts/CometField'
 import type { CometRow } from '@/components/charts/CometTracks'
 import type { DayBooking } from '@/components/charts/DayRibbon'
 import type { GiftPart } from '@/components/charts/MinutesGift'
@@ -71,6 +72,18 @@ export const DAY: DayBooking[] = [
   { id: 'c', start: at(13, 30), minutes: 75, name: 'Sage Okafor', state: 'next' },
   { id: 'd', start: at(15), minutes: 60, name: 'Theodora Vandenberghe', state: 'later' },
   { id: 'e', start: at(17), minutes: 45, name: 'Jun Park', state: 'later' },
+]
+
+export const FIELD: FieldComet[][] = [
+  [
+    { id: 'a', name: 'Noa', first: 7, latest: 2 },
+    { id: 'b', name: 'Theo', first: 5, latest: 1 },
+    { id: 'c', name: 'Marek', first: 6, latest: 4 },
+    { id: 'd', name: 'Tilda', first: 5, latest: 3 },
+    { id: 'e', name: 'Kofi', first: 5, latest: 3 },
+  ],
+  [{ id: 'f', name: 'Mira', first: 5, latest: 5 }],
+  [{ id: 'g', name: 'Lena', first: 4, latest: 6 }],
 ]
 
 export const GIFT: GiftPart[] = [

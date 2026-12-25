@@ -1,103 +1,80 @@
-import { ChevronRight, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { useId, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { PageHeader } from '@/components/design-system/PageHeader'
-import { PainChip } from '@/components/ui/PainChip'
-import { Portrait } from '@/components/ui/Portrait'
-import type { DemoClient, DemoState } from '@/data/demo/model'
-import {
-  clientAppointments,
-  clientObservations,
-  nextAppointment,
-  preVisitUpdates,
-} from '@/data/demo/selectors'
+import { CometField, type FieldComet } from '@/components/charts'
+import type { ClientSummary, PracticeOverview } from '@/data/demo/selectors'
+import { practiceOverview, practiceWords, SUMMARY_DAYS } from '@/data/demo/selectors'
 import { useDemoStore } from '@/data/demo/store'
-import { clientsAssignedToTherapist, therapistsForClient } from '@/data/demo/team'
-import { areaLabel, updatesBetween, type PainEntry } from '@/domain/care'
-import { evaluateConsentGuard } from '@/domain/rules'
 import { useAuth } from '@/features/auth/auth-context'
-import { dayPhrase, fmtTime, relativeDay } from '@/lib/formatting/time'
-import { demoConsentRecords } from '@/lib/security/demoConsent'
+import { useMediaQuery } from '@/lib/useMediaQuery'
+import { useNow } from '@/lib/useNow'
+import { ClientRow } from './ClientRow'
 import './clients-list.css'
-
-function clientSummary(state: DemoState, client: DemoClient, now: number) {
-  const visits = clientAppointments(state, client.id)
-  const next = nextAppointment(visits, now)
-  const lastVisit = visits.filter((item) => item.status === 'completed').at(-1)
-  const healthAllowed = evaluateConsentGuard({
-    action: 'read_health_data',
-    actorRole: 'therapist',
-    actorClientId: null,
-    targetClientId: client.id,
-    therapistCanAccessClient: true,
-    consents: demoConsentRecords(client),
-    freshAuthenticationAt: null,
-  }).allowed
-  // Same window as the visit preview: everything reported since the client's last visit.
-  const updates = !healthAllowed
-    ? []
-    : next
-      ? preVisitUpdates(state, next)
-      : updatesBetween(
-          clientObservations(state, client.id),
-          lastVisit?.session?.finishedAt ?? lastVisit?.startsAt,
-          new Date(now).toISOString(),
-        )
-  return { next, lastVisit, healthAllowed, updates }
-}
 
 export function ClientsPage() {
   const auth = useAuth()
+  const therapistId = auth.demoTherapistId ?? ''
   const state = useDemoStore()
-  const [now] = useState(() => Date.now())
+  const now = useNow(state)
   const [query, setQuery] = useState('')
   const searchId = useId()
+  // On a phone the chart of everyone fills a screen, so whoever needs a look first stands above it.
+  const phone = useMediaQuery('(max-width: 759px)')
 
-  const rows = clientsAssignedToTherapist(state, auth.demoTherapistId)
-    .map((client) => ({ client, ...clientSummary(state, client, now) }))
-    .sort(
-      (a, b) =>
-        (a.next ? Date.parse(a.next.startsAt) : Infinity) -
-          (b.next ? Date.parse(b.next.startsAt) : Infinity) ||
-        a.client.displayName.localeCompare(b.client.displayName),
-    )
+  const practice = practiceOverview(state, therapistId, now)
+  const { clients } = practice
+  const words = practiceWords(practice.counts)
   const needle = query.trim().toLocaleLowerCase()
-  const results = needle
-    ? rows.filter((row) => row.client.displayName.toLocaleLowerCase().includes(needle))
-    : rows
-  const therapistName = (id: string) =>
-    id === auth.demoTherapistId
-      ? 'you'
-      : (state.therapists.find((item) => item.id === id)?.preferredName ?? 'another therapist')
+  const results = needle ? clients.filter(({ client }) => client.displayName.toLocaleLowerCase().includes(needle)) : clients
+  const first = results.filter((item) => item.attention)
+  const then = results.filter((item) => !item.attention)
+  const list = (items: readonly ClientSummary[]) => (
+    <ul className="client-list">
+      {items.map((summary) => (
+        <li key={summary.client.id}>
+          <ClientRow summary={summary} state={state} therapistId={therapistId} now={now} />
+        </li>
+      ))}
+    </ul>
+  )
 
   return (
     <div className="page clients-page">
-      <PageHeader
-        eyebrow="Practice"
-        title="Clients"
-        lead={`${rows.length} ${rows.length === 1 ? 'client is' : 'clients are'} assigned to you.`}
-      />
-
-      <div className="client-search">
-        <label htmlFor={searchId} className="visually-hidden">
-          Search your clients
-        </label>
-        <Search size={18} aria-hidden="true" />
-        <input
-          id={searchId}
-          className="input"
-          type="search"
-          placeholder="Search by name"
-          autoComplete="off"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </div>
+      <header className="clients-page__top rise">
+        <h1 className="title-lg">Clients</h1>
+        <div className="client-search">
+          <label htmlFor={searchId} className="visually-hidden">
+            Search your clients
+          </label>
+          <Search size={20} aria-hidden="true" />
+          <input
+            id={searchId}
+            className="input"
+            type="search"
+            placeholder="Search by name"
+            autoComplete="off"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </div>
+      </header>
       <p className="visually-hidden" role="status" aria-live="polite">
-        {needle ? `${results.length} of ${rows.length} clients match.` : ''}
+        {needle ? `${results.length} of ${clients.length} clients match.` : ''}
       </p>
 
-      {rows.length === 0 ? (
+      {needle || !words.compared ? null : (
+        <section className="card card--hero practice rise" aria-labelledby="practice-title">
+          <div>
+            <h2 id="practice-title" className="practice__answer">
+              <strong>{practice.counts.better}</strong> {words.better}
+            </h2>
+            {words.rest.length ? <p className="practice__rest">{words.rest.join(', ')}</p> : null}
+            {phone ? null : <p className="practice__basis">Pain in each client’s main area, first entry to latest, last {SUMMARY_DAYS} days</p>}
+          </div>
+          {phone ? null : <Everyone practice={practice} />}
+        </section>
+      )}
+
+      {clients.length === 0 ? (
         <div className="empty">
           <strong>No clients are assigned to you yet.</strong>
           <span>Clients appear here once they are added to your care.</span>
@@ -108,84 +85,55 @@ export function ClientsPage() {
           <span>Check the spelling or clear the search.</span>
         </div>
       ) : (
-        <ul className="client-rows">
-          {results.map(({ client, next, lastVisit, healthAllowed, updates }) => {
-            const latest = updates[0]
-            const peak = latest?.entries.reduce<PainEntry | undefined>(
-              (top, entry) => (!top || entry.pain > top.pain ? entry : top),
-              undefined,
-            )
-            const team = therapistsForClient(state, client.id)
-            return (
-              <li key={client.id}>
-                <Link className="client-row" to={`/therapist/clients/${client.id}`}>
-                  <span className="client-row__who">
-                    <strong className="client-row__name">{client.displayName}</strong>
-                    <span className="client-row__team">
-                      <span className="client-row__portraits">
-                        {team.map((therapist) => (
-                          <Portrait
-                            key={therapist.id}
-                            name={therapist.displayName}
-                            portrait={therapist.portrait}
-                            size="xs"
-                          />
-                        ))}
-                      </span>
-                      <span className="small muted">
-                        <span className="visually-hidden">Care team: </span>
-                        {team.map((therapist) => therapist.preferredName).join(', ')}
-                      </span>
-                    </span>
-                  </span>
-
-                  <span className="client-row__fact">
-                    <span className="eyebrow">Next visit</span>
-                    <span>
-                      {next ? (
-                        <>
-                          {relativeDay(next.startsAt, now)} ·{' '}
-                          <span className="num">{fmtTime(next.startsAt)}</span>
-                          <span className="muted"> with {therapistName(next.therapistId)}</span>
-                        </>
-                      ) : (
-                        <span className="muted">Not booked</span>
-                      )}
-                    </span>
-                  </span>
-
-                  <span className="client-row__fact">
-                    <span className="eyebrow">Since last visit</span>
-                    {!healthAllowed ? (
-                      <span className="muted">Health details are not shared</span>
-                    ) : latest && peak ? (
-                      <span className="client-row__update">
-                        <PainChip score={peak.pain} />
-                        <span>
-                          {areaLabel(peak.region, peak.side)}
-                          <span className="muted">
-                            {' '}
-                            · {relativeDay(latest.observedAt, now)}
-                            {updates.length > 1 ? ` · ${updates.length} updates` : ''}
-                          </span>
-                        </span>
-                      </span>
-                    ) : (
-                      <span className="muted">
-                        {lastVisit
-                          ? `No updates since the visit ${dayPhrase(lastVisit.startsAt, now)}`
-                          : 'No updates yet'}
-                      </span>
-                    )}
-                  </span>
-
-                  <ChevronRight className="client-row__go" size={18} aria-hidden="true" />
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
+        <>
+          {first.length ? (
+            <section className="card clients-page__list" aria-labelledby="look-first">
+              <h2 id="look-first" className="title-md">
+                Look at these first
+              </h2>
+              {list(first)}
+            </section>
+          ) : null}
+          {phone && !needle && words.compared ? (
+            <section className="card practice" aria-labelledby="everyone">
+              <div>
+                <h2 id="everyone" className="title-md">
+                  Everyone, first entry to latest
+                </h2>
+                <p className="practice__basis">Pain in each client’s main area, last {SUMMARY_DAYS} days</p>
+              </div>
+              <Everyone practice={practice} />
+            </section>
+          ) : null}
+          {then.length ? (
+            <section className="card clients-page__list" aria-labelledby="by-visit">
+              <h2 id="by-visit" className="title-md">
+                {first.length ? 'Everyone else, by next visit' : 'By next visit'}
+              </h2>
+              {list(then)}
+            </section>
+          ) : null}
+        </>
       )}
     </div>
+  )
+}
+
+/** Every client from their first score to their latest. */
+function Everyone({ practice: { clients, counts } }: { practice: PracticeOverview }) {
+  const group = (polarity: 'better' | 'same' | 'worse'): FieldComet[] =>
+    clients
+      .flatMap(({ client, trend }) =>
+        trend && trend.count > 1 && trend.polarity === polarity
+          ? [{ id: client.id, name: client.preferredName, first: trend.first.value, latest: trend.latest.value }]
+          : [],
+      )
+      .sort((a, b) => a.latest - a.first - (b.latest - b.first) || a.latest - b.latest)
+  const { better, rest } = practiceWords(counts)
+  return (
+    <CometField
+      label={`${[`${counts.better} ${better}`, ...rest].join(', ')}. Each client’s scores are in the lists on this page.`}
+      groups={[group('better'), group('same'), group('worse')]}
+    />
   )
 }

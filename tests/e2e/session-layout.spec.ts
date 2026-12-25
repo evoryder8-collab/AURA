@@ -2,11 +2,11 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { DAY_SEVEN, IDS, freshDemo, signInAs } from './helpers'
 
 const SIZES = [
-  { name: 'small phone', width: 320, height: 568, oneScreen: false },
-  { name: 'phone in a browser', width: 390, height: 664, oneScreen: true },
-  { name: 'large phone', width: 430, height: 932, oneScreen: true },
-  { name: 'tablet upright', width: 820, height: 1180, oneScreen: true },
-  { name: 'tablet on its side', width: 1180, height: 820, oneScreen: true },
+  { name: 'small phone', width: 320, height: 568, oneScreen: false, body: 240 },
+  { name: 'phone in a browser', width: 390, height: 664, oneScreen: true, body: 240 },
+  { name: 'large phone', width: 430, height: 932, oneScreen: true, body: 240 },
+  { name: 'tablet upright', width: 820, height: 1180, oneScreen: true, body: 480 },
+  { name: 'tablet on its side', width: 1180, height: 820, oneScreen: true, body: 480 },
 ] as const
 
 type Box = { x: number; y: number; width: number; height: number }
@@ -32,13 +32,15 @@ for (const size of SIZES) {
     await page.setViewportSize({ width: size.width, height: size.height })
     await freshDemo(page)
     for (const { therapist, visit } of VISITS) {
-      // Neither client has been confirmed at arrival, so the "Latest report" note is on screen too.
+      // Neither client has been confirmed at arrival, so the "Not yet confirmed" note is on screen too.
       await signInAs(page, 'therapist', therapist, `/therapist/session/${visit}`)
       await page.getByRole('button', { name: 'Start session' }).click()
 
       const stage = page.getByRole('region', { name: 'Pain points on the body' })
       const figure = stage.getByRole('figure')
-      const label = figure.locator('.body-label').first()
+      // On a phone the area is named in the list under the body, so nothing at all lies on the figure.
+      const phone = size.width <= 480
+      const label = phone ? stage.getByRole('listitem', { includeHidden: true }).first() : figure.locator('.body-label').first()
       const dot = figure.locator('.body-dot').first()
       const note = page.getByRole('note')
       await expect(label).toBeVisible({ timeout: 20_000 })
@@ -56,10 +58,15 @@ for (const size of SIZES) {
         ])
         // The body is drawn into the figure; a figure taller than its frame is a body cut off at the knees.
         expect(figureBox.y + figureBox.height, `${visit}: the body is cut off by its frame`).toBeLessThanOrEqual(stageBox.y + stageBox.height + 1)
-        expect(figureBox.height, `${visit}: the body is too small to read`).toBeGreaterThanOrEqual(240)
+        expect(figureBox.height, `${visit}: the body is too small to read`).toBeGreaterThanOrEqual(size.body)
         expect(overlap(labelBox, dotBox), `${visit}: the label covers its own pain point`).toBe(0)
-        for (const letter of await figure.locator('.body-stage__sides span').all()) {
-          expect(overlap(labelBox, await boxOf(letter)), `${visit}: the label covers the L or R that marks the client's side`).toBe(0)
+        const letters = await Promise.all((await figure.locator('.body-stage__sides span').all()).map(boxOf))
+        for (const letter of letters) {
+          expect(overlap(labelBox, letter), `${visit}: the label covers the L or R that marks the client's side`).toBe(0)
+        }
+        if (phone) {
+          expect(overlap(labelBox, figureBox), `${visit}: the label lies on the body`).toBe(0)
+          expect(Math.abs((letters[0]?.y ?? 0) - (letters[1]?.y ?? 0)), `${visit}: L and R are not level`).toBeLessThanOrEqual(1)
         }
         expect(overlap(noteBox, labelBox), `${visit}: the arrival note covers the pain label`).toBe(0)
         expect(overlap(noteBox, dotBox), `${visit}: the arrival note covers the pain point`).toBe(0)
@@ -131,7 +138,11 @@ for (const size of [
     if (size.width <= 480) {
       // No room for labels beside the body: each point carries its score, and the names are listed under it.
       await expect(figure.locator('.body-dot', { hasText: '6' })).toHaveCount(1)
-      await expect(stage.getByRole('listitem', { includeHidden: true }).filter({ hasText: 'Right calf' })).toContainText('on the back')
+      // It opens face down, where the calf is; face up, the list says which side it is on.
+      const calf = stage.getByRole('listitem', { includeHidden: true }).filter({ hasText: 'Right calf' })
+      await expect(calf).not.toContainText('on the back')
+      await page.getByRole('button', { name: /Flip to face up/ }).click()
+      await expect(calf).toContainText('on the back')
     }
     await expect(async () => {
       const dots = await Promise.all((await figure.locator('.body-dot').all()).map(boxOf))

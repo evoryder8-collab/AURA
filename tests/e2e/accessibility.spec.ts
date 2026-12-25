@@ -48,6 +48,20 @@ test('@a11y therapist screens have no serious axe violations', async ({ page }) 
   }
 })
 
+test('@a11y a phone’s own layouts for clients and the report have no serious axe violations', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await freshDemo(page)
+  await signInAs(page, 'therapist', IDS.wassana, '/therapist/clients')
+  await expect(page.getByRole('heading', { name: 'Everyone, first entry to latest' })).toBeVisible()
+  await expectNoSeriousViolations(page, 'clients on a phone')
+  await page.goto(`/AURA/#/therapist/clients/${IDS.mira}/report`)
+  await expect(page.getByRole('article', { name: 'The top of the report' })).toBeVisible({ timeout: 15_000 })
+  await expectNoSeriousViolations(page, 'report on a phone')
+  await page.getByRole('button', { name: 'Read the whole report' }).click()
+  await expect(page.getByRole('dialog').getByRole('article', { name: 'Live preview of the report' })).toBeVisible()
+  await expectNoSeriousViolations(page, 'the whole report on a phone')
+})
+
 test('@a11y the log form works with the keyboard alone', async ({ page }) => {
   await freshDemo(page)
   await signInAs(page, 'client', IDS.mira, '/client/log')

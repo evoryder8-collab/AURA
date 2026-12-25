@@ -71,6 +71,26 @@ describe('arrival intake', () => {
     expect(screen.getByRole('button', { name: 'Back to Today' })).toBeInTheDocument()
   })
 
+  it('offers to confirm everything at once only when there is more than one area', async () => {
+    const user = userEvent.setup()
+    const show = () =>
+      renderPage(<ArrivalPage />, {
+        path: '/client/arrival/:appointmentId',
+        url: `/client/arrival/${appointmentId}`,
+        auth: demoAuth('client', mira),
+      })
+    const { unmount } = show()
+    expect(screen.getAllByRole('button', { name: /still accurate/i })).toHaveLength(1)
+    unmount()
+
+    useDemoStore.getState().logObservation({ clientId: mira, source: 'home', selections: [{ region: 'calf', side: 'right', pain: 3 }] })
+    show()
+    await user.click(screen.getByRole('button', { name: 'All still accurate' }))
+    for (const button of screen.getAllByRole('button', { name: 'Still accurate' })) expect(button).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'I’m ready' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Thank you, Mira')
+  })
+
   it('asks for a decision on every recorded area before continuing', async () => {
     const user = userEvent.setup()
     renderPage(<ArrivalPage />, {
@@ -80,6 +100,19 @@ describe('arrival intake', () => {
     })
     await user.click(screen.getByRole('button', { name: 'I’m ready' }))
     expect(screen.getByRole('alert')).toHaveTextContent('Is left shoulder still 7/10?')
+  })
+
+  it('shows nothing recorded at home on the practice’s device when the client does not share it', () => {
+    useDemoStore.getState().updateConsent(mira, 'healthData', false)
+    const at = { path: '/therapist/arrival/:appointmentId', url: `/therapist/arrival/${appointmentId}` }
+    const { unmount } = renderPage(<ArrivalPage />, { ...at, auth: demoAuth('therapist', DEMO_THERAPIST_IDS.sora) })
+    expect(screen.getByText(/What you recorded at home stays private\./)).toBeInTheDocument()
+    expect(screen.queryByText(/Left shoulder|Turning to look behind/)).not.toBeInTheDocument()
+    unmount()
+
+    // On her own phone it is her record, and all of it is there.
+    renderPage(<ArrivalPage />, { path: '/client/arrival/:appointmentId', url: `/client/arrival/${appointmentId}`, auth: demoAuth('client', mira) })
+    expect(screen.getByRole('heading', { name: 'Left shoulder' })).toBeInTheDocument()
   })
 
   it('does not open another client’s visit', () => {

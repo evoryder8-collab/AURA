@@ -1,11 +1,12 @@
 .spark {
+  --room: 6px 9px 6px 3px;
   position: relative;
   display: block;
   flex: none;
-  width: 96px;
-  height: 36px;
+  width: 120px;
+  height: 48px;
   /* room for the latest dot at either edge */
-  padding: 6px 9px 6px 3px;
+  padding: var(--room);
 }
 
 .spark__window,
@@ -27,21 +28,23 @@
 
 .spark path {
   fill: none;
-  stroke-width: 3px;
+  stroke-width: 2.75px;
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
 
-.spark .spark__glow {
-  stroke-width: 9px;
-  stroke-opacity: 0.2;
+/* Days without an entry: the way across is faint and dotted, so it reads as "nothing recorded" and never as a score. */
+.spark .spark__bridge {
+  stroke: rgba(214, 222, 255, 0.5);
+  stroke-width: 2px;
+  stroke-dasharray: 0.1 6;
 }
 
 /* Dots sit in the same inner box as the drawing, so percentages line up with the curve. */
 .spark__dots {
   position: absolute;
-  inset: 6px 9px 6px 3px;
+  inset: var(--room);
 }
 
 .spark__dots i {
@@ -62,4 +65,44 @@
 
 .spark[data-phase='waiting'] .spark__latest {
   transform: scale(0);
+}
+
+/* A chart of its own: the first score before the line, the latest one after it, the dates under both. */
+.spark--ends {
+  --room: 12px 30px 34px 24px;
+}
+
+.spark--ends path {
+  stroke-width: 3.5px;
+}
+
+.spark__dots b {
+  position: absolute;
+  transform: translateY(-50%);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text);
+}
+
+.spark__dots .spark__first {
+  right: calc(100% + 8px);
+  color: var(--text-soft);
+}
+
+.spark__dots .spark__last {
+  left: calc(100% + 13px);
+}
+
+.spark__dates {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding-top: 7px;
+  border-top: 1px solid rgba(214, 222, 255, 0.16);
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--text-dim);
 }

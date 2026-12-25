@@ -6,15 +6,19 @@ import { drawnCurve, samplePath } from './curve'
 import { useReveal } from './motion'
 import './spark.css'
 
+const RAMP = [10, 8, 5.5, 3, 1, 0]
+
 /**
- * A pain curve small enough for a list row. It fills whatever box it is given (96 by 36 by
- * default), draws once with a single CSS transition, and costs one observer: twenty on a page are fine.
+ * A pain curve small enough for a list row, always on the whole 0 to 10 scale. It fills whatever box it is given
+ * (120 by 48 by default), draws once with a single CSS transition, and costs one observer: twenty on a page are fine.
+ * Dots bridge the days without an entry. With `ends` it is a small chart: both scores and both dates stand at its ends.
  */
 export function Spark({
   points,
   label,
   from,
   to,
+  ends,
   className,
   style,
 }: {
@@ -23,6 +27,8 @@ export function Spark({
   label: string
   from?: number
   to?: number
+  /** What to write under the first and the latest score, usually their dates. */
+  ends?: readonly [string, string]
   className?: string
   style?: CSSProperties
 }) {
@@ -38,11 +44,17 @@ export function Spark({
   const placed = sorted.map((point) => ({ at: point.at, x: span <= 1 ? 50 : ((point.at - start) / span) * 100, y: 100 - point.value * 10 }))
   const runs = splitAtGaps(placed, (point) => point.at)
   const end = placed.at(-1) as (typeof placed)[number]
-  const path = runs.map((run) => samplePath(drawnCurve(run, 3, 1))).join('')
+  const lines = runs.map((run) => samplePath(drawnCurve(run, 3, 1)))
+  const path = lines.join('')
+  const fill = lines.map((line, index) => (line ? `${line}L${runs[index]?.at(-1)?.x} 100L${runs[index]?.[0]?.x} 100Z` : '')).join('')
+  const bridges = runs
+    .slice(1)
+    .map((run, index) => `M${runs[index]?.at(-1)?.x} ${runs[index]?.at(-1)?.y}L${run[0]?.x} ${run[0]?.y}`)
+    .join('')
   return (
     <span
       ref={ref}
-      className={clsx('spark', className)}
+      className={clsx('spark', ends && 'spark--ends', className)}
       style={{ ...style, '--heat': painRamp(last.value) } as CSSProperties}
       data-phase={phase}
       role="img"
@@ -52,12 +64,18 @@ export function Spark({
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <defs>
             <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="100">
-              {[10, 8, 5.5, 3, 1, 0].map((value) => (
+              {RAMP.map((value) => (
                 <stop key={value} offset={1 - value / 10} stopColor={painRamp(value)} />
               ))}
             </linearGradient>
+            <linearGradient id={`${id}-fill`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="100">
+              {RAMP.map((value) => (
+                <stop key={value} offset={1 - value / 10} stopColor={painRamp(value)} stopOpacity={Math.sqrt(value / 10) * 0.5} />
+              ))}
+            </linearGradient>
           </defs>
-          <path d={path} className="spark__glow" stroke={`url(#${id})`} />
+          <path d={fill} className="spark__fill" style={{ fill: `url(#${id}-fill)` }} />
+          <path d={bridges} className="spark__bridge" />
           <path d={path} stroke={`url(#${id})`} />
         </svg>
       </span>
@@ -68,7 +86,23 @@ export function Spark({
             <i key={run[0]?.at} style={{ left: `${run[0]?.x}%`, top: `${run[0]?.y}%`, background: painRamp(10 - (run[0]?.y ?? 0) / 10) }} />
           ))}
         <i className="spark__latest" style={{ left: `${end.x}%`, top: `${end.y}%` }} />
+        {ends ? (
+          <>
+            <b className="spark__first num" style={{ top: `${placed[0]?.y}%` }}>
+              {first.value}
+            </b>
+            <b className="spark__last num" style={{ top: `${end.y}%` }}>
+              {last.value}
+            </b>
+          </>
+        ) : null}
       </span>
+      {ends ? (
+        <span className="spark__dates" aria-hidden="true">
+          <span>{ends[0]}</span>
+          <span>{ends[1]}</span>
+        </span>
+      ) : null}
     </span>
   )
 }

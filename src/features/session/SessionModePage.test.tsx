@@ -73,6 +73,54 @@ describe('Session Mode timing', () => {
   })
 })
 
+describe('The body in Session Mode', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: start })
+    localStorage.clear()
+    resetDemoStore(start)
+  })
+  afterEach(() => vi.useRealTimers())
+
+  const open = (id: string) =>
+    renderPage(<SessionModePage />, { path: '/therapist/session/:appointmentId', url: `/therapist/session/${id}`, auth: demoAuth('therapist', pratana) })
+  const record = (region: 'neck' | 'knee', pain: number) =>
+    useDemoStore.getState().logObservation({ clientId: DEMO_CLIENT_IDS.jonas, source: 'home', selections: [{ region, side: region === 'neck' ? 'centre' : 'left', pain }], note: '' })
+  const book = () => {
+    useDemoStore.setState((state) => ({
+      clients: state.clients.map((client) => (client.id === DEMO_CLIENT_IDS.jonas ? { ...client, consents: { ...client.consents, healthData: true } } : client)),
+    }))
+    const id = bookNinety()
+    useDemoStore.setState((state) => ({
+      appointments: state.appointments.map((item) => (item.id === id ? { ...item, clientId: DEMO_CLIENT_IDS.jonas } : item)),
+    }))
+    return id
+  }
+
+  it('opens on the side with the strongest point, and keeps the side the therapist turned to', () => {
+    const id = book()
+    act(() => void record('neck', 7))
+    open(id)
+    expect(screen.getByRole('button', { name: 'Face down. Flip to face up' })).toBeInTheDocument()
+    act(() => screen.getByRole('button', { name: 'Face down. Flip to face up' }).click())
+    act(() => void record('neck', 9))
+    expect(screen.getByRole('button', { name: 'Face up. Flip to face down' })).toBeInTheDocument()
+  })
+
+  it('keeps recorded areas closed without consent, but shows what the client says at this arrival', () => {
+    const id = book()
+    act(() => void record('neck', 7))
+    useDemoStore.setState((state) => ({
+      clients: state.clients.map((client) => (client.id === DEMO_CLIENT_IDS.jonas ? { ...client, consents: { ...client.consents, healthData: false } } : client)),
+    }))
+    const view = open(id)
+    expect(view.container).toHaveTextContent('has not agreed to share health details')
+    expect(view.container).not.toHaveTextContent('Neck')
+    act(() => void useDemoStore.getState().completeArrival({ appointmentId: id, confirm: [], updates: [{ region: 'knee', side: 'left', pain: 4 }] }))
+    expect(view.container).toHaveTextContent(/left knee/i)
+    expect(view.container).not.toHaveTextContent('Neck')
+  })
+})
+
 describe('Resetting the session timer', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: start })

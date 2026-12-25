@@ -1,4 +1,5 @@
 export { AnimatedNumber } from './AnimatedNumber'
+export { CometField, type FieldComet } from './CometField'
 export { CometTracks, type CometRow } from './CometTracks'
 export { DayRibbon, type DayBooking } from './DayRibbon'
 export { GoalPath, type GoalRating } from './GoalPath'

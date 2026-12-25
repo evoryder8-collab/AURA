@@ -1,0 +1,220 @@
+.field--standing {
+  --high: 200px;
+  position: relative;
+}
+
+.field__scale {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--high);
+}
+
+.field__scale > i {
+  position: absolute;
+  left: 26px;
+  right: 0;
+  top: calc((10 - var(--at)) * 10%);
+  border-top: 1px solid rgba(214, 222, 255, 0.1);
+}
+
+.field__scale .num {
+  position: absolute;
+  right: 100%;
+  margin-right: 8px;
+  transform: translateY(-50%);
+  font-size: 13px;
+  font-style: normal;
+  line-height: 1;
+  color: var(--text-dim);
+}
+
+.field__groups {
+  display: flex;
+  gap: 18px;
+  padding-left: 26px;
+}
+
+.field__group {
+  display: flex;
+  flex-basis: 0;
+}
+
+.field--standing .field__one {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+}
+
+.field--standing .field__track {
+  position: relative;
+  width: 14px;
+  height: var(--high);
+}
+
+/* The way travelled: faint where it began, bright where it is now. */
+.field--standing .field__tail {
+  position: absolute;
+  left: 50%;
+  top: calc((10 - max(var(--first), var(--latest))) * 10%);
+  width: 5px;
+  height: calc(max(var(--first) - var(--latest), var(--latest) - var(--first)) * 10%);
+  transform: translateX(-50%);
+  border-radius: 3px;
+  background: linear-gradient(color-mix(in oklab, var(--was) 22%, transparent), var(--is));
+  clip-path: inset(0 0 calc((1 - var(--drawn, 1)) * 100%) 0);
+}
+
+.field--standing .field__tail[data-rising] {
+  background: linear-gradient(var(--is), color-mix(in oklab, var(--was) 22%, transparent));
+  clip-path: inset(calc((1 - var(--drawn, 1)) * 100%) 0 0 0);
+}
+
+.field--standing .field__head {
+  position: absolute;
+  left: 50%;
+  top: calc((10 - var(--latest)) * 10%);
+  width: 13px;
+  height: 13px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--is) 72%, white);
+  box-shadow: 0 0 14px 2px color-mix(in oklab, var(--is) 60%, transparent);
+}
+
+.field--standing .field__name {
+  margin-top: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--text-soft);
+  white-space: nowrap;
+}
+
+/* Everyone starts at their first score and travels to today's. */
+.field--standing[data-phase='waiting'] .field__tail {
+  clip-path: inset(0 0 100% 0);
+}
+
+.field--standing[data-phase='waiting'] .field__tail[data-rising] {
+  clip-path: inset(100% 0 0 0);
+}
+
+.field--standing[data-phase='waiting'] .field__head {
+  top: calc((10 - var(--first)) * 10%);
+}
+
+.field--standing[data-phase='running'] .field__tail,
+.field--standing[data-phase='running'] .field__head {
+  transition:
+    clip-path 900ms var(--ease),
+    top 900ms var(--ease);
+  transition-delay: calc(min(var(--i), 20) * 24ms);
+}
+
+/* Too many to stand side by side: a named row each, falling to the left. */
+.field__columns {
+  display: flex;
+  gap: var(--s-8);
+}
+
+.field__column {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  align-content: start;
+}
+
+.field__ends {
+  display: flex;
+  justify-content: space-between;
+  margin-left: calc(var(--name) + 8px);
+  padding: 0 8px 2px;
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--text-dim);
+}
+
+.field--rows .field__one {
+  display: grid;
+  grid-template-columns: var(--name) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  height: 27px;
+}
+
+.field--rows .field__one[data-opens] {
+  margin-top: 9px;
+}
+
+.field--rows .field__name {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+/* Inset by half a head, so 0 and 10 stay inside. */
+.field--rows .field__track {
+  position: relative;
+  height: 100%;
+  margin-inline: 12px;
+}
+
+.field--rows .field__track::before {
+  content: '';
+  position: absolute;
+  inset: 50% -12px auto;
+  height: 1px;
+  background: rgba(214, 222, 255, 0.14);
+}
+
+.field--rows .field__tail {
+  position: absolute;
+  top: 50%;
+  left: calc(min(var(--first), var(--latest)) * 10%);
+  width: calc(max(var(--first) - var(--latest), var(--latest) - var(--first)) * 10%);
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--is), color-mix(in oklab, var(--was) 22%, transparent));
+  transform-origin: 100% 50%;
+}
+
+.field--rows .field__tail[data-rising] {
+  background: linear-gradient(90deg, color-mix(in oklab, var(--was) 22%, transparent), var(--is));
+  transform-origin: 0 50%;
+}
+
+.field--rows .field__head {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--latest) * 10%);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -12px;
+  border-radius: 9px;
+  background: var(--is);
+  color: #160f2b;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.field--rows[data-phase='waiting'] .field__tail {
+  transform: scaleX(0);
+}
+
+.field--rows[data-phase='waiting'] .field__head {
+  left: calc(var(--first) * 10%);
+}
+
+.field--rows[data-phase='running'] :is(.field__tail, .field__head) {
+  transition:
+    transform 900ms var(--ease),
+    left 900ms var(--ease);
+  transition-delay: calc(min(var(--i), 20) * 24ms);
+}

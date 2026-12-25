@@ -74,7 +74,7 @@ React Testing Library tests interact by accessible role/name rather than impleme
 - animated role entrance, reduced motion, and role-specific login presentation;
 - protected role routing where backend profile overrides selected entrance;
 - body map pointer and keyboard selection with region/side labels;
-- flower picker values 1–10 plus zero/resolved action;
+- the 0 to 10 heat scale by touch and by keyboard, where zero is an answer and nothing is preset;
 - multi-step intake validation, save/resume, goals, and consent choices;
 - adaptive check-in confirm/edit/resolve/new-region behavior;
 - fact/source/date display and distinct caution styling in Focus Map;
@@ -83,7 +83,9 @@ React Testing Library tests interact by accessible role/name rather than impleme
 - insight draft/approve/reject and client visibility;
 - handoff section selection with photos off by default;
 - recipient/purpose/category/photo/delivery/expiry consent modal;
-- loading, empty, error, and text-summary states for charts.
+- loading, empty, error, and text-summary states for charts;
+- charts let go of an old entry when a touch turns into a page scroll;
+- a client's choice not to share health details holds on every therapist screen, including reports.
 
 Use fake timers only at the test boundary. Session elapsed behavior must still be tested from a persisted `started_at` rather than increment-count implementation details.
 
@@ -105,7 +107,7 @@ The PDF itself is rendered to a file by `scripts/render-report-pdf` and every pa
 - role selection and both login presentations;
 - primary navigation in both roles;
 - intake steps and validation errors;
-- body map and flower picker;
+- body map and heat scale;
 - modal dialogs and consent review;
 - Session Mode;
 - graph content plus textual summaries.

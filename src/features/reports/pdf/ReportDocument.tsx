@@ -198,7 +198,7 @@ export function ReportDocument({ view, body }: { view: ReportView; body: BodyAss
   const paired = figures.length > 1
   return (
     <Document
-      title={`Report for a doctor — ${view.clientName}`}
+      title={`Report for a doctor: ${view.clientName}`}
       author={view.preparedBy}
       subject={view.purpose}
       creator="AURA"

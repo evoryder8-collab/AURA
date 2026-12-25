@@ -29,7 +29,7 @@ Exit gate: both demo roles can navigate every primary route and every visible co
 ## Phase 2 — treatment workflow
 
 - [x] Multi-step, save-and-resume first-visit intake with structural validation
-- [x] Shared accessible SVG body map and 0–10 flower pain picker
+- [x] Shared accessible 3D body map, female and male, and a 0 to 10 heat scale
 - [x] One-to-three functional goals preserving the client's own wording
 - [x] Adaptive returning check-in within the target tap budget
 - [x] Fact-based caution rules and visually distinct Focus Map priorities

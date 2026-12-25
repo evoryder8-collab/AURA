@@ -20,6 +20,7 @@ export function HeatScale({
   value,
   onChange,
   onSlide,
+  last,
   tone = 'pain',
   className,
 }: {
@@ -30,6 +31,8 @@ export function HeatScale({
   value: number | null
   onChange: (value: number) => void
   onSlide?: (value: number | null) => void
+  /** Last time's score, a ring to slide away from or back to. The page says it in words. */
+  last?: number | undefined
   tone?: 'pain' | 'ease'
   className?: string
 }) {
@@ -108,7 +111,7 @@ export function HeatScale({
         <span className="heat-scale__light" aria-hidden="true" />
         <span className="heat-scale__steps" aria-hidden="true">
           {STEPS.map((step) => (
-            <i key={step} />
+            <i key={step} data-last={step === last || undefined} />
           ))}
         </span>
         <span className="heat-scale__knob num" aria-hidden="true">

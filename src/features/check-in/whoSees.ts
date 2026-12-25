@@ -9,6 +9,6 @@ export function whoSees(state: DemoState, client: DemoClient, now: number): stri
   const visit = nextAppointment(clientAppointments(state, client.id), now)
   const therapist = getTherapist(state, visit?.therapistId)
   return visit && therapist
-    ? `${therapist.preferredName} will see this before your visit ${whenPhrase(visit.startsAt, now)}.`
+    ? `${therapist.preferredName} will see this before your visit ${whenPhrase(visit.startsAt, now).replaceAll(' ', '\u00a0')}.`
     : 'It will be there for your therapist at your next visit.'
 }

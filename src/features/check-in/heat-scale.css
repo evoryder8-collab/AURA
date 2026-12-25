@@ -99,6 +99,15 @@
   background: rgba(10, 12, 32, 0.42);
 }
 
+/* Last time. */
+.heat-scale__steps i[data-last] {
+  width: 18px;
+  height: 18px;
+  margin: 0 -9px;
+  background: none;
+  box-shadow: 0 0 0 2.5px rgba(255, 255, 255, 0.92), 0 0 0 4px rgba(10, 12, 32, 0.3);
+}
+
 .heat-scale__knob {
   position: absolute;
   top: 0;

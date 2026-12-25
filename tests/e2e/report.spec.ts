@@ -6,6 +6,30 @@ import { IDS, freshDemo, signInAs } from './helpers'
 const PRIVATE = 'Private working note: guarded on rotation; check the bolster height next time.'
 const FOR_DOCTOR = 'Left shoulder discomfort has stayed at 5–7/10 across both therapists for six weeks.'
 
+test('on the smallest phone the report page stays short and the whole report is one key press away', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await freshDemo(page)
+  await signInAs(page, 'therapist', IDS.pratana, `/therapist/clients/${IDS.mira}/report`)
+  const open = page.getByRole('button', { name: 'Read the whole report' })
+  await expect(open).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(2600)
+  // Asking the client comes right after it, and a range in the note never splits across two lines.
+  const [reading, asking] = [await open.boundingBox(), await page.getByRole('button', { name: /ask mira to review/i }).boundingBox()]
+  expect((asking?.y ?? 0) - (reading?.y ?? 0)).toBeLessThan(120)
+  const range = page.getByRole('form', { name: 'Report settings' }).locator('summary').getByText('5–6/10', { exact: true })
+  expect(await range.evaluate((element) => element.getClientRects().length)).toBe(1)
+
+  await open.focus()
+  await page.keyboard.press('Enter')
+  const sheet = page.getByRole('dialog', { name: 'The whole report' })
+  for (const part of ['Affected areas', 'Body map', 'Pain over time', 'Visits', 'About this report']) {
+    await expect(sheet.getByRole('heading', { name: part, exact: true })).toBeAttached()
+  }
+  await page.keyboard.press('Escape')
+  await expect(sheet).toHaveCount(0)
+  await expect(open).toBeFocused()
+})
+
 test('notes stay separate, the client consents, and the PDF downloads', async ({ page }) => {
   await freshDemo(page)
   await signInAs(page, 'therapist', IDS.wassana, `/therapist/clients/${IDS.mira}`)

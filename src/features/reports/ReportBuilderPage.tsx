@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { AlertTriangle, ChevronLeft, Lock, Send, Users, X } from 'lucide-react'
+import { AlertTriangle, ChevronLeft, FileText, Lock, Send, Users, X } from 'lucide-react'
 import { clsx } from 'clsx'
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -7,6 +7,7 @@ import { Button } from '@/components/design-system/Button'
 import { Spinner } from '@/components/design-system/Spinner'
 import { Field, Input, Textarea } from '@/components/design-system/FormField'
 import { Modal } from '@/components/design-system/Modal'
+import { Ranges } from '@/components/ui/Ranges'
 import { Segmented } from '@/components/ui/Segmented'
 import type { DemoClient, DemoReport } from '@/data/demo/model'
 import { useDemoStore, type ReportDraft } from '@/data/demo/store'
@@ -30,6 +31,7 @@ import {
 import { useAuth } from '@/features/auth/auth-context'
 import { ConfirmItsYou } from '@/features/consent/ConfirmItsYou'
 import { useConsentGuard } from '@/features/consent/freshAuth'
+import { useMediaQuery } from '@/lib/useMediaQuery'
 import { photosInPeriod, reportInputs } from './inputs'
 import {
   SECTION_LABEL,
@@ -107,6 +109,24 @@ function Part({ title, value, warning, children }: { title: string; value: React
   )
 }
 
+/** A page of its own over the builder. */
+function Sheet({ title, closeLabel, children }: { title: string; closeLabel: string; children: ReactNode }) {
+  return (
+    <Dialog.Portal>
+      <Dialog.Overlay className="report-sheet__overlay" />
+      <Dialog.Content className="report-sheet" aria-describedby={undefined}>
+        <div className="report-sheet__bar">
+          <Dialog.Title className="report-sheet__title">{title}</Dialog.Title>
+          <Dialog.Close className="icon-button" aria-label={closeLabel}>
+            <X size={20} aria-hidden="true" />
+          </Dialog.Close>
+        </div>
+        <div className="report-sheet__body">{children}</div>
+      </Dialog.Content>
+    </Dialog.Portal>
+  )
+}
+
 /** The fields a saved report and a draft share, in one order, to tell whether anything changed. */
 const comparable = (report: Omit<ReportDraft, 'clientId'>) =>
   JSON.stringify([
@@ -163,7 +183,8 @@ function Builder({ client, therapistId, saved }: { client: DemoClient; therapist
   const body = useBodyAssets(client.figure)
   const id = useId()
   const errorsRef = useRef<HTMLDivElement>(null)
-  const finishRef = useRef<HTMLDivElement>(null)
+  // Below this width the preview stands between the choices and the buttons, so only its top is shown there.
+  const narrow = useMediaQuery('(max-width: 999.98px)')
   const [now] = useState(() => new Date())
   const [confirming, setConfirming] = useState(false)
   const photoAccess = useConsentGuard(client)('view_photo')
@@ -281,6 +302,10 @@ function Builder({ client, therapistId, saved }: { client: DemoClient; therapist
   const savedView = useMemo(() => (saved ? buildReportView(reportInputs(state, saved)) : null), [state, saved])
   // Unchanged, a sent report previews the copy the client was sent, not today's records.
   const preview = !dirty && savedView ? savedView : buildReportView(reportInputs(state, previewReport))
+
+  // Photographs appear only to someone the progress photos would show them to.
+  const shown = photoAccess.allowed ? preview : { ...preview, photos: null }
+  const whole = <ReportPreview view={shown} body={body} label="Live preview of the report" />
 
   const views = figureViews(reportDraft.areas, reportDraft.view)
   const hidden = hiddenAreas(reportDraft.areas, views)
@@ -488,7 +513,7 @@ function Builder({ client, therapistId, saved }: { client: DemoClient; therapist
               </div>
             ) : null}
           </Part>
-          <Part title="Your note" value={draft.noteText.trim() ? `“${draft.noteText.trim()}”` : 'No note'}>
+          <Part title="Your note" value={draft.noteText.trim() ? <Ranges text={`“${draft.noteText.trim()}”`} /> : 'No note'}>
             <p className="field__hint">Only notes written for a report are listed. Private notes never appear here and never leave the practice.</p>
             <div className="report-options" role="radiogroup" aria-label="Choose a note">
               {noteChoices.map((note) => (
@@ -498,7 +523,9 @@ function Builder({ client, therapistId, saved }: { client: DemoClient; therapist
                     <strong>
                       {names[note.therapistId] ?? 'Therapist'}, {fmtMed(note.updatedAt)}
                     </strong>
-                    <span className="report-note-body">{note.body}</span>
+                    <span className="report-note-body">
+                      <Ranges text={note.body} />
+                    </span>
                   </span>
                 </label>
               ))}
@@ -531,22 +558,35 @@ function Builder({ client, therapistId, saved }: { client: DemoClient; therapist
         </form>
 
         {/* Focusable: on wide screens the preview scrolls on its own, and keyboard users must be able to scroll it. */}
-        <section className="report-preview-pane" aria-labelledby={`${id}-preview`} tabIndex={0}>
+        <section className="report-preview-pane" aria-labelledby={`${id}-preview`} tabIndex={narrow ? undefined : 0}>
           <div className="report-preview-head">
             <h2 className="title-md" id={`${id}-preview`}>
               Preview
             </h2>
-            <p>What {client.preferredName} and {draft.recipient.trim() ? recipientInSentence(draft.recipient, 'the') : 'the doctor'} will read.</p>
-            {/* On a phone the whole paper lies between the parts and the buttons. Wide screens show them side by side. */}
-            <button type="button" className="link-button report-skip" onClick={() => finishRef.current?.focus()}>
-              Skip to the buttons
-            </button>
+            <p>
+              {narrow
+                ? `The top of what ${client.preferredName} will read.`
+                : `What ${client.preferredName} and ${draft.recipient.trim() ? recipientInSentence(draft.recipient, 'the') : 'the doctor'} will read.`}
+            </p>
           </div>
-          {/* Photographs appear only to someone the progress photos would show them to. */}
-          <ReportPreview view={photoAccess.allowed ? preview : { ...preview, photos: null }} body={body} label="Live preview of the report" />
+          {narrow ? (
+            <Dialog.Root>
+              <ReportPreview view={shown} body={body} label="The top of the report" topOnly />
+              <Dialog.Trigger asChild>
+                <Button variant="secondary" fullWidth icon={<FileText size={18} aria-hidden="true" />}>
+                  Read the whole report
+                </Button>
+              </Dialog.Trigger>
+              <Sheet title="The whole report" closeLabel="Close the report">
+                {whole}
+              </Sheet>
+            </Dialog.Root>
+          ) : (
+            whole
+          )}
         </section>
 
-        <div className="report-finish" ref={finishRef} tabIndex={-1}>
+        <div className="report-finish">
           {showErrors && problems.length ? (
             <div className="report-errors" role="alert" tabIndex={-1} ref={errorsRef}>
               <p>
@@ -583,20 +623,9 @@ function Builder({ client, therapistId, saved }: { client: DemoClient; therapist
       </Modal>
 
       <Dialog.Root open={together && saved !== undefined} onOpenChange={closeTogether}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="report-sheet__overlay" />
-          <Dialog.Content className="report-sheet" aria-describedby={undefined}>
-            <div className="report-sheet__bar">
-              <Dialog.Title className="report-sheet__title">Review with {client.preferredName}</Dialog.Title>
-              <Dialog.Close className="icon-button" aria-label="Close review">
-                <X size={20} aria-hidden="true" />
-              </Dialog.Close>
-            </div>
-            <div className="report-sheet__body">
-              {saved ? <ReportReview report={saved} mode="together" onClose={() => closeTogether(false)} /> : null}
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
+        <Sheet title={`Review with ${client.preferredName}`} closeLabel="Close review">
+          {saved ? <ReportReview report={saved} mode="together" onClose={() => closeTogether(false)} /> : null}
+        </Sheet>
       </Dialog.Root>
     </div>
   )

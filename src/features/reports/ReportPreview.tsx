@@ -1,4 +1,6 @@
+import { clsx } from 'clsx'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Ranges } from '@/components/ui/Ranges'
 import { ChartSvg, FigureOverlay, Marker } from './drawing'
 import { MARKER_LABEL, PRINT, legendKinds, type Prims } from './print'
 import { chartHeight, chartLayout, figureLayout, type BodyAssets } from './geometry'
@@ -147,12 +149,15 @@ function Quote({ text, attribution }: { text: string; attribution: string }) {
   )
 }
 
-/** The document exactly as it will be shared, from the same view as the PDF. */
-export function ReportPreview({ view, body, label = 'Report preview' }: { view: ReportView; body: BodyAssets | null | undefined; label?: string }) {
-  const { from, to } = view.range
-  const figures = view.figures ?? []
+type PaperProps = { view: ReportView; body: BodyAssets | null | undefined }
+
+/**
+ * The document exactly as it will be shared, from the same view as the PDF. `topOnly` stops after the
+ * recommendation, with the next section fading out; whoever uses it must offer the whole report beside it.
+ */
+export function ReportPreview({ view, body, label = 'Report preview', topOnly = false }: PaperProps & { label?: string; topOnly?: boolean }) {
   return (
-    <article className="paper" aria-label={label} style={paperColours}>
+    <article className={clsx('paper', topOnly && 'paper--top')} aria-label={label} style={paperColours}>
       <header className="paper__brand">
         <span className="paper__wordmark">AURA</span>
         <span className="paper__eyebrow">Report for a doctor · {view.preparedOn}</span>
@@ -215,7 +220,9 @@ export function ReportPreview({ view, body, label = 'Report preview' }: { view: 
                     {area.latest}
                   </td>
                   <td data-label="Recorded">{area.recorded}</td>
-                  <td data-label="Range in period">{area.range}</td>
+                  <td data-label="Range in period">
+                    <Ranges text={area.range} />
+                  </td>
                   <td data-label="Scores">{area.count}</td>
                 </tr>
               ))}
@@ -226,11 +233,22 @@ export function ReportPreview({ view, body, label = 'Report preview' }: { view: 
           <p key={area.area}>{area.trend}</p>
         ))}
       </section>
+      {topOnly ? null : <Rest view={view} body={body} />}
+    </article>
+  )
+}
 
+function Rest({ view, body }: PaperProps) {
+  const { from, to } = view.range
+  const figures = view.figures ?? []
+  return (
+    <>
       {view.therapistNote ? (
         <section className="paper__panel paper__panel--aqua" aria-label="Therapist observation">
           <p className="paper__eyebrow">Therapist observation</p>
-          <p className="paper__note">{view.therapistNote.text}</p>
+          <p className="paper__note">
+            <Ranges text={view.therapistNote.text} />
+          </p>
           <p className="paper__muted">{view.therapistNote.attribution}</p>
         </section>
       ) : null}
@@ -289,7 +307,9 @@ export function ReportPreview({ view, body, label = 'Report preview' }: { view: 
       {view.visits ? (
         <section>
           <h3>Visits</h3>
-          <p className="paper__muted">{view.visits.summary}</p>
+          <p className="paper__muted">
+            <Ranges text={view.visits.summary} />
+          </p>
           <div className="paper__table-wrap">
             <table className="paper__table">
               <thead>
@@ -361,6 +381,6 @@ export function ReportPreview({ view, body, label = 'Report preview' }: { view: 
         ))}
       </section>
       <footer className="paper__footer">Prepared with AURA · synthetic demo data</footer>
-    </article>
+    </>
   )
 }

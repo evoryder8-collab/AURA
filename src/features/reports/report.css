@@ -109,6 +109,26 @@
   visibility: hidden;
 }
 
+/* On a phone the words get the whole width, with Change on the line of the title. */
+@media (max-width: 640px) {
+  .report-part summary {
+    row-gap: 6px;
+    padding-block: 12px;
+  }
+
+  .report-part__value {
+    grid-column: 1 / -1;
+  }
+
+  .report-part__change {
+    grid-row: 1;
+  }
+
+  .report-actions .button {
+    flex: 1 1 100%;
+  }
+}
+
 .report-fieldset {
   display: grid;
   gap: var(--s-3);
@@ -232,19 +252,7 @@
   color: var(--text-soft);
 }
 
-.report-preview-head .link-button {
-  justify-self: start;
-}
-
-.report-finish:focus {
-  outline: none;
-}
-
 @media (min-width: 1000px) {
-  .report-skip {
-    display: none;
-  }
-
   .report-builder {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
     grid-template-rows: auto 1fr;
@@ -373,7 +381,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--s-3);
-  padding: calc(var(--s-3) + var(--safe-top)) var(--gutter) var(--s-3);
+  padding: calc(28px + var(--safe-top)) var(--gutter) var(--s-3); /* clears the test-build badge */
   border-bottom: 1px solid var(--line);
   background: rgba(8, 21, 26, 0.92);
   backdrop-filter: blur(18px);
@@ -461,6 +469,19 @@
   container-type: inline-size;
 }
 
+/* The top of the document: the section after the recommendation fades out, and nothing above it is cut. */
+.paper--top {
+  padding-bottom: 0;
+  -webkit-mask-image: linear-gradient(to top, transparent, #000 130px);
+  mask-image: linear-gradient(to top, transparent, #000 130px);
+}
+
+.paper--top > section:last-child {
+  grid-auto-rows: max-content;
+  max-height: 130px;
+  overflow: clip;
+}
+
 .paper h2,
 .paper h3 {
   font-family: Helvetica, Arial, sans-serif;
@@ -534,6 +555,7 @@
 
 .paper__facts div {
   display: grid;
+  align-content: start;
   gap: 4px;
 }
 

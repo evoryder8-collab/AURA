@@ -70,7 +70,6 @@
   --hour: clamp(72px, (100dvh - 300px) / 9, 96px);
   --head: 92px;
   display: grid;
-  grid-template-columns: 58px repeat(7, minmax(0, 1fr));
   overflow: hidden;
   border-radius: var(--r-lg);
   background: var(--surface);
@@ -232,6 +231,17 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+@container (max-width: 110px) {
+  .cal-block {
+    padding-inline: 6px 4px;
+  }
+
+  .cal-block__name {
+    font-size: 14.5px;
+    letter-spacing: -0.02em;
+  }
 }
 
 @container (min-width: 124px) {

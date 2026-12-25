@@ -172,8 +172,11 @@ function WeekGrid({ days, byDay, today, now, clientOf, onOpen, workingDays }: Vi
   const hours = Array.from({ length: last - first }, (_, index) => first + index)
   const nowHours = zonedParts(now, tz).minutes / 60 - first
 
+  // A free day off gives some of its width to the days with names in them.
+  const widths = days.map((key) => (workingDays.includes(weekdayOf(key)) || byDay.get(key)?.length ? '1fr' : '0.66fr'))
+
   return (
-    <div className="week" style={{ '--hours': hours.length } as CSSProperties}>
+    <div className="week" style={{ '--hours': hours.length, gridTemplateColumns: `58px ${widths.map((width) => `minmax(0, ${width})`).join(' ')}` } as CSSProperties}>
       <div className="week__gutter" aria-hidden="true">
         <div className="week__corner" />
         <div className="week__hours">

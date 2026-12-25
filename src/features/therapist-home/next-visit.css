@@ -1,0 +1,162 @@
+/* The hero of Today. On a phone: who, then body beside story, then their words, then the button. */
+.next {
+  container-type: inline-size;
+  padding: 0;
+  overflow: hidden;
+}
+
+.next--empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--s-4);
+  padding: var(--s-8) var(--s-6);
+}
+
+.next__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.86fr);
+  grid-template-areas:
+    'who who'
+    'story body'
+    'words words'
+    'actions actions';
+  gap: var(--s-5) var(--s-3);
+  padding: var(--s-5);
+}
+
+.next__who {
+  grid-area: who;
+}
+
+.next__when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  font-size: 19px;
+  font-weight: 550;
+  color: var(--text-soft);
+}
+
+.next__when strong {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 740;
+  letter-spacing: -0.025em;
+  color: var(--text);
+}
+
+.next__name {
+  margin-top: 4px;
+  font-size: clamp(33px, 9.6cqw, 46px);
+  font-weight: 760;
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+}
+
+.next__service {
+  margin-top: 8px;
+  font-size: 16.5px;
+  color: var(--text-soft);
+}
+
+.next__body {
+  grid-area: body;
+  position: relative;
+  min-height: 290px;
+  margin-right: calc(var(--s-5) * -0.6);
+}
+
+/* The studio light belongs to the whole card, not to a box around the figure. */
+.next__body::before {
+  content: '';
+  position: absolute;
+  inset: -12% -30%;
+  background: radial-gradient(closest-side, rgba(128, 150, 255, 0.24), transparent);
+  pointer-events: none;
+}
+
+.next__body .body-stage__pool {
+  display: none;
+}
+
+.next__story {
+  grid-area: story;
+  align-self: center;
+}
+
+.next__words {
+  grid-area: words;
+}
+
+.next__actions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+}
+
+.next__actions .button {
+  flex: 1 1 auto;
+}
+
+@container (min-width: 620px) {
+  .next__grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+    grid-template-areas:
+      'who body'
+      'story body'
+      'words body'
+      'actions body';
+    gap: var(--s-5) var(--s-6);
+    padding: var(--s-8);
+  }
+
+  .next__name {
+    font-size: 46px;
+  }
+
+  .next__body {
+    min-height: 460px;
+    margin-block: calc(var(--s-8) * -1);
+  }
+}
+
+@container (min-width: 820px) {
+  .next__grid {
+    grid-template-columns: minmax(0, 1.16fr) minmax(0, 0.84fr) minmax(0, 1.05fr);
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas:
+      'who body story'
+      'words body story'
+      'actions body story';
+    gap: var(--s-5) var(--s-8);
+    padding: var(--s-8);
+  }
+
+  .next__body {
+    min-height: 400px;
+    margin-block: calc(var(--s-8) * -1);
+    margin-right: 0;
+  }
+
+  .next__name {
+    font-size: clamp(46px, 5.4cqw, 64px);
+  }
+
+  .next__words {
+    align-self: end;
+  }
+}
+
+@container (min-width: 1200px) {
+  .next__grid {
+    gap: var(--s-6) var(--s-12);
+    padding: var(--s-10);
+  }
+
+  .next__body {
+    min-height: 460px;
+    margin-block: calc(var(--s-10) * -1);
+  }
+}

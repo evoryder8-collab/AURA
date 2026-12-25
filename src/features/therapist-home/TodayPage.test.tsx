@@ -2,9 +2,11 @@ import { act, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEMO_CLIENT_IDS, DEMO_THERAPIST_IDS } from '@/data/demo/fixtures'
+import { clientSummary, isUpcoming, therapistAppointments } from '@/data/demo/selectors'
 import { useDemoStore } from '@/data/demo/store'
 import { AuthContext } from '@/features/auth/auth-context'
 import { SettingsPage } from '@/features/settings/SettingsPages'
+import { dayKey, fmtTime } from '@/lib/formatting/time'
 import { demoAuth, renderPage, resetDemoStore } from '@/test/renderWithDemo'
 import { TodayPage } from './TodayPage'
 
@@ -42,6 +44,78 @@ const activityLog = (therapistId: string) => {
   )
   return { ...view, log: within(screen.getByRole('region', { name: 'Activity log' })) }
 }
+
+describe('Today at a glance', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-23T07:00:00.000Z') })
+    resetDemoStore(new Date('2026-11-23T07:00:00.000Z'))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  /** The client whose visit is next, as the store has it. */
+  const nextUp = () => {
+    const state = useDemoStore.getState()
+    const visit = therapistAppointments(state, pratana).find((item) => isUpcoming(item, Date.now()))
+    const summary = visit && clientSummary(state, visit.clientId, Date.now())
+    if (!visit || !summary) throw new Error('The demo has no next visit for Pratana')
+    return { visit, summary }
+  }
+
+  it('answers who is next, when, where it hurts and what changed, with one way on', () => {
+    const { visit, summary } = nextUp()
+    today(pratana)
+    const hero = within(screen.getByRole('region', { name: summary.client.displayName }))
+    expect(hero.getByText(fmtTime(visit.startsAt))).toBeInTheDocument()
+    expect(hero.getByRole('heading', { name: summary.areaLabel ?? 'none' })).toBeInTheDocument()
+    expect(hero.getByText(`From ${summary.trend?.first.value} to ${summary.trend?.latest.value} out of 10`, { exact: false })).toBeInTheDocument()
+    expect(hero.getByRole('link', { name: 'Begin arrival' })).toHaveAttribute('href', `/therapist/arrival/${visit.id}`)
+  })
+
+  it('keeps every health detail out of the hero, the day and the news when the client has not shared them', () => {
+    const { summary } = nextUp()
+    useDemoStore.getState().updateConsent(summary.client.id, 'healthData', false)
+    today(pratana)
+    const hero = screen.getByRole('region', { name: summary.client.displayName })
+    expect(hero).toHaveTextContent('Health details are private')
+    expect(hero).not.toHaveTextContent(/out of 10|“/)
+    expect(hero).not.toHaveTextContent(summary.areaLabel ?? 'none')
+    const block = within(screen.getByRole('group', { name: 'Today' })).getByRole('button', { name: new RegExp(summary.client.preferredName) })
+    expect(block).not.toHaveTextContent(/out of 10/)
+    expect(block).not.toHaveTextContent(summary.areaLabel ?? 'none')
+    expect(screen.queryByText(new RegExp(`${summary.client.preferredName} felt`))).not.toBeInTheDocument()
+  })
+
+  it('shows the next day with visits when today has none, and says so', () => {
+    const { visit } = nextUp()
+    useDemoStore.setState((state) => ({ appointments: state.appointments.filter((item) => item.therapistId !== pratana || dayKey(item.startsAt) !== dayKey(visit.startsAt)) }))
+    today(pratana)
+    expect(screen.getByRole('heading', { name: /^Nothing booked today, \d+ visits? (tomorrow|on )/ })).toBeInTheDocument()
+  })
+
+  it('shows an entry the client saves a moment later without waiting for the clock to tick', () => {
+    const { summary } = nextUp()
+    today(pratana)
+    vi.setSystemTime(Date.now() + 20_000)
+    act(() => {
+      useDemoStore.getState().logObservation({
+        clientId: summary.client.id,
+        source: 'home',
+        selections: [{ region: 'lower_back', side: 'centre', pain: 9 }],
+        note: 'Sharp after lifting a box.',
+      })
+    })
+    const hero = screen.getByRole('region', { name: summary.client.displayName })
+    expect(hero).toHaveTextContent('to 9 out of 10')
+    expect(hero).toHaveTextContent('Sharp after lifting a box.')
+  })
+
+  it('stays useful with nothing booked at all', () => {
+    useDemoStore.setState((state) => ({ appointments: state.appointments.filter((item) => item.therapistId !== pratana) }))
+    today(pratana)
+    expect(screen.getByRole('heading', { name: 'A clear calendar' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open calendar' })).toBeInTheDocument()
+  })
+})
 
 describe('a session timer left running', () => {
   beforeEach(() => {

@@ -18,7 +18,8 @@ const DAY = 86_400_000
 const pratana = { therapistId: DEMO_THERAPIST_IDS.amara }
 const NOA_TODAY = 'appointment-noa-today'
 const at = (offsetMs: number) => new Date(TEST_NOW.getTime() + offsetMs).toISOString()
-const summary = () => document.querySelector('.today__summary')?.textContent ?? ''
+const day = () => document.querySelector('#day-title')?.textContent ?? ''
+const upNext = () => document.querySelector('.next__when')?.textContent ?? ''
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -101,24 +102,24 @@ describe('calendar audit', () => {
     expect(screen.getByRole('button', { name: /09:00.*Noa Lindqvist.*Finished/ })).toBeInTheDocument()
     calendar.unmount()
     renderAs(pratana, '/therapist/today', createElement(TodayPage))
-    expect(summary()).toMatch(/^1 visit today/)
+    expect(day()).toBe('All done for today, 1 visit')
   })
 
-  it('[any TZ] Today\'s "next in N min" keeps counting down while the page stays open', () => {
+  it('[any TZ] Today\'s "in N minutes" keeps counting down while the page stays open', () => {
     vi.useRealTimers()
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] })
     vi.setSystemTime(TEST_NOW)
     seedDemo()
     vi.setSystemTime(TEST_NOW.getTime() + 19 * MIN)
     renderAs(pratana, '/therapist/today', createElement(TodayPage))
-    expect(summary()).toMatch(/next in 41 min/)
+    expect(upNext()).toMatch(/in.41.minutes/)
     act(() => {
       vi.advanceTimersByTime(30 * MIN)
     })
-    expect(summary()).toMatch(/next in 11 min/)
+    expect(upNext()).toMatch(/in.11.minutes/)
   })
 
-  it('[any TZ] a finished session still waiting for wrap-up is not shown as "Up next · Now" the next day', () => {
+  it('[any TZ] a finished session still waiting for wrap-up is not shown as the visit at hand the next day', () => {
     seedDemo()
     const store = useDemoStore.getState()
     store.startSession(NOA_TODAY, at(60 * MIN))
@@ -126,10 +127,9 @@ describe('calendar audit', () => {
     vi.setSystemTime(TEST_NOW.getTime() + DAY)
     renderAs(pratana, '/therapist/today', createElement(TodayPage))
     expect(screen.getByText(/Confirm extra care for Noa/)).toBeInTheDocument()
-    expect({ header: summary(), upNext: screen.queryByText(/Up next · Now/)?.textContent ?? null }).toEqual({
-      header: '0 visits today',
-      upNext: null,
-    })
+    // Nothing else is booked, so nobody is up next and the day shows no visit.
+    expect(screen.getByRole('heading', { name: 'A clear calendar' })).toBeInTheDocument()
+    expect({ day: day(), upNext: upNext() }).toEqual({ day: '', upNext: '' })
   })
 
   it('[any TZ] booking a time that passed while the client was on the confirm step says it passed, not that it was taken', async () => {
@@ -155,7 +155,7 @@ describe('calendar audit', () => {
     expect(time.PRACTICE_TIME_ZONE).toBe('Pacific/Auckland')
     testing.seedDemo()
     testing.renderAs(pratana, '/therapist/today', createElement(zoned.TodayPage))
-    expect(document.querySelector('.today__date')?.textContent).toBe('Tuesday 24 November')
+    expect(document.querySelector('.today__top p')?.textContent).toBe('Tuesday 24 November')
   })
 
   it('[any TZ; VITE_PRACTICE_TIMEZONE stubbed to a misspelt zone] an invalid practice zone falls back instead of breaking every time on screen', async () => {

@@ -19,7 +19,7 @@ import { useDemoStore } from '@/data/demo/store'
 import { useAuth } from '@/features/auth/auth-context'
 import { BodyStage, type BodyMarker } from '@/features/body/BodyStage'
 import { anchorFor, anchorVisible, type FigureFace } from '@/features/body/anchors'
-import { fmtDay, fmtTime, minutesLabel, relativeDay, spanLabel, unbroken, whenPhrase } from '@/lib/formatting/time'
+import { fmtDay, fmtTime, minutesLabel, relativeDay, spanLabel } from '@/lib/formatting/time'
 import { healthDataShared } from '@/lib/security/demoConsent'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { strongestFace } from '@/features/clients/framing'
@@ -86,7 +86,7 @@ export function SessionModePage() {
   const finishedAt = appointment?.session?.finishedAt
   const running = Boolean(startedAt && !finishedAt)
   const now = useNow(true)
-  // A phone held either way: the body's frame is too small for more than one label beside it.
+  // A phone held either way: the body's frame is too small for a label beside it.
   const phone = useMediaQuery('(max-width: 480px), (max-height: 480px)')
   useWakeLock(running)
   // A short phone scrolls this screen; it opens at the top whatever the previous screen's scroll was.
@@ -132,13 +132,12 @@ export function SessionModePage() {
     area: point.area,
     pain: point.pain,
     label: areaLabel(point.region, point.side),
+    // Not yet confirmed is said in words here and in the note below; the score keeps its one colour.
     detail: markerDetail(point, now),
-    tone: point.status === 'unconfirmed' ? 'muted' : 'default',
   }))
-  // A phone has room for one label beside the body. Several are listed under it, and each point carries its score.
-  const listed = phone && markers.length > 1
+  // A phone has no room for a label beside the body: the areas are listed under it, and each point carries its score.
+  const listed = phone && markers.length > 0
   const unconfirmed = !appointment.arrival
-  const latestReport = points.reduce<string | null>((latest, point) => (latest && latest > point.observedAt ? latest : point.observedAt), null)
   // A device clock behind the recorded start (clock skew, another device) must never break the screen.
   const summarySoFar =
     startedAt && now >= new Date(startedAt).getTime()
@@ -160,15 +159,13 @@ export function SessionModePage() {
           </Link>
           <p className="session__who">
             <strong>{client.displayName}</strong>
-            <span>
-              {serviceName(appointment.sessionType)}, {unbroken(minutesLabel(appointment.durationMinutes))}
-            </span>
+            <span>{serviceName(appointment.sessionType)}</span>
           </p>
         </header>
 
         <div className="session__clock" aria-live="off">
           <p className="session__clock-label">
-            {abandoned ? 'Timer left running' : extra ? 'Extra care' : running ? 'Remaining' : `${appointment.durationMinutes}-minute booking`}
+            {abandoned ? 'Timer left running' : extra ? 'Extra care' : running ? 'Remaining' : 'Booked'}
           </p>
           <p
             className="session__time num"
@@ -233,8 +230,8 @@ export function SessionModePage() {
           {unconfirmed ? (
             <div className="session__unconfirmed" role="note">
               <p>
-                {/* The list above already dates every point. */}
-                {shared && !listed ? <strong>{latestReport ? `Latest report ${unbroken(whenPhrase(latestReport, now))}` : 'No recent report'}</strong> : null}{' '}
+                {/* Every point above already says when it was reported. */}
+                {shared && !points.length ? <strong>No recent report</strong> : null}{' '}
                 <span>Not yet confirmed at arrival.</span>
               </p>
               <Link to={`/therapist/arrival/${appointment.id}`}>Begin arrival</Link>

@@ -17,14 +17,21 @@ export function TableNotes({ appointment, points, state, now }: { appointment: D
     // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
     <section className="session__notes" aria-label="At the table" tabIndex={0}>
       {strongest.length ? (
-        <Fact title="Where it hurts">
-          <ul className="session__areas">
-            {strongest.map((point) => (
-              <li key={point.area}>
-                <PainChip score={point.pain} /> {areaLabel(point.region, point.side)}
-              </li>
-            ))}
-          </ul>
+        // Shown only when neither the body nor the list under it can carry the names (session.css).
+        <div className="session__named">
+          <Fact title="Where it hurts">
+            <ul className="session__areas">
+              {strongest.map((point) => (
+                <li key={point.area}>
+                  <PainChip score={point.pain} /> {areaLabel(point.region, point.side)} <small>{whenPhrase(point.observedAt, now)}</small>
+                </li>
+              ))}
+            </ul>
+          </Fact>
+        </div>
+      ) : null}
+      {quotes.length ? (
+        <Fact title={`In ${summary.client.preferredName}’s words`}>
           {quotes.map(([note, at]) => (
             <p key={note} className="session__quote">
               “{note}” <span>{unbroken(whenPhrase(at, now))}</span>

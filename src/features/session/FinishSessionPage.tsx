@@ -285,7 +285,7 @@ export function FinishSessionPage() {
 
         <section className="finish__bonus card card--gold" aria-labelledby="bonus-title">
           <h2 id="bonus-title" className="title-md">
-            Bonus Care minutes
+            Extra care to give
           </h2>
           {confirmed ? (
             <p className="finish__confirmed" role="status">
@@ -301,7 +301,7 @@ export function FinishSessionPage() {
                   <Minus size={24} aria-hidden="true" />
                 </button>
                 <label>
-                  <span className="visually-hidden">Bonus Care minutes</span>
+                  <span className="visually-hidden">Extra care in minutes</span>
                   <input
                     className="input num"
                     inputMode="numeric"
@@ -435,7 +435,7 @@ export function FinishSessionPage() {
           Done
         </Button>
       ) : (
-        <p className="finish__left">The visit is finished once its Bonus Care minutes are confirmed.</p>
+        <p className="finish__left">The visit is finished once its extra care is confirmed.</p>
       )}
     </div>
   )

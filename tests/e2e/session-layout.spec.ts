@@ -32,13 +32,15 @@ for (const size of SIZES) {
     await page.setViewportSize({ width: size.width, height: size.height })
     await freshDemo(page)
     for (const { therapist, visit } of VISITS) {
-      // Neither client has been confirmed at arrival, so the "Latest report" note is on screen too.
+      // Neither client has been confirmed at arrival, so the "Not yet confirmed" note is on screen too.
       await signInAs(page, 'therapist', therapist, `/therapist/session/${visit}`)
       await page.getByRole('button', { name: 'Start session' }).click()
 
       const stage = page.getByRole('region', { name: 'Pain points on the body' })
       const figure = stage.getByRole('figure')
-      const label = figure.locator('.body-label').first()
+      // On a phone the area is named in the list under the body, so nothing at all lies on the figure.
+      const phone = size.width <= 480
+      const label = phone ? stage.getByRole('listitem', { includeHidden: true }).first() : figure.locator('.body-label').first()
       const dot = figure.locator('.body-dot').first()
       const note = page.getByRole('note')
       await expect(label).toBeVisible({ timeout: 20_000 })
@@ -58,8 +60,13 @@ for (const size of SIZES) {
         expect(figureBox.y + figureBox.height, `${visit}: the body is cut off by its frame`).toBeLessThanOrEqual(stageBox.y + stageBox.height + 1)
         expect(figureBox.height, `${visit}: the body is too small to read`).toBeGreaterThanOrEqual(240)
         expect(overlap(labelBox, dotBox), `${visit}: the label covers its own pain point`).toBe(0)
-        for (const letter of await figure.locator('.body-stage__sides span').all()) {
-          expect(overlap(labelBox, await boxOf(letter)), `${visit}: the label covers the L or R that marks the client's side`).toBe(0)
+        const letters = await Promise.all((await figure.locator('.body-stage__sides span').all()).map(boxOf))
+        for (const letter of letters) {
+          expect(overlap(labelBox, letter), `${visit}: the label covers the L or R that marks the client's side`).toBe(0)
+        }
+        if (phone) {
+          expect(overlap(labelBox, figureBox), `${visit}: the label lies on the body`).toBe(0)
+          expect(Math.abs((letters[0]?.y ?? 0) - (letters[1]?.y ?? 0)), `${visit}: L and R are not level`).toBeLessThanOrEqual(1)
         }
         expect(overlap(noteBox, labelBox), `${visit}: the arrival note covers the pain label`).toBe(0)
         expect(overlap(noteBox, dotBox), `${visit}: the arrival note covers the pain point`).toBe(0)

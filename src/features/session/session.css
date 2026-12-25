@@ -373,6 +373,11 @@
   outline: none;
 }
 
+/* The areas are named once: beside the body, or under it on a phone. Only where labels would lie over each other are they named here. */
+.session:has(.session__points, .body-label:not(.is-measured-only)) .session__named {
+  display: none;
+}
+
 .session__areas {
   display: flex;
   flex-wrap: wrap;
@@ -390,7 +395,13 @@
   font-weight: 650;
 }
 
-.session__notes .session__quote {
+.session__areas small {
+  font-size: 15px;
+  font-weight: 450;
+  color: var(--text-dim);
+}
+
+.session__quote + .session__quote {
   margin-top: 8px;
 }
 
@@ -419,7 +430,7 @@
   .session {
     display: grid;
     grid-template:
-      'bar bar' auto
+      'bar clock' auto
       'stage clock' auto
       'stage notes' minmax(0, 1fr)
       'orient controls' auto / minmax(0, 1fr) clamp(350px, 34vw, 520px);
@@ -430,6 +441,32 @@
 
   .session__screen {
     display: contents;
+  }
+
+  /* On one line with the way back, below the fade of the demo line. */
+  .session__bar {
+    justify-content: flex-start;
+    gap: var(--s-6);
+  }
+
+  .session__who {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    text-align: left;
+  }
+
+  .session__who strong {
+    font-size: 22px;
+    letter-spacing: -0.02em;
+  }
+
+  .session__who span {
+    font-size: 17px;
+  }
+
+  .session__clock {
+    padding-top: 8px;
   }
 
   .session__clock-label {

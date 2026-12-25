@@ -40,6 +40,8 @@
 .movement__figure[data-cropped] {
   mask-image: linear-gradient(#000 80%, rgba(0, 0, 0, 0.55) 90%, transparent), linear-gradient(to right, transparent, #000 var(--cut-left, 0px), #000 calc(100% - var(--cut-right, 0px)), transparent);
   mask-composite: intersect;
+  /* A height between pixels draws one row past the mask, seen as a hairline under the figure. */
+  clip-path: inset(0 0 2px);
 }
 
 .movement__figure[data-cut='left'] {

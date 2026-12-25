@@ -502,6 +502,15 @@ def build(parts, marks, flow):
     return m, normal, data
 
 
+def tuck_arms(m):
+    """Her upper arms 2 mm closer to the ribs and the top of each armpit closed, so no light shows through. Done on the
+    finished mesh, so that its triangles, seams and textures stay as they are."""
+    x, z = m["V"][:, 0], m["V"][:, 2]
+    arm = m["limb"][:, 0] - m["limb"][:, 1]
+    pit = smoothstep(0.70, 0.84, np.abs(arm)) * (1 - smoothstep(0.122, 0.142, np.abs(x))) * np.exp(-(((z - 1.203) / 0.026) ** 2))
+    x -= arm * np.interp(z, [0.84, 1.16], [0, 0.002]) + np.sign(x) * 0.0028 * pit
+
+
 def save_png(rgb, path):
     """8-bit PNG of the values as they are (no colour management), row 0 at the bottom as in UV space."""
     h, w, _ = rgb.shape

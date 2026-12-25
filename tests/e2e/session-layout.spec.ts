@@ -2,11 +2,11 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { DAY_SEVEN, IDS, freshDemo, signInAs } from './helpers'
 
 const SIZES = [
-  { name: 'small phone', width: 320, height: 568, oneScreen: false },
-  { name: 'phone in a browser', width: 390, height: 664, oneScreen: true },
-  { name: 'large phone', width: 430, height: 932, oneScreen: true },
-  { name: 'tablet upright', width: 820, height: 1180, oneScreen: true },
-  { name: 'tablet on its side', width: 1180, height: 820, oneScreen: true },
+  { name: 'small phone', width: 320, height: 568, oneScreen: false, body: 240 },
+  { name: 'phone in a browser', width: 390, height: 664, oneScreen: true, body: 240 },
+  { name: 'large phone', width: 430, height: 932, oneScreen: true, body: 240 },
+  { name: 'tablet upright', width: 820, height: 1180, oneScreen: true, body: 480 },
+  { name: 'tablet on its side', width: 1180, height: 820, oneScreen: true, body: 480 },
 ] as const
 
 type Box = { x: number; y: number; width: number; height: number }
@@ -58,7 +58,7 @@ for (const size of SIZES) {
         ])
         // The body is drawn into the figure; a figure taller than its frame is a body cut off at the knees.
         expect(figureBox.y + figureBox.height, `${visit}: the body is cut off by its frame`).toBeLessThanOrEqual(stageBox.y + stageBox.height + 1)
-        expect(figureBox.height, `${visit}: the body is too small to read`).toBeGreaterThanOrEqual(240)
+        expect(figureBox.height, `${visit}: the body is too small to read`).toBeGreaterThanOrEqual(size.body)
         expect(overlap(labelBox, dotBox), `${visit}: the label covers its own pain point`).toBe(0)
         const letters = await Promise.all((await figure.locator('.body-stage__sides span').all()).map(boxOf))
         for (const letter of letters) {

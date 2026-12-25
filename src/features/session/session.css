@@ -410,14 +410,14 @@
   font-size: 15px;
 }
 
-/* An upright tablet has the height for the body and the notes on one screen. */
+/* An upright tablet: the body takes the height, and the first lines of the notes show under the controls. */
 @media (min-width: 700px) and (max-aspect-ratio: 5/4) {
   .session__screen {
-    min-height: calc(100dvh - 340px);
+    min-height: calc(100dvh - 30px - var(--safe-top) - 104px - var(--safe-bottom));
   }
 
   .session__time {
-    --most: 150px;
+    --most: 140px;
   }
 
   .session__notes {

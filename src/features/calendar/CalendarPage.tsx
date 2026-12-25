@@ -1,7 +1,6 @@
 import { Check, CheckCheck, ChevronLeft, ChevronRight, CirclePlay, Clock3, Plus, TimerOff, UserCheck, type LucideIcon } from 'lucide-react'
-import { useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
-import { Badge } from '@/components/design-system/Badge'
 import { Button } from '@/components/design-system/Button'
 import { Modal } from '@/components/design-system/Modal'
 import { PageHeader } from '@/components/design-system/PageHeader'
@@ -11,27 +10,14 @@ import { timerLeftRunning } from '@/data/demo/selectors'
 import { useDemoStore } from '@/data/demo/store'
 import { appointmentsForTherapist, getDemoTherapist } from '@/data/demo/team'
 import { useAuth } from '@/features/auth/auth-context'
-import { addDays, formatDayKey, holdsTime, serviceName, startOfWeek, weekdayOf, zonedParts } from '@/features/visits/slots'
-import { fmtDay, fmtTime, PRACTICE_TIME_ZONE } from '@/lib/formatting/time'
+import { addDays, CLOSING_MINUTES, formatDayKey, holdsTime, OPENING_MINUTES, serviceName, startOfWeek, weekdayOf, zonedParts } from '@/features/visits/slots'
+import { fmtDay, fmtTime, minutesLabel, PRACTICE_TIME_ZONE, unbroken } from '@/lib/formatting/time'
+import { useMediaQuery } from '@/lib/useMediaQuery'
 import { useNow } from '@/lib/useNow'
 import { NewAppointmentSheet } from './NewAppointmentSheet'
 import './calendar.css'
 
-const WIDE_QUERY = '(min-width: 760px)'
-const HOUR_PX = 64
 const tz = PRACTICE_TIME_ZONE
-
-function useWide() {
-  return useSyncExternalStore(
-    (notify) => {
-      const query = window.matchMedia(WIDE_QUERY)
-      query.addEventListener('change', notify)
-      return () => query.removeEventListener('change', notify)
-    },
-    () => window.matchMedia(WIDE_QUERY).matches,
-    () => false,
-  )
-}
 
 type Cue = { label: string; icon: LucideIcon; tone: 'live' | 'done' | 'arrived' | 'pending' | 'confirmed' }
 
@@ -47,6 +33,21 @@ function statusCue(appointment: DemoAppointment, now: number): Cue {
 
 const endOf = (appointment: DemoAppointment) => new Date(appointment.startsAt).getTime() + appointment.durationMinutes * 60_000
 const timeRange = (appointment: DemoAppointment) => `${fmtTime(appointment.startsAt)}–${fmtTime(endOf(appointment))}`
+const visitCount = (count: number) => `${count} ${count === 1 ? 'visit' : 'visits'}`
+
+/** Opening hours, stretched only by a visit booked outside them: looking at night never adds empty hours to the day. */
+function dayHours(visits: readonly DemoAppointment[]) {
+  const starts = visits.map((item) => zonedParts(item.startsAt, tz).minutes)
+  const ends = visits.map((item, index) => (starts[index] ?? 0) + item.durationMinutes)
+  return {
+    first: Math.floor(Math.min(OPENING_MINUTES, ...starts) / 60),
+    last: Math.min(24, Math.ceil(Math.max(CLOSING_MINUTES, ...ends) / 60)),
+  }
+}
+
+/** Where a visit stands in its day, in hours from the first one shown. */
+const placeOf = (appointment: DemoAppointment, first: number) =>
+  ({ '--from': zonedParts(appointment.startsAt, tz).minutes / 60 - first, '--span': appointment.durationMinutes / 60 }) as CSSProperties
 
 export function CalendarPage() {
   const { demoTherapistId } = useAuth()
@@ -54,7 +55,7 @@ export function CalendarPage() {
   const therapists = useDemoStore((state) => state.therapists)
   const clients = useDemoStore((state) => state.clients)
   const appointments = useDemoStore((state) => state.appointments)
-  const wide = useWide()
+  const wide = useMediaQuery('(min-width: 760px)')
   const now = useNow()
   const [weekStart, setWeekStart] = useState(() => startOfWeek(zonedParts(Date.now(), tz).dayKey))
   const [openId, setOpenId] = useState<string | null>(null)
@@ -82,6 +83,9 @@ export function CalendarPage() {
   const clientOf = (appointment: DemoAppointment) => clients.find((client) => client.id === appointment.clientId)
   const open = openId ? appointmentsForTherapist({ appointments }, therapist.id).find((item) => item.id === openId) : undefined
   const weekLabel = `${formatDayKey(weekStart, { day: 'numeric', month: 'short' })} – ${formatDayKey(addDays(weekStart, 6), { day: 'numeric', month: 'short' })}`
+
+  const visits = [...byDay.values()].flat()
+  const hoursBooked = Math.round(visits.reduce((sum, item) => sum + item.durationMinutes, 0) / 60)
 
   const view = { days, byDay, today, now, clientOf, onOpen: setOpenId, workingDays: therapist.workingDays }
 
@@ -117,13 +121,22 @@ export function CalendarPage() {
             This week
           </Button>
         )}
+        <p className="calendar__load">
+          {visits.length ? (
+            <>
+              <strong>{visitCount(visits.length)}</strong>, about {hoursBooked} {hoursBooked === 1 ? 'hour' : 'hours'} at the table
+            </>
+          ) : (
+            'Nothing booked this week'
+          )}
+        </p>
       </div>
 
       <p className="calendar__status" role="status">
         {message}
       </p>
 
-      {wide ? <WeekGrid {...view} /> : <Agenda {...view} />}
+      {wide ? <WeekGrid {...view} /> : <Agenda key={weekStart} {...view} />}
 
       {open ? (
         <AppointmentSheet appointment={open} clientName={clientOf(open)?.displayName ?? 'Client'} today={today} onClose={() => setOpenId(null)} />
@@ -155,24 +168,17 @@ type ViewProps = {
 }
 
 function WeekGrid({ days, byDay, today, now, clientOf, onOpen, workingDays }: ViewProps) {
-  // Opening hours by default, stretched to fit any visit booked outside them.
-  const visits = days.flatMap((key) => byDay.get(key) ?? [])
-  const nowMinutes = zonedParts(now, tz).minutes
-  const nowShown = days.includes(today)
-  const starts = [...visits.map((item) => zonedParts(item.startsAt, tz).minutes), ...(nowShown ? [nowMinutes] : [])]
-  const ends = [...visits.map((item, index) => (starts[index] ?? 0) + item.durationMinutes), ...(nowShown ? [nowMinutes] : [])]
-  const firstHour = Math.max(0, Math.min(8, ...starts.map((minutes) => Math.floor(minutes / 60))))
-  const lastHour = Math.min(24, Math.max(19, ...ends.map((minutes) => Math.ceil(minutes / 60))))
-  const hours = Array.from({ length: lastHour - firstHour }, (_, index) => firstHour + index)
-  const offset = (minutes: number) => ((minutes - firstHour * 60) * HOUR_PX) / 60
+  const { first, last } = dayHours(days.flatMap((key) => byDay.get(key) ?? []))
+  const hours = Array.from({ length: last - first }, (_, index) => first + index)
+  const nowHours = zonedParts(now, tz).minutes / 60 - first
 
   return (
-    <div className="week" style={{ '--hour': `${HOUR_PX}px`, '--hours': hours.length } as CSSProperties}>
+    <div className="week" style={{ '--hours': hours.length } as CSSProperties}>
       <div className="week__gutter" aria-hidden="true">
         <div className="week__corner" />
         <div className="week__hours">
-          {hours.map((hour) => (
-            <span key={hour} style={{ top: offset(hour * 60) }}>
+          {hours.map((hour, index) => (
+            <span key={hour} style={{ '--from': index } as CSSProperties}>
               {String(hour).padStart(2, '0')}:00
             </span>
           ))}
@@ -181,36 +187,38 @@ function WeekGrid({ days, byDay, today, now, clientOf, onOpen, workingDays }: Vi
       {days.map((key) => {
         const list = byDay.get(key) ?? []
         const isToday = key === today
+        const working = workingDays.includes(weekdayOf(key))
         const headingId = `day-${key}`
         return (
           <div key={key} className={`week__col${isToday ? ' is-today' : ''}`} role="group" aria-labelledby={headingId}>
-            <h3 id={headingId} className="week__dayhead">
-              <span className="week__weekday">{formatDayKey(key, { weekday: 'short' })}</span>{' '}
-              <span className="week__date num">{formatDayKey(key, { day: 'numeric' })}</span>{' '}
-              <span className="visually-hidden">{formatDayKey(key, { month: 'long' })} </span>
-              {isToday ? <span className="week__today">Today</span> : null}
-            </h3>
-            <div className={`week__lane${workingDays.includes(weekdayOf(key)) ? '' : ' is-off'}`}>
+            <div className="week__dayhead">
+              <h3 id={headingId}>
+                <span className="week__weekday">{formatDayKey(key, { weekday: 'short' })}</span>{' '}
+                <span className="week__date num">{formatDayKey(key, { day: 'numeric' })}</span>{' '}
+                <span className="visually-hidden">{formatDayKey(key, { month: 'long' })} </span>
+                {isToday ? <span className="week__today">Today</span> : null}
+              </h3>
+              <p>{list.length ? visitCount(list.length) : working ? 'No visits' : 'Day off'}</p>
+            </div>
+            <div className={`week__lane${working ? '' : ' is-off'}`}>
               {list.length ? (
                 <ul className="week__visits">
                   {list.map((appointment) => {
-                    const start = zonedParts(appointment.startsAt, tz).minutes
                     const cue = statusCue(appointment, now)
                     const Icon = cue.icon
                     return (
-                      <li
-                        key={appointment.id}
-                        style={{ top: offset(start), height: Math.max(30, (appointment.durationMinutes * HOUR_PX) / 60) }}
-                      >
+                      <li key={appointment.id} style={placeOf(appointment, first)}>
                         <button
                           type="button"
                           className={`cal-block cal-block--${cue.tone}${endOf(appointment) < now ? ' is-past' : ''}`}
+                          data-room={appointment.durationMinutes >= 75 ? 'tall' : appointment.durationMinutes >= 60 ? 'hour' : undefined}
                           onClick={() => onOpen(appointment.id)}
                         >
                           <span className="cal-block__name">{clientOf(appointment)?.displayName ?? 'Client'}</span>{' '}
                           <span className="cal-block__time num">
-                            <Icon size={13} aria-hidden="true" />
-                            <span>{timeRange(appointment)}</span>
+                            {cue.tone === 'confirmed' ? null : <Icon size={14} aria-hidden="true" />}
+                            {fmtTime(appointment.startsAt)}
+                            <span className="cal-block__until">–{fmtTime(endOf(appointment))}</span>
                           </span>{' '}
                           <span className="cal-block__service">{serviceName(appointment.sessionType)}</span>
                           <span className="visually-hidden">, {cue.label}</span>
@@ -219,11 +227,9 @@ function WeekGrid({ days, byDay, today, now, clientOf, onOpen, workingDays }: Vi
                     )
                   })}
                 </ul>
-              ) : (
-                <span className="visually-hidden">No visits</span>
-              )}
-              {isToday ? (
-                <span className="week__now" style={{ top: offset(nowMinutes) }} aria-hidden="true" />
+              ) : null}
+              {isToday && nowHours >= 0 && nowHours <= hours.length ? (
+                <span className="week__now" style={{ '--from': nowHours } as CSSProperties} aria-hidden="true" />
               ) : null}
             </div>
           </div>
@@ -233,20 +239,77 @@ function WeekGrid({ days, byDay, today, now, clientOf, onOpen, workingDays }: Vi
   )
 }
 
-function Agenda({ days, byDay, today, now, clientOf, onOpen, workingDays }: ViewProps) {
+/** A phone's calendar: the whole week as one small picture, then its days as a list. */
+function Agenda(view: ViewProps) {
+  const { days, byDay, today } = view
+  const { first, last } = dayHours(days.flatMap((key) => byDay.get(key) ?? []))
+  // Days already behind the therapist fold away, so the list starts with today.
+  const gone = days.includes(today) ? days.filter((key) => key < today) : []
+  const goneVisits = gone.reduce((sum, key) => sum + (byDay.get(key)?.length ?? 0), 0)
+
+  const goTo = (key: string) => {
+    const heading = document.getElementById(`agenda-${key}`)
+    const folded = heading?.closest('details')
+    if (folded) folded.open = true
+    heading?.scrollIntoView({ block: 'start' })
+    heading?.focus({ preventScroll: true })
+  }
+
+  return (
+    <div className="calendar__phone">
+      <div className="strip card" role="group" aria-label="The week at a glance">
+        {days.map((key) => {
+          const list = byDay.get(key) ?? []
+          const working = view.workingDays.includes(weekdayOf(key))
+          return (
+            <button
+              key={key}
+              type="button"
+              className={`strip__day${key === today ? ' is-today' : ''}`}
+              aria-label={`${formatDayKey(key, { weekday: 'long', day: 'numeric', month: 'long' })}, ${list.length ? visitCount(list.length) : working ? 'no visits' : 'day off'}. Go to this day`}
+              onClick={() => goTo(key)}
+            >
+              <span>{formatDayKey(key, { weekday: 'short' })}</span>
+              <strong className="num">{formatDayKey(key, { day: 'numeric' })}</strong>
+              <span className={`strip__lane${working ? '' : ' is-off'}`} style={{ '--hours': last - first } as CSSProperties}>
+                {list.map((appointment) => (
+                  <i
+                    key={appointment.id}
+                    className={`cal-block--${statusCue(appointment, view.now).tone}${endOf(appointment) < view.now ? ' is-past' : ''}`}
+                    style={placeOf(appointment, first)}
+                  />
+                ))}
+              </span>
+              <span className="strip__count num">{list.length || (working ? '0' : 'Off')}</span>
+            </button>
+          )
+        })}
+      </div>
+      {gone.length ? (
+        <details className="agenda__gone">
+          <summary>Earlier this week, {visitCount(goneVisits)}</summary>
+          <AgendaDays {...view} days={gone} />
+        </details>
+      ) : null}
+      <AgendaDays {...view} days={days.filter((key) => !gone.includes(key))} />
+    </div>
+  )
+}
+
+function AgendaDays({ days, byDay, today, now, clientOf, onOpen, workingDays }: ViewProps) {
   return (
     <ol className="agenda">
       {days.map((key) => {
         const list = byDay.get(key) ?? []
-        const isToday = key === today
         return (
-          <li key={key} className={`agenda__day${isToday ? ' is-today' : ''}`}>
-            <h3 className="agenda__date">
+          <li key={key} className="agenda__day">
+            <h3 id={`agenda-${key}`} tabIndex={-1} className="agenda__date">
+              {key === today ? 'Today, ' : ''}
               {formatDayKey(key)}
-              {isToday ? <Badge tone="favourable">Today</Badge> : null}
+              {list.length ? null : <span>{workingDays.includes(weekdayOf(key)) ? 'Nothing booked' : 'Day off'}</span>}
             </h3>
             {list.length ? (
-              <ul className="agenda__list">
+              <ul className="agenda__list card">
                 {list.map((appointment) => {
                   const cue = statusCue(appointment, now)
                   const Icon = cue.icon
@@ -254,29 +317,27 @@ function Agenda({ days, byDay, today, now, clientOf, onOpen, workingDays }: View
                     <li key={appointment.id}>
                       <button
                         type="button"
-                        className={`agenda-item cal-block--${cue.tone}${endOf(appointment) < now ? ' is-past' : ''}`}
+                        className={`agenda-item agenda-item--${cue.tone}${endOf(appointment) < now ? ' is-past' : ''}`}
                         onClick={() => onOpen(appointment.id)}
                       >
-                        <span className="agenda-item__time num">
-                          {fmtTime(appointment.startsAt)}{' '}
-                          <small>{appointment.durationMinutes} min</small>
-                        </span>{' '}
+                        <span className="agenda-item__time num">{fmtTime(appointment.startsAt)}</span>{' '}
                         <span className="agenda-item__body">
                           <strong>{clientOf(appointment)?.displayName ?? 'Client'}</strong>{' '}
-                          <span>{serviceName(appointment.sessionType)}</span>
-                        </span>{' '}
-                        <span className="agenda-item__cue">
-                          <Icon size={15} aria-hidden="true" />
-                          {cue.label}
+                          <span>
+                            {serviceName(appointment.sessionType)}, {unbroken(minutesLabel(appointment.durationMinutes))}
+                          </span>{' '}
+                          {/* Confirmed is what every visit is; only the others need a line of their own. */}
+                          <span className={cue.tone === 'confirmed' ? 'visually-hidden' : 'agenda-item__cue'}>
+                            {cue.tone === 'confirmed' ? null : <Icon size={16} aria-hidden="true" />}
+                            {cue.label}
+                          </span>
                         </span>
                       </button>
                     </li>
                   )
                 })}
               </ul>
-            ) : (
-              <p className="agenda__empty">{workingDays.includes(weekdayOf(key)) ? 'Nothing booked' : 'Day off'}</p>
-            )}
+            ) : null}
           </li>
         )
       })}
@@ -308,14 +369,14 @@ function AppointmentSheet({
       open
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={clientName}
-      description={`${fmtDay(appointment.startsAt)} · ${timeRange(appointment)}`}
+      description={`${fmtDay(appointment.startsAt)}, ${timeRange(appointment)}`}
     >
       <div className="cal-sheet">
         <dl className="cal-sheet__facts">
           <div>
             <dt>Visit</dt>
             <dd>
-              {serviceName(appointment.sessionType)} · <span className="nowrap">{appointment.durationMinutes} min</span>
+              {serviceName(appointment.sessionType)}, {unbroken(minutesLabel(appointment.durationMinutes))}
             </dd>
           </div>
           <div>

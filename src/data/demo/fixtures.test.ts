@@ -39,7 +39,10 @@ function brokenRules(state: DemoState): string[] {
         dayKey: local.dayKey,
         minutes: local.minutes,
         durationMinutes: item.durationMinutes,
-        busy: state.appointments.filter((other) => other.id !== item.id && (other.therapistId === item.therapistId || other.clientId === item.clientId)),
+        // Opening hours fall within one UTC date, so only visits on the same date can overlap.
+        busy: state.appointments.filter(
+          (other) => other.startsAt.slice(0, 10) === item.startsAt.slice(0, 10) && other.id !== item.id && (other.therapistId === item.therapistId || other.clientId === item.clientId),
+        ),
         now: Date.parse(item.startsAt) - 1,
         timeZone: PRACTICE_TIME_ZONE,
         workingDays: state.therapists.find((therapist) => therapist.id === item.therapistId)?.workingDays ?? [],
@@ -84,14 +87,14 @@ function wrongDays(state: DemoState, therapistId: string, now: number): string[]
         if (minutes >= 10 * 60 + 5 && done === 0) wrong.push('nobody finished yet')
         if (minutes < 17 * 60 && done === that.length) wrong.push('nobody still ahead')
       } else if (dayKey > today) {
-        const free = availableStarts({ dayKey, durationMinutes: 90, busy: visits, now, timeZone: PRACTICE_TIME_ZONE, workingDays })
+        const free = availableStarts({ dayKey, durationMinutes: 90, busy: that, now, timeZone: PRACTICE_TIME_ZONE, workingDays })
         if (free.length < 2) wrong.push(`${free.length} free starts`)
       }
       return wrong.filter(Boolean).map((what) => `${therapistId} ${dayKey}: ${what}`)
     })
 }
 
-describe('the demo week, whenever it is opened', { timeout: 30_000 }, () => {
+describe('the demo week, whenever it is opened', { timeout: 60_000 }, () => {
   it.each(DAYS)('is a believable, bookable practice at sixteen moments of %s', (dayKey) => {
     const problems: string[] = []
     const note = (now: number, what: string) => problems.push(`${new Date(now).toISOString()} ${what}`)

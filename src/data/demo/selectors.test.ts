@@ -75,10 +75,30 @@ describe('clientSummary', () => {
     expect((lastRecordedAt ?? '') >= latest).toBe(true)
   })
 
+  it('hands the charts the very scores its trend was read from', () => {
+    for (const { id } of state.clients) {
+      const { trend, series } = summary(id)
+      expect(series.length).toBe(trend?.count ?? 0)
+      expect(series[0]?.value).toBe(trend?.first.value)
+      expect(series.at(-1)?.value).toBe(trend?.latest.value)
+    }
+  })
+
+  it('compares the last visit with what was recorded after it, and with nothing else', () => {
+    // The reason to look at Lena first is that same comparison, so the two can never disagree.
+    const { attention, sinceVisit } = summary(lena)
+    expect(attention).toMatchObject({ kind: 'higher_since_visit', from: sinceVisit?.first.value, to: sinceVisit?.latest.value })
+    expect(sinceVisit?.polarity).toBe('worse')
+    expect(summary(jonas)).toMatchObject({ lastVisit: null, sinceVisit: null, series: [] })
+    const quiet = { ...state, observations: state.observations.filter((item) => item.clientId !== lena || item.source === 'arrival') }
+    expect(summary(lena, quiet)).toMatchObject({ sinceVisit: null })
+    expect(summary(lena, quiet).lastVisit).not.toBeNull()
+  })
+
   it('returns null for someone unknown, and leaves everything recorded out while health details are private', () => {
     expect(clientSummary(state, 'nobody', now)).toBeNull()
     const hidden = { ...state, clients: state.clients.map((client) => (client.id === lena ? { ...client, consents: { ...client.consents, healthData: false } } : client)) }
-    expect(summary(lena, hidden)).toMatchObject({ healthShared: false, area: null, areaLabel: null, trend: null, lastRecordedAt: null, attention: null })
+    expect(summary(lena, hidden)).toMatchObject({ healthShared: false, area: null, areaLabel: null, trend: null, series: [], sinceVisit: null, lastRecordedAt: null, attention: null })
     expect(summary(lena, hidden).nextVisit).not.toBeNull()
   })
 

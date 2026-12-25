@@ -9,6 +9,7 @@ import {
   classifyVisits,
   finishSummary,
   getRegion,
+  latestByArea,
   leftRunning,
   painTrend,
   parseAreaKey,
@@ -174,8 +175,14 @@ export type ClientSummary = {
   readonly areaLabel: string | null
   /** Then and now for `area` over the last `SUMMARY_DAYS`. */
   readonly trend: ThenNow | null
+  /** The scores behind `trend`, oldest first, as the charts take them: milliseconds and a score, no notes. */
+  readonly series: ReadonlyArray<{ readonly at: number; readonly value: number }>
+  /** `area` when the last visit ended against its latest entry since; null when nothing came after that visit. */
+  readonly sinceVisit: ThenNow | null
   readonly lastRecordedAt: string | null
   readonly nextVisit: DemoAppointment | null
+  /** The last completed visit, with any therapist. */
+  readonly lastVisit: DemoAppointment | null
   /** Completed visits, with any therapist. */
   readonly visitCount: number
   readonly attention: AttentionReason | null
@@ -224,23 +231,32 @@ export const mainArea = (state: DemoState, clientId: string, now: number): AreaK
 export function clientSummary(state: DemoState, clientId: string, now: number): ClientSummary | null {
   const client = getClient(state, clientId)
   if (!client) return null
+  const visits = completedVisitRefs(state, clientId)
+  const lastVisit = visits.at(-1)
   const base = {
     client,
     nextVisit: nextAppointment(clientAppointments(state, clientId), now) ?? null,
-    visitCount: completedVisitRefs(state, clientId).length,
+    lastVisit: getAppointment(state, lastVisit?.id) ?? null,
+    visitCount: visits.length,
   }
   if (!healthDataShared(client)) {
-    return { ...base, healthShared: false, area: null, areaLabel: null, trend: null, lastRecordedAt: null, attention: null }
+    return { ...base, healthShared: false, area: null, areaLabel: null, trend: null, series: [], sinceVisit: null, lastRecordedAt: null, attention: null }
   }
   const { observations, confirmations, points, attention, area } = clientStory(state, clientId, now)
   const range = { from: new Date(practiceDayStart(now, -SUMMARY_DAYS)).toISOString() }
-  const trendOf = (key: AreaKey) => painTrend(areaSeries(observations, confirmations, key, range))
+  const seriesOf = (key: AreaKey) => areaSeries(observations, confirmations, key, range)
+  const trendOf = (key: AreaKey) => painTrend(seriesOf(key))
+  const series = area ? seriesOf(area) : []
+  const before = area && lastVisit && latestByArea(observations, confirmations, lastVisit.endedAt).get(area)
+  const after = lastVisit && series.findLast((point) => time(point.observedAt) > time(lastVisit.endedAt))
   return {
     ...base,
     healthShared: true,
     area,
     areaLabel: area && sharedLabel(area, trendOf),
-    trend: area && trendOf(area),
+    trend: painTrend(series),
+    series: series.map((point) => ({ at: time(point.observedAt), value: point.pain })),
+    sinceVisit: before && after ? painTrend([before, after]) : null,
     lastRecordedAt: points.at(-1)?.observedAt ?? null,
     attention,
   }

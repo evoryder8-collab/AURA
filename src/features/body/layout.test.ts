@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clearOfLabels, labelsCollide, layoutLabels, type PlacedLabel } from './layout'
+import { clearOfLabels, easeApart, labelsCollide, layoutLabels, type PlacedLabel, type Point } from './layout'
 
 describe('body label layout', () => {
   const bounds = { width: 800, height: 600, marginX: 60, marginY: 30 }
@@ -121,6 +121,24 @@ describe('body label layout', () => {
   })
 })
 
+describe('score discs', () => {
+  const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
+
+  it('part just enough to stay readable, around the same middle', () => {
+    const [left, right] = easeApart([{ x: 100, y: 50 }, { x: 119, y: 50 }], 28) as [Point, Point]
+    expect(apart(left, right)).toBeCloseTo(28)
+    expect((left.x + right.x) / 2).toBeCloseTo(109.5)
+    expect([left.y, right.y]).toEqual([50, 50])
+  })
+
+  it('stay on their areas when they have room, and part even on one spot', () => {
+    const clear = [{ x: 0, y: 0 }, { x: 40, y: 0 }]
+    expect(easeApart(clear, 28)).toEqual(clear)
+    const [a, b] = easeApart([{ x: 5, y: 5 }, { x: 5, y: 5 }], 28) as [Point, Point]
+    expect(apart(a, b)).toBeCloseTo(28)
+  })
+})
+
 describe('side letters', () => {
   const stage = { width: 398, height: 500 }
   const head = { x: 0, y: -1 }
@@ -149,6 +167,12 @@ describe('side letters', () => {
     const moved = clearOfLabels({ x: 374, y: 30 }, head, [high], stage)
     expect(moved.y).toBeGreaterThan(high.y + high.height / 2)
     expect(moved.y).toBeLessThan(stage.height)
+  })
+
+  it('still gets out when it starts at the very edge of a tiny stage', () => {
+    const wide = { x: 141, y: 49, width: 170, height: 58 }
+    const moved = clearOfLabels({ x: 158, y: 12 }, { x: -1, y: 0 }, [wide], { width: 288, height: 333 })
+    expect(Math.abs(moved.x - wide.x)).toBeGreaterThan(wide.width / 2)
   })
 })
 

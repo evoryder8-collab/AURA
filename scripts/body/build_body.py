@@ -35,6 +35,8 @@ def main():
         body = figure.load(name, LEVEL)
         parts, flow = dress.dress(body, name)
         mesh, normal, data = webmodel.build(parts, body["marks"], flow)
+        if name == "female":
+            webmodel.tuck_arms(mesh)
         out = os.path.join(args.work, name)
         np.savez(out + ".npz", **mesh)
         webmodel.save_png(normal * 0.5 + 0.5, out + "-normal.png")

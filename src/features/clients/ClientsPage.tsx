@@ -5,6 +5,7 @@ import type { ClientSummary, PracticeOverview } from '@/data/demo/selectors'
 import { practiceOverview, practiceWords, SUMMARY_DAYS } from '@/data/demo/selectors'
 import { useDemoStore } from '@/data/demo/store'
 import { useAuth } from '@/features/auth/auth-context'
+import { useMediaQuery } from '@/lib/useMediaQuery'
 import { useNow } from '@/lib/useNow'
 import { ClientRow } from './ClientRow'
 import './clients-list.css'
@@ -16,9 +17,12 @@ export function ClientsPage() {
   const now = useNow(state)
   const [query, setQuery] = useState('')
   const searchId = useId()
+  // On a phone the chart of everyone fills a screen, so whoever needs a look first stands above it.
+  const phone = useMediaQuery('(max-width: 759px)')
 
   const practice = practiceOverview(state, therapistId, now)
   const { clients } = practice
+  const words = practiceWords(practice.counts)
   const needle = query.trim().toLocaleLowerCase()
   const results = needle ? clients.filter(({ client }) => client.displayName.toLocaleLowerCase().includes(needle)) : clients
   const first = results.filter((item) => item.attention)
@@ -57,7 +61,18 @@ export function ClientsPage() {
         {needle ? `${results.length} of ${clients.length} clients match.` : ''}
       </p>
 
-      {needle ? null : <Practice practice={practice} />}
+      {needle || !words.compared ? null : (
+        <section className="card card--hero practice rise" aria-labelledby="practice-title">
+          <div>
+            <h2 id="practice-title" className="practice__answer">
+              <strong>{practice.counts.better}</strong> {words.better}
+            </h2>
+            {words.rest.length ? <p className="practice__rest">{words.rest.join(', ')}</p> : null}
+            {phone ? null : <p className="practice__basis">Pain in each client’s main area, first entry to latest, last {SUMMARY_DAYS} days</p>}
+          </div>
+          {phone ? null : <Everyone practice={practice} />}
+        </section>
+      )}
 
       {clients.length === 0 ? (
         <div className="empty">
@@ -79,6 +94,17 @@ export function ClientsPage() {
               {list(first)}
             </section>
           ) : null}
+          {phone && !needle && words.compared ? (
+            <section className="card practice" aria-labelledby="everyone">
+              <div>
+                <h2 id="everyone" className="title-md">
+                  Everyone, first entry to latest
+                </h2>
+                <p className="practice__basis">Pain in each client’s main area, last {SUMMARY_DAYS} days</p>
+              </div>
+              <Everyone practice={practice} />
+            </section>
+          ) : null}
           {then.length ? (
             <section className="card clients-page__list" aria-labelledby="by-visit">
               <h2 id="by-visit" className="title-md">
@@ -93,8 +119,8 @@ export function ClientsPage() {
   )
 }
 
-/** How the whole practice is doing: every client from their first score to their latest. */
-function Practice({ practice: { clients, counts } }: { practice: PracticeOverview }) {
+/** Every client from their first score to their latest. */
+function Everyone({ practice: { clients, counts } }: { practice: PracticeOverview }) {
   const group = (polarity: 'better' | 'same' | 'worse'): FieldComet[] =>
     clients
       .flatMap(({ client, trend }) =>
@@ -103,21 +129,11 @@ function Practice({ practice: { clients, counts } }: { practice: PracticeOvervie
           : [],
       )
       .sort((a, b) => a.latest - a.first - (b.latest - b.first) || a.latest - b.latest)
-  const { compared, better, rest } = practiceWords(counts)
-  if (!compared) return null
+  const { better, rest } = practiceWords(counts)
   return (
-    <section className="card card--hero practice rise" aria-labelledby="practice-title">
-      <div>
-        <h2 id="practice-title" className="practice__answer">
-          <strong>{counts.better}</strong> {better}
-        </h2>
-        {rest.length ? <p className="practice__rest">{rest.join(', ')}</p> : null}
-        <p className="practice__basis">Pain in each client’s main area, first entry to latest, last {SUMMARY_DAYS} days</p>
-      </div>
-      <CometField
-        label={`${[`${counts.better} ${better}`, ...rest].join(', ')}. Each client’s scores are in the list below.`}
-        groups={[group('better'), group('same'), group('worse')]}
-      />
-    </section>
+    <CometField
+      label={`${[`${counts.better} ${better}`, ...rest].join(', ')}. Each client’s scores are in the lists on this page.`}
+      groups={[group('better'), group('same'), group('worse')]}
+    />
   )
 }

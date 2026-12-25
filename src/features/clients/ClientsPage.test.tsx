@@ -74,6 +74,21 @@ describe('ClientsPage', () => {
     expect(screen.getByRole('img', { name: new RegExp(`^${answer}, ${counts.same} within 1 point, ${counts.higher} higher by 2 or more`) })).toBeInTheDocument()
   })
 
+  it('on a phone puts whoever needs a look first above the chart of everyone', () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) => ({ matches: query === '(max-width: 759px)', addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList,
+    )
+    renderClients()
+    vi.mocked(window.matchMedia).mockRestore()
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
+      expect.stringMatching(/are 2 or more points lower$/),
+      'Look at these first',
+      'Everyone, first entry to latest',
+      'Everyone else, by next visit',
+    ])
+    expect(within(screen.getByRole('region', { name: 'Everyone, first entry to latest' })).getByRole('img', { name: /more points lower/ })).toBeInTheDocument()
+  })
+
   it('says so when a first visit is still to come and nothing is recorded', () => {
     renderClients()
     expect(rowFor(/jonas winterfeld/i)).toHaveTextContent('First visit, nothing recorded yet')

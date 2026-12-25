@@ -8,6 +8,8 @@ export type EntranceIdentity = IdentityCandidate & {
   /** Synthetic demo accounts only: what the credential step accepts. */
   account?: { username: string; email: string }
   portrait?: DemoPortrait
+  /** Offered by name at sign-in: both therapists and the clients with a story. Anyone else signs in by typing theirs. */
+  suggested?: boolean
 }
 
 export const MIN_DEMO_PASSWORD = 8
@@ -40,6 +42,7 @@ export function demoIdentities(
       subtitle: therapist.professionalTitle,
       account: { username: therapist.username, email: therapist.email },
       ...(therapist.portrait ? { portrait: therapist.portrait } : {}),
+      suggested: true,
     }))
   }
   return clients.map((client) => {
@@ -53,6 +56,7 @@ export function demoIdentities(
       dateOfBirth: client.dateOfBirth,
       subtitle: seeing.length ? `Sees ${listNames(seeing)}` : 'Client',
       account: { username: client.username, email: client.email },
+      suggested: client.hasStory,
     }
   })
 }

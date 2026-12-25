@@ -8,7 +8,7 @@ import { CalendarPage } from '@/features/calendar/CalendarPage'
 import { TodayPage } from '@/features/therapist-home/TodayPage'
 import { BookVisitPage } from '@/features/visits/BookVisitPage'
 import { VisitsPage } from '@/features/visits/VisitsPage'
-import { availableStarts, clockTime, startProblem, zonedParts, zonedTimeToUtc } from '@/features/visits/slots'
+import { availableStarts, clockTime, zonedParts, zonedTimeToUtc } from '@/features/visits/slots'
 import { renderAs, seedDemo, TEST_NOW } from '@/features/visits/testing'
 import { PRACTICE_TIME_ZONE, relativeDay } from '@/lib/formatting/time'
 import { announceSave } from '@/test/otherTab'
@@ -31,46 +31,7 @@ afterEach(() => {
 })
 
 describe('calendar audit', () => {
-  it('[any TZ] seeded demo visits follow the practice rules (working day, 09:00-18:00, no overlap) for every launch hour of a week', () => {
-    const problems: string[] = []
-    const badLaunches = new Set<number>()
-    const monday = new Date(2026, 10, 23, 0, 0)
-    for (let hour = 0; hour < 7 * 24; hour += 1) {
-      const launch = new Date(monday.getTime() + hour * 3_600_000)
-      const state = createDemoState(launch)
-      for (const appointment of state.appointments) {
-        const therapist = state.therapists.find((item) => item.id === appointment.therapistId)!
-        const local = zonedParts(appointment.startsAt, PRACTICE_TIME_ZONE)
-        const problem = startProblem({
-          dayKey: local.dayKey,
-          minutes: local.minutes,
-          durationMinutes: appointment.durationMinutes,
-          busy: state.appointments.filter(
-            (other) =>
-              other.id !== appointment.id &&
-              (other.therapistId === appointment.therapistId || other.clientId === appointment.clientId),
-          ),
-          now: Date.parse(appointment.startsAt) - 1,
-          timeZone: PRACTICE_TIME_ZONE,
-          workingDays: therapist.workingDays,
-        })
-        if (problem) {
-          badLaunches.add(hour)
-          problems.push(`launch ${launch.toString().slice(0, 21)} -> ${appointment.id} ${local.dayKey} ${clockTime(local.minutes)} ${problem}`)
-        }
-      }
-    }
-    const upcoming = problems.filter((line) => !/-v\d/.test(line))
-    expect({
-      launchHoursWithProblems: `${badLaunches.size} of 168`,
-      launchHoursWithUpcomingProblems: `${new Set(upcoming.map((line) => line.slice(0, 28))).size} of 168`,
-      upcomingExamples: [upcoming[0], upcoming.find((line) => line.includes('closed')), upcoming.at(-1)],
-    }).toEqual({
-      launchHoursWithProblems: '0 of 168',
-      launchHoursWithUpcomingProblems: '0 of 168',
-      upcomingExamples: [undefined, undefined, undefined],
-    })
-  }, 30_000)
+  // Seeded visits against the practice rules, at every launch time: `src/data/demo/fixtures.test.ts`.
 
   it('[any TZ] a demo record saved 8 days ago still gives the therapist a current day instead of "No upcoming visits"', () => {
     const saved = { version: STATE_VERSION, savedAt: TEST_NOW.getTime(), ...createDemoState(TEST_NOW) }

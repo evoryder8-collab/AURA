@@ -63,6 +63,8 @@ export type DemoClient = {
   email: string
   phone: string
   synthetic: true
+  /** One of the people the demo tells a story about; the others fill the practice with short records. */
+  hasStory: boolean
   intakeStatus: IntakeStatus
   active: boolean
   assignedTherapistIds: string[]

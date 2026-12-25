@@ -1,126 +1,128 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { DEMO_CLIENT_IDS } from '@/data/demo/fixtures'
 import { useDemoStore } from '@/data/demo/store'
 import { demoAuth, renderPage, resetDemoStore } from '@/test/renderWithDemo'
-import { GAP_DAYS } from './model'
+import { GAP_DAYS, type Audience } from './model'
 import { ProgressExplorer } from './ProgressExplorer'
 import { ProgressPage } from './ProgressPage'
 
-const mira = DEMO_CLIENT_IDS.mira
+const { mira, noa, jonas, lena } = DEMO_CLIENT_IDS
 
-const painChart = () => screen.getByRole('group', { name: /pain from 0 to 10/ })
-const painPoints = () => within(painChart()).getAllByRole('button')
-const painRegion = () => screen.getByRole('region', { name: /^How has my .* felt/ })
-const selectedPoint = () => within(painChart()).getByRole('button', { pressed: true })
-const normal = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ')
+const show = (clientId: string, audience: Audience) =>
+  render(
+    <MemoryRouter>
+      <ProgressExplorer clientId={clientId} audience={audience} />
+    </MemoryRouter>,
+  )
+const normal = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim()
+const curve = (area = 'Left shoulder') => screen.getByRole('slider', { name: `${area}, pain from 0 to 10` })
+const read = (area?: string) => normal(curve(area).getAttribute('aria-valuetext'))
+const entry = () => normal(document.querySelector('.journey-entry > div:not(.journey-entry__room)')?.textContent)
+const table = (name: string | RegExp) => within(screen.getByRole('region', { name })).getByRole('table')
+const rowsOf = (name: string | RegExp) => within(table(name)).getAllByRole('row').slice(1)
 
 /** Every left-shoulder observation of Mira's, counted from the store, not from the chart. */
 const shoulderObservations = () =>
   useDemoStore
     .getState()
-    .observations.filter((item) => item.clientId === mira && item.entries.some((entry) => entry.region === 'shoulder' && entry.side === 'left'))
+    .observations.filter((item) => item.clientId === mira && item.entries.some((area) => area.region === 'shoulder' && area.side === 'left'))
 
 describe('ProgressExplorer', () => {
   beforeEach(() => resetDemoStore())
 
-  it('leads with the question and answers it from the plotted series', () => {
-    render(<ProgressExplorer clientId={mira} audience="client" />)
-    expect(screen.getByRole('heading', { level: 1, name: 'How has my left shoulder felt over the last 6 visits?' })).toBeInTheDocument()
-    const answer = normal(within(painRegion()).getByText(/^Your left shoulder was/).textContent)
-    expect(answer).toMatch(/^Your left shoulder was 6\/10 at your last visit on .+ and 5\/10 on .+ in your next.day follow.up\.$/)
-    // The answer's latest figure is the latest point on the chart.
-    expect(painPoints().at(-1)).toHaveAccessibleName(/5 out of 10, Next-day follow-up/)
+  it('opens with the answer, read from the series the curve draws', () => {
+    show(mira, 'client')
+    expect(screen.getByRole('heading', { level: 1, name: 'Left shoulder, about the same at 5' })).toBeInTheDocument()
+    expect(read()).toMatch(/^5 out of 10/)
+    // The figure stands on the same score.
+    expect(screen.getByRole('figure', { name: /^Body figure from the front\. Left shoulder: 5 out of 10/ })).toBeInTheDocument()
   })
 
-  it('changes the question and the answer when the area or range changes', async () => {
-    const user = userEvent.setup()
-    render(<ProgressExplorer clientId={mira} audience="client" />)
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Body area' }), 'neck:left')
-    expect(screen.getByRole('heading', { level: 1, name: 'How has my left side of neck felt over the last 6 visits?' })).toBeInTheDocument()
-    expect(normal(screen.getByText(/^Your left side of neck was/).textContent)).toMatch(/^Your left side of neck was 3\/10 at your visit on /)
-    expect(painPoints()).toHaveLength(3)
+  it('turns the figure to the side where the area is', () => {
+    show(noa, 'client')
+    expect(screen.getByRole('figure', { name: /^Body figure from the back\. Lower back: 2 out of 10/ })).toBeInTheDocument()
+  })
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Time range' }), 'days30')
-    expect(screen.getByRole('heading', { level: 1, name: 'How has my left side of neck felt over the last 30 days?' })).toBeInTheDocument()
-    expect(normal(screen.getByText(/entries over the last 30 days/).textContent)).toBe('2 entries over the last 30 days, between 2/10 and 3/10.')
-    expect(painPoints()).toHaveLength(2)
+  it('changes the answer, the curve and the figure with the area and the range', async () => {
+    const user = userEvent.setup()
+    show(mira, 'client')
+    await user.click(screen.getByRole('button', { name: 'Left side of neck, latest 3 out of 10' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Left side of neck, about the same at 3' })).toBeInTheDocument()
+    expect(curve('Left side of neck')).toHaveAttribute('aria-valuemax', '3')
+    expect(screen.getByRole('figure', { name: /Left side of neck: 3 out of 10/ })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '30 days' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Left side of neck, about the same, 2 then and 3 now' })).toBeInTheDocument()
+    expect(curve('Left side of neck')).toHaveAttribute('aria-valuemax', '2')
+    expect(rowsOf('Left side of neck, pain out of 10')).toHaveLength(2)
   })
 
   it('never adds a point for a confirmation, and shows the confirmation on the original entry', async () => {
     const user = userEvent.setup()
-    render(<ProgressExplorer clientId={mira} audience="client" />)
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Time range' }), 'all')
+    show(mira, 'client')
+    const count = shoulderObservations().length
     expect(useDemoStore.getState().confirmations.some((item) => item.clientId === mira)).toBe(true)
-    expect(painPoints()).toHaveLength(shoulderObservations().length)
+    expect(curve()).toHaveAttribute('aria-valuemax', String(count))
+    const rows = rowsOf('Left shoulder, pain out of 10')
+    expect(rows).toHaveLength(count)
 
-    const confirmed = within(painChart()).getByRole('button', { name: /confirmed at arrival/ })
-    await user.click(confirmed)
-    const detail = screen.getByRole('region', { name: 'Selected entry' })
-    expect(within(detail).getByText(/Confirmed as still accurate when you arrived/)).toBeInTheDocument()
-    expect(within(detail).getByText('Logged at home')).toBeInTheDocument()
-  })
-
-  it('draws a stretch without entries as "No entries" and says when entries stopped', () => {
-    render(<ProgressExplorer clientId={mira} audience="client" />)
-    expect(within(painChart()).getAllByText('No entries').length).toBeGreaterThan(0)
-    expect(within(painRegion()).getByText(/^No entries since /)).toBeInTheDocument()
-    expect(within(painRegion()).getByText(new RegExp(`No entries for more than ${GAP_DAYS}`))).toBeInTheDocument()
-  })
-
-  it('shows date, score, source, who recorded it and the note for a selected point', async () => {
-    const user = userEvent.setup()
-    render(<ProgressExplorer clientId={mira} audience="client" />)
-    await user.click(within(painChart()).getAllByRole('button', { name: /Next-day follow-up, with a note/ }).at(-1) as HTMLElement)
-    const detail = screen.getByRole('region', { name: 'Selected entry' })
-    expect(within(detail).getByLabelText('5 out of 10')).toBeInTheDocument()
-    expect(within(detail).getByText('Next-day follow-up')).toBeInTheDocument()
-    expect(within(detail).getByText(/The day after your visit with Pratana/)).toBeInTheDocument()
-    expect(within(detail).getByText('You')).toBeInTheDocument()
-    expect(within(detail).getByText('“Looser for an evening, then back to the same.”')).toBeInTheDocument()
-    expect(within(detail).getByText('Your note')).toBeInTheDocument()
-  })
-
-  it('moves between points with the keyboard', async () => {
-    const user = userEvent.setup()
-    render(<ProgressExplorer clientId={mira} audience="client" />)
-    const points = painPoints()
-    const last = points.at(-1) as HTMLElement
-    expect(last).toHaveAttribute('tabindex', '0')
-    expect(points.filter((point) => point.getAttribute('tabindex') === '0')).toHaveLength(1)
-
-    last.focus()
-    await user.keyboard('{ArrowLeft}')
-    expect(selectedPoint()).toBe(points.at(-2))
-    expect(selectedPoint()).toHaveFocus()
-    expect(within(screen.getByRole('region', { name: 'Selected entry' })).getByText('Arrival check')).toBeInTheDocument()
-
+    const confirmed = rows.findIndex((row) => within(row).getAllByRole('cell').at(-1)?.textContent !== 'No')
+    curve().focus()
     await user.keyboard('{Home}')
-    expect(selectedPoint()).toBe(painPoints()[0])
-    await user.keyboard('{End}')
-    expect(selectedPoint()).toBe(painPoints().at(-1))
-
-    await user.click(screen.getByRole('button', { name: 'Previous entry' }))
-    expect(selectedPoint()).toBe(painPoints().at(-2))
+    for (let step = 0; step < confirmed; step += 1) await user.keyboard('{ArrowRight}')
+    expect(entry()).toMatch(/You logged this at home.*Confirmed as still accurate on/)
   })
 
-  it('offers a table with exactly the data the chart draws', async () => {
+  it('leaves a stretch without entries open and states the rule it follows', () => {
+    show(mira, 'client')
+    expect(document.querySelector('.journey__gap')).toHaveTextContent('No entries')
+    const about = document.getElementById(curve().getAttribute('aria-describedby') ?? '')
+    expect(about).toHaveTextContent(/No entries between/)
+    expect(normal(screen.getByText(/passed without an entry/).textContent)).toContain(`more than ${GAP_DAYS} days`)
+  })
+
+  it('tells who recorded the entry, when, and their note', () => {
+    show(mira, 'client')
+    expect(entry()).toMatch(/^Latest entry, .+ You replied the day after seeing Pratana“Looser for an evening, then back to the same\.”$/)
+  })
+
+  it('reads the entries with the keyboard, the line and the figure following, and comes back to the latest', async () => {
     const user = userEvent.setup()
-    render(<ProgressExplorer clientId={mira} audience="client" />)
-    const toggle = within(painRegion()).getByRole('button', { name: 'Show as table' })
-    await user.click(toggle)
-    expect(toggle).toHaveAttribute('aria-pressed', 'true')
-    const table = within(painRegion()).getByRole('table')
-    const rows = within(table).getAllByRole('row').slice(1)
-    const points = painPoints()
-    expect(rows).toHaveLength(points.length)
-    rows.forEach((row, index) => {
-      const score = within(row).getAllByRole('cell')[0]?.textContent
-      const label = points[index]?.getAttribute('aria-label') ?? ''
-      expect(label).toContain(`${score?.replace('/10', '')} out of 10`)
-      expect(normal(label)).toContain(normal(within(row).getByRole('rowheader').textContent))
-    })
+    show(mira, 'client')
+    const rest = entry()
+    curve().focus()
+    await user.keyboard('{ArrowLeft}')
+    const score = /^(\d+) out of 10/.exec(read())?.[1]
+    expect(score).toBeDefined()
+    expect(entry()).not.toBe(rest)
+    expect(screen.getByRole('figure', { name: new RegExp(`Left shoulder: ${score} out of 10`) })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(entry()).toBe(rest)
+  })
+
+  it('holds one table with exactly the data the curve draws', async () => {
+    const user = userEvent.setup()
+    show(mira, 'client')
+    curve().focus()
+    await user.keyboard('{Home}')
+    for (const row of rowsOf('Left shoulder, pain out of 10')) {
+      const score = within(row).getAllByRole('cell')[0]?.textContent?.replace('/10', '')
+      expect(read()).toMatch(new RegExp(`^${score} out of 10`))
+      const [day] = entry().split(' You ')
+      const [, date] = /^(?:Latest entry, .*? )?(?:\w{3} )?(\d+ \w{3})/.exec(day ?? '') ?? []
+      expect(normal(within(row).getByRole('rowheader').textContent)).toContain(date)
+      await user.keyboard('{ArrowRight}')
+    }
+  })
+
+  it('has a table for every other chart too', () => {
+    show(mira, 'client')
+    for (const name of ['The day after each visit', /^“Turn to look behind the car.*ease out of 10$/, /^Turning your head to the left, goniometer/, /^Left shoulder, stiffness out of 10/]) {
+      expect(rowsOf(name).length).toBeGreaterThan(1)
+    }
   })
 
   it('keeps range of motion groups to one method each', () => {
@@ -128,36 +130,102 @@ describe('ProgressExplorer', () => {
     const sample = rom.find((item) => item.clientId === mira && item.movement === 'neck_rotation')
     if (!sample) throw new Error('fixture has no neck rotation')
     useDemoStore.setState({ rom: [...rom, { ...sample, id: 'rom-estimate', degrees: 70, method: 'visual_estimate' }] })
-    render(<ProgressExplorer clientId={mira} audience="therapist" />)
-    const groups = screen.getAllByRole('region', { name: 'Left neck rotation' })
-    expect(groups).toHaveLength(2)
-    const [goniometer, estimate] = groups as [HTMLElement, HTMLElement]
-    expect(within(goniometer).getAllByText('Goniometer').length).toBeGreaterThan(0)
-    expect(within(goniometer).queryByText('Visual estimate')).not.toBeInTheDocument()
-    expect(within(estimate).getAllByText('Visual estimate').length).toBeGreaterThan(0)
-    expect(within(estimate).queryByText('Goniometer')).not.toBeInTheDocument()
-    expect(within(estimate).getByRole('group', { name: /visual estimate/ }).querySelectorAll('[data-point]')).toHaveLength(1)
+    show(mira, 'therapist')
+    const [goniometer, estimate, ...more] = screen.getAllByRole('region', { name: 'Left neck rotation' }) as [HTMLElement, HTMLElement]
+    expect(more).toHaveLength(0)
+    expect(within(goniometer).getByRole('img')).toHaveAccessibleName(/52 degrees.*goniometer/)
+    expect(within(estimate).getByRole('img')).toHaveAccessibleName(/70 degrees.*visual estimate/)
+    // One estimate is not a change: it gets no "first" beside it.
+    expect(within(estimate).getByRole('img')).not.toHaveAccessibleName(/first/)
+    expect(rowsOf('Left neck rotation, visual estimate')).toHaveLength(1)
   })
 
   it('names movements in everyday words for the client and by their term for the therapist', () => {
-    const client = render(<ProgressExplorer clientId={DEMO_CLIENT_IDS.noa} audience="client" />)
+    const client = show(noa, 'client')
     expect(screen.getByRole('region', { name: 'Bending forward' })).toBeInTheDocument()
     client.unmount()
-    render(<ProgressExplorer clientId={DEMO_CLIENT_IDS.noa} audience="therapist" />)
+    show(noa, 'therapist')
     expect(screen.getByRole('region', { name: 'Forward bend' })).toBeInTheDocument()
   })
 
-  it('labels the Recovery Index as a prototype and shows the engine’s own explanation', () => {
-    render(<ProgressExplorer clientId={mira} audience="therapist" />)
-    const panel = screen.getByRole('region', { name: 'Recovery Index' })
-    expect(within(panel).getByText('Prototype · not clinically validated')).toBeInTheDocument()
-    expect(within(panel).getByText('aura-pattern-engine-v1 · prototype-v1')).toBeInTheDocument()
-    expect(within(panel).getByText(/Prototype pattern thresholds — not clinically validated\./)).toBeInTheDocument()
+  it('uses the client’s name, spelled as a name, for their therapist', () => {
+    show(noa, 'therapist')
+    expect(entry()).toContain('Noa logged this at home')
+    expect(read('Lower back')).toContain('Noa logged this at home')
   })
 
   it('never uses causal or diagnostic wording', () => {
-    const { container } = render(<ProgressExplorer clientId={mira} audience="client" />)
-    expect(container.textContent).not.toMatch(/because of|caused|improved|diagnos|heal/i)
+    for (const [clientId, audience] of [[mira, 'client'], [noa, 'client'], [lena, 'client']] as const) {
+      const { container, unmount } = show(clientId, audience)
+      expect(container.textContent).not.toMatch(/because of|caused|improved|diagnos|heal(?!th)/i)
+      unmount()
+    }
+  })
+})
+
+describe('the overall pattern', () => {
+  beforeEach(() => resetDemoStore())
+
+  it('is labelled as a prototype for the therapist, with the engine’s own explanation one tap away', () => {
+    show(mira, 'therapist')
+    const panel = screen.getByRole('region', { name: /^Overall pattern, / })
+    expect(within(panel).getByText('Prototype, not clinically validated')).toBeInTheDocument()
+    expect(within(panel).getByText('aura-pattern-engine-v1')).toBeInTheDocument()
+    expect(within(panel).getByText('prototype-v1')).toBeInTheDocument()
+    expect(within(panel).getByText(/requires professional judgment/)).toBeInTheDocument()
+    expect(within(panel).getByText('How this is worked out').closest('details')).not.toHaveAttribute('open')
+  })
+
+  it('says that entries after the last visit are not in it', () => {
+    show(lena, 'therapist')
+    // Her pain rose after the last visit, which the index cannot know.
+    expect(normal(screen.getByRole('region', { name: /^Overall pattern, / }).textContent)).toMatch(/Entries after the last visit on \d+ \w+ are not counted/)
+  })
+
+  it.each([mira, noa, lena])('never reaches the client: no index, pattern, confidence, rule or version (%s)', (clientId) => {
+    const { container } = show(clientId, 'client')
+    expect(container.textContent).not.toMatch(/recovery index|overall pattern|prototype|clinically validated|confidence|engine|of 100/i)
+    expect(container.innerHTML).not.toMatch(/index-arc|aura-pattern/)
+  })
+})
+
+describe('the quiet cases', () => {
+  beforeEach(() => resetDemoStore())
+
+  it('offers the client the one thing to do before the first entry, and tells the therapist what will start it', () => {
+    const client = show(jonas, 'client')
+    expect(screen.getByRole('heading', { level: 1, name: 'Nothing recorded yet' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Log how you feel' })).toHaveAttribute('href', '/client/log')
+    client.unmount()
+    show(jonas, 'therapist')
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /Overall pattern/ })).not.toBeInTheDocument()
+  })
+
+  it('keeps figure and words on the same last known score when the range is empty', async () => {
+    const user = userEvent.setup()
+    const old = Date.now() - 32 * 86_400_000
+    useDemoStore.setState((state) => ({ observations: state.observations.filter((item) => item.clientId !== noa || Date.parse(item.observedAt) < old) }))
+    show(noa, 'client')
+    await user.click(screen.getByRole('button', { name: '30 days' }))
+    expect(normal(screen.getByRole('heading', { level: 1 }).textContent)).toBe('Lower back, no entries in the last 30 days')
+    const score = /The last entry was (\d+)\/10/.exec(document.body.textContent ?? '')?.[1]
+    expect(screen.getByRole('figure', { name: new RegExp(`Lower back: ${score} out of 10`) })).toBeInTheDocument()
+    expect(document.querySelector('.body-dot')?.textContent ?? score).toBe(score)
+    expect(screen.queryByRole('slider', { name: /pain from 0 to 10/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Play again' })).not.toBeInTheDocument()
+  })
+
+  it('shows the therapist nothing of what a client keeps private, and the client everything', () => {
+    useDemoStore.setState((state) => ({ clients: state.clients.map((client) => (client.id === mira ? { ...client, consents: { ...client.consents, healthData: false } } : client)) }))
+    const therapist = show(mira, 'therapist')
+    expect(screen.getByRole('heading', { name: 'Mira keeps health details private' })).toBeInTheDocument()
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(therapist.container.textContent).not.toMatch(/shoulder|neck|out of 10|\/10|°/i)
+    therapist.unmount()
+    show(mira, 'client')
+    expect(curve()).toBeInTheDocument()
   })
 })
 
@@ -165,8 +233,8 @@ describe('ProgressPage', () => {
   beforeEach(() => resetDemoStore())
 
   it('shows only the signed-in client’s own data', () => {
-    renderPage(<ProgressPage />, { path: '/client/progress', url: '/client/progress', auth: demoAuth('client', DEMO_CLIENT_IDS.noa) })
-    expect(screen.getByRole('heading', { level: 1, name: /^How has my lower back felt/ })).toBeInTheDocument()
-    expect(screen.queryByText(/shoulder/)).not.toBeInTheDocument()
+    renderPage(<ProgressPage />, { path: '/client/progress', url: '/client/progress', auth: demoAuth('client', noa) })
+    expect(screen.getByRole('heading', { level: 1, name: /^Lower back, down/ })).toBeInTheDocument()
+    expect(screen.queryByText(/shoulder/i)).not.toBeInTheDocument()
   })
 })

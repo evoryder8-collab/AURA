@@ -117,10 +117,9 @@ describe('report and cross-screen audit', () => {
   it('[F2, any TZ] the progress legend names the gap rule the chart draws (GAP_DAYS), not 5 days', () => {
     resetDemoStore(TEST_NOW)
     render(createElement(ProgressExplorer, { clientId: MIRA, audience: 'therapist' }))
-    const legend = screen.getByRole('list', { name: 'Key' })
-    // Mira's shoulder has a 10-day stretch without entries, so the legend shows the gap swatch.
-    const gapItem = within(legend).getByText(/No entries/)
-    expect(gapItem.textContent?.replace(/ /g, ' ')).toContain(`${GAP_DAYS}`)
+    // Mira's shoulder has a 10-day stretch without entries, which the curve leaves open; the rule stands over the tables.
+    expect(document.querySelector('.journey__gap')).toHaveTextContent('No entries')
+    expect(screen.getByText(/passed without an entry, the curve is left open/).textContent?.replace(/ /g, ' ')).toContain(`more than ${GAP_DAYS} days`)
   })
 
   it('[F3, any TZ] the client home six-week trend line breaks across a gap the progress chart breaks', () => {

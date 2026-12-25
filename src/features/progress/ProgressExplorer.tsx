@@ -204,7 +204,7 @@ function NothingYet({ client, audience, Heading }: { client: DemoClient; audienc
           </p>
           {audience === 'client' ? (
             <Link to="/client/log" className="button button--primary button--lg">
-              Log how you feel
+              Log how I feel
             </Link>
           ) : null}
         </div>

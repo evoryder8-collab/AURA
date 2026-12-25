@@ -61,7 +61,8 @@ export function LevelBars({
       </Reading>
       <div ref={ref}>
         <div className="chart__plot levels" {...plot} style={{ height: TOP + tall + 30 }}>
-          {points.length > 1 ? <span className="levels__first" style={{ top: TOP + tall - high(first.value), left: slot / 2, width: slot * (points.length - 1) }} /> : null}
+          {/* It stops short of the latest number, which may stand right on it. */}
+          {points.length > 1 ? <span className="levels__first" style={{ top: TOP + tall - high(first.value), left: slot / 2, width: slot * (points.length - 1) - 16 }} /> : null}
           {points.map((point, position) => {
             const labelled = index === null ? position === 0 || point === last : position === index
             return (

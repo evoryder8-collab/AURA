@@ -18,7 +18,7 @@
     'head figure'
     'bar bar'
     'curve curve';
-  gap: var(--s-4) var(--s-2);
+  gap: var(--s-3) var(--s-2);
   padding: var(--s-5) var(--s-4) var(--s-4);
   overflow: clip;
 }
@@ -26,6 +26,7 @@
 .journey-hero__head {
   grid-area: head;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   justify-items: start;
   gap: var(--s-2);
@@ -59,7 +60,7 @@
   grid-area: figure;
   position: relative;
   min-height: 164px;
-  margin: calc(var(--s-5) * -1) calc(var(--s-4) * -1) calc(var(--s-4) * -1) 0;
+  margin: calc(var(--s-5) * -1) calc(var(--s-4) * -1) calc(var(--s-3) * -1) 0;
   -webkit-mask: var(--soft), linear-gradient(90deg, transparent, #000 24%);
   mask: var(--soft), linear-gradient(90deg, transparent, #000 24%);
   -webkit-mask-composite: source-in;
@@ -157,7 +158,7 @@
 
 .journey-entry {
   display: grid;
-  margin-top: var(--s-3);
+  margin-top: var(--s-2);
   font-size: 16px;
   line-height: 1.4;
   color: var(--text-soft);
@@ -173,6 +174,7 @@
   margin: 2px 0 0;
   color: var(--text);
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
 .journey-entry > div {
@@ -196,6 +198,10 @@
 
 .journey-hero--quiet {
   grid-template-areas: 'head figure';
+}
+
+.journey-hero--quiet .journey-hero__detail {
+  text-wrap: balance;
 }
 
 .journey-hero--quiet .button {
@@ -338,6 +344,7 @@
 .progress .comets__label {
   font-size: 16px;
   line-height: 1.2;
+  text-wrap: balance;
 }
 
 .progress .comets__values {
@@ -601,6 +608,17 @@
     font-size: 0;
   }
 
+  /* Too narrow for words and picture side by side. */
+  .split {
+    grid-template: auto / minmax(0, 1fr);
+  }
+
+  .split > .chart > .chart__reading,
+  .split > .chart > div {
+    grid-area: auto;
+    min-height: 1.35em;
+  }
+
   .pattern {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -654,18 +672,7 @@
     width: 100%;
   }
 
-  .journey-hero__head {
-    padding-right: 150px;
-  }
-
-  .journey-hero--quiet .journey-hero__head {
-    padding: 0;
-  }
-
   .journey-hero__bar > .button {
-    position: absolute;
-    top: var(--s-6);
-    right: var(--s-6);
     padding-inline: 16px;
     font-size: 15px;
   }
@@ -688,10 +695,6 @@
   .journey-hero .segmented button {
     padding-inline: 14px;
     font-size: 15px;
-  }
-
-  .journey-entry strong {
-    display: inline;
   }
 
   .progress__answers {
@@ -880,6 +883,20 @@
 @container progress (min-width: 900px) {
   .journey-hero__answer {
     font-size: 42px;
+  }
+
+  .journey-hero:not(.journey-hero--quiet) .journey-hero__head {
+    padding-right: 150px;
+  }
+
+  .journey-hero__bar > .button {
+    position: absolute;
+    top: var(--s-6);
+    right: var(--s-6);
+  }
+
+  .journey-entry strong {
+    display: inline;
   }
 }
 

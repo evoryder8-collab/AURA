@@ -194,7 +194,7 @@ describe('the overall pattern', () => {
   it('says that entries after the last visit are not in it', () => {
     show(lena, 'therapist')
     // Her pain rose after the last visit, which the index cannot know.
-    expect(normal(screen.getByRole('region', { name: /^Overall pattern, / }).textContent)).toMatch(/Entries after the last visit on \d+ \w+ are not counted/)
+    expect(normal(screen.getByRole('region', { name: /^Overall pattern, .+\sas\sof\s\d+\s\w+$/ }).textContent)).toContain('Entries since the last visit are not counted')
   })
 
   it.each([mira, noa, lena])('never reaches the client: no index, pattern, confidence, rule or version (%s)', (clientId) => {
@@ -210,7 +210,7 @@ describe('the quiet cases', () => {
   it('offers the client the one thing to do before the first entry, and tells the therapist what will start it', () => {
     const client = show(jonas, 'client')
     expect(screen.getByRole('heading', { level: 1, name: 'Nothing recorded yet' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Log how you feel' })).toHaveAttribute('href', '/client/log')
+    expect(screen.getByRole('link', { name: 'Log how I feel' })).toHaveAttribute('href', '/client/log')
     client.unmount()
     show(jonas, 'therapist')
     expect(screen.queryByRole('link')).not.toBeInTheDocument()

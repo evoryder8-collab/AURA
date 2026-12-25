@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { useId, type CSSProperties } from 'react'
+import { useId } from 'react'
 import { fmtDay, fmtShortDate } from '@/lib/formatting/time'
 import { drawnCurve, samplePath } from './curve'
 import { plotSize, useReveal, useWidth } from './motion'
@@ -12,6 +12,8 @@ import './goal.css'
 export type GoalRating = { readonly id: string; readonly at: number; /** 0 to 10, higher is easier. */ readonly value: number }
 
 const TOP = 34
+/** Where a number stands for a step at `y`: over it, and over the line of the goal too where it would be crossed by it. */
+const above = (y: number) => (y > TOP + 14 && y < TOP + 42 ? TOP + 14 : y)
 
 /** The way to a goal: every rating is a step, and the path climbs towards the line where it is easy. */
 export function GoalPath({ label, points, summary, className }: { label: string; points: readonly GoalRating[]; summary?: string | undefined; className?: string }) {
@@ -75,7 +77,7 @@ export function GoalPath({ label, points, summary, className }: { label: string;
             return (
               <span key={step.id} className="chart__column" data-active={position === index || undefined} style={{ left: slot * position, width: slot }}>
                 {labelled ? (
-                  <b className="goal-path__value" style={{ top: step.y } as CSSProperties}>
+                  <b className="goal-path__value" style={{ top: above(step.y) }}>
                     {step.value}
                   </b>
                 ) : null}

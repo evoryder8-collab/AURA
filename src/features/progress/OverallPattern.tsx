@@ -39,16 +39,17 @@ export function OverallPattern({ result, newestEntryAt, Heading }: { result: Res
   }
   if (!first || !last) return null
   const visits = evidence.includedPoints.length
+  const newer = newestEntryAt > Date.parse(last.observedAt)
   // The change is read from the same rounded figures the table prints, so the two always agree.
   const indexChange = visits > 1 ? nb(`${signed(round1(round1(last.recoveryIndex) - round1(first.recoveryIndex)))} points`) : 'Not enough entries'
 
   return (
-    <AnswerCard Heading={Heading} wide className="pattern" title={`Overall pattern, ${lowerFirst(explanation.patternLabel).toLocaleLowerCase()}`} detail={<Badge tone="attention">Prototype, not clinically validated</Badge>}>
+    <AnswerCard Heading={Heading} wide className="pattern" title={`Overall pattern, ${lowerFirst(explanation.patternLabel).toLocaleLowerCase()}${newer ? ` ${nb('as of')} ${longDate(last.observedAt)}` : ''}`} detail={<Badge tone="attention">Prototype, not clinically validated</Badge>}>
       <IndexArc label="Recovery Index, prototype" value={last.recoveryIndex} first={visits > 1 ? first.recoveryIndex : undefined} />
       <div className="pattern__body">
         <p>
           {visits > 1 ? `From ${round1(first.recoveryIndex)} to ${round1(last.recoveryIndex)} over ${plural(visits, 'visit')}.` : 'From one visit so far.'}{' '}
-          {newestEntryAt > Date.parse(last.observedAt) ? `Entries after the last visit on ${longDate(last.observedAt)} are not counted. ` : ''}
+          {newer ? 'Entries since the last visit are not counted. ' : ''}
           A prompt for conversation that requires professional judgment.
         </p>
         <p id={partsId} className="pattern__made">

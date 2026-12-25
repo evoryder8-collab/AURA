@@ -60,6 +60,34 @@ describe('Therapist calendar', () => {
     expect(screen.getAllByRole('group', { name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/ })).toHaveLength(7)
   })
 
+  it('opens the wide week at the working day, whatever the time of the night', () => {
+    useWideScreen()
+    vi.setSystemTime(new Date(2026, 10, 23, 23, 30))
+    show(pratana)
+    expect(screen.getByText('09:00', { selector: '.week__hours span' })).toBeInTheDocument()
+    expect(screen.queryByText('08:00', { selector: '.week__hours span' })).not.toBeInTheDocument()
+    expect(screen.queryByText('18:00', { selector: '.week__hours span' })).not.toBeInTheDocument()
+    expect(document.querySelector('.week__now')).toBeNull()
+  })
+
+  it('shows a phone the load of every day at once, and takes the therapist to the day she taps', async () => {
+    const user = userEvent.setup()
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    // On Wednesday, Monday has gone by: it folds away, and its column opens it again.
+    vi.setSystemTime(new Date(2026, 10, 25, 9, 0))
+    show(pratana)
+    const strip = screen.getByRole('group', { name: 'The week at a glance' })
+    expect(within(strip).getAllByRole('button')).toHaveLength(7)
+    const monday = within(strip).getByRole('button', { name: 'Monday 23 November, 1 visit. Go to this day' })
+    const folded = screen.getByText('Earlier this week, 1 visit').closest('details')
+    expect(folded?.open).toBe(false)
+    await user.click(monday)
+    expect(folded?.open).toBe(true)
+    expect(scroll).toHaveBeenCalled()
+    expect(document.activeElement).toHaveTextContent('Mon 23 Nov')
+  })
+
   it('moves between weeks', async () => {
     const user = userEvent.setup()
     show(pratana)

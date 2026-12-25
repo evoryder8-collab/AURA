@@ -1,16 +1,16 @@
 import { clsx } from 'clsx'
 import type { CSSProperties } from 'react'
 import { fmtDay, fmtShortDate } from '@/lib/formatting/time'
-import { useReveal, useWidth } from './motion'
+import { plotSize, useReveal, useWidth } from './motion'
+import { Reading } from './Reading'
 import { useColumns } from './scrub'
-import { placeLabels, textWidth } from './text'
+import { placeDates, textWidth } from './text'
 import './charts.css'
 import './columns.css'
 
 export type LevelPoint = { readonly id: string; readonly at: number; readonly value: number; readonly who?: string | undefined }
 
-const TALL = 150
-const TOP = 30
+const TOP = 26
 
 /** One measure per visit as columns of light. All start at the first level and settle at their own, so the change is what moves. */
 export function LevelBars({
@@ -19,6 +19,7 @@ export function LevelBars({
   max = 10,
   ends,
   format = (value) => `${value} out of ${max}`,
+  summary,
   className,
 }: {
   label: string
@@ -27,11 +28,14 @@ export function LevelBars({
   /** What the bottom and the top of the scale mean: ["Supple", "Very stiff"]. */
   ends: readonly [string, string]
   format?: (value: number) => string
+  /** What the line above the picture says at rest; touching a column replaces it with that visit. Without it, the latest stands there. */
+  summary?: string | undefined
   className?: string
 }) {
   const { ref, phase } = useReveal<HTMLDivElement>({ duration: 1200 })
   const width = useWidth(ref, 320)
-  const gutter = Math.ceil(Math.max(textWidth(ends[0], 14, 500), textWidth(ends[1], 14, 500))) + 16
+  const { narrow, tall } = plotSize(width)
+  const gutter = narrow ? 0 : Math.ceil(Math.max(textWidth(ends[0], 14, 500), textWidth(ends[1], 14, 500))) + 16
   const room = width - gutter
   const detail = (point: LevelPoint) => `${fmtDay(point.at)}${point.who ? `, with ${point.who}` : ''}`
   const { index, plot } = useColumns({
@@ -48,22 +52,17 @@ export function LevelBars({
   if (!first || !last) return <p className="muted">No measurements yet</p>
   const read = points[index ?? points.length - 1] ?? last
   const slot = room / points.length
-  const high = (value: number) => Math.max(10, (Math.min(max, Math.max(0, value)) / max) * TALL)
-  const dates = placeLabels(
-    [last, first, ...points.slice(1, -1)].map((point) => ({ key: point.id, text: fmtShortDate(point.at), x: slot * (points.indexOf(point) + 0.5) })),
-    room + 8,
-    14,
-    8,
-  )
+  const high = (value: number) => Math.max(10, (Math.min(max, Math.max(0, value)) / max) * tall)
+  const dates = placeDates(points.map((point, position) => ({ key: point.id, text: fmtShortDate(point.at), x: slot * (position + 0.5) })), narrow ? room : room + 8, narrow)
   return (
     <div className={clsx('chart', className)} data-phase={phase}>
-      <p className="chart__reading" aria-hidden="true">
-        <strong>{format(read.value)}</strong>
-        <span>{detail(read)}</span>
-      </p>
+      <Reading summary={summary} active={index !== null} title={format(read.value)}>
+        {detail(read)}
+      </Reading>
       <div ref={ref}>
-        <div className="chart__plot levels" {...plot} style={{ height: TOP + TALL + 30 }}>
-          {points.length > 1 ? <span className="levels__first" style={{ top: TOP + TALL - high(first.value), left: slot / 2, width: slot * (points.length - 1) }} /> : null}
+        <div className="chart__plot levels" {...plot} style={{ height: TOP + tall + 30 }}>
+          {/* It stops short of the latest number, which may stand right on it. */}
+          {points.length > 1 ? <span className="levels__first" style={{ top: TOP + tall - high(first.value), left: slot / 2, width: slot * (points.length - 1) - 16 }} /> : null}
           {points.map((point, position) => {
             const labelled = index === null ? position === 0 || point === last : position === index
             return (
@@ -76,7 +75,7 @@ export function LevelBars({
                   {
                     left: slot * position,
                     width: slot,
-                    height: TOP + TALL,
+                    height: TOP + tall,
                     '--i': position,
                     '--from': `${high(point.value) - high(first.value)}px`,
                     '--bar': `${Math.max(7, Math.min(26, slot * 0.56))}px`,
@@ -99,12 +98,13 @@ export function LevelBars({
               {date.text}
             </span>
           ))}
-          <span className="chart__scale" style={{ top: TOP + 8 }}>
-            {ends[1]}
-          </span>
-          <span className="chart__scale" style={{ top: TOP + TALL - 8 }}>
-            {ends[0]}
-          </span>
+          {narrow
+            ? null
+            : [ends[1], ends[0]].map((end, position) => (
+                <span key={end} className="chart__scale" style={{ top: position === 0 ? TOP + 8 : TOP + tall - 8 }}>
+                  {end}
+                </span>
+              ))}
         </div>
       </div>
     </div>

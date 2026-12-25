@@ -19,16 +19,15 @@ import {
   type GoalScore,
 } from '@/domain/care'
 import { classifyPattern, type PatternObservation } from '@/domain/engine'
+import { layoutJourney } from '@/components/charts/journey-layout'
 import { ClientHomePage } from '@/features/client-home/ClientHomePage'
 import { ClientProfilePage } from '@/features/clients/ClientProfilePage'
 import { ProgressExplorer } from '@/features/progress/ProgressExplorer'
 import {
   DAY_MS,
   GAP_DAYS,
-  findGaps,
+  emptyAnswer,
   inWindow,
-  lineSegments,
-  painAnswer,
   painSeries,
   rangeWindow,
   type TimeWindow,
@@ -63,6 +62,10 @@ function observation(
   }
 }
 
+/** The runs of line the curve on the Progress page really draws for entries at these times. */
+const curveRuns = (times: readonly number[]) =>
+  layoutJourney({ entries: times.map((at) => ({ id: String(at), at, value: 5 })), visits: [], now: NOW, width: 340, height: 272 }).runs
+
 const visit = (id: string, at: number): Visit => ({ id, at, end: at + HOUR, therapistId: 't', therapistName: 'Pratana' })
 
 function useFixedNow() {
@@ -85,19 +88,17 @@ describe('Gaps: chart legend, chart and PDF agree on GAP_DAYS', () => {
 
   it('regression: the pain chart legend promises "5+ days" while gaps are only drawn after GAP_DAYS (8)', () => {
     render(createElement(ProgressExplorer, { clientId: DEMO_CLIENT_IDS.mira, audience: 'client' }))
-    const legend = screen.getByRole('list', { name: 'Key' })
-    const gapKey = normal(within(legend).getByText(/No entries for/).textContent)
-    // A 6-day stretch is not drawn as a gap, so a "5+ days" key is untrue for it.
-    const window: TimeWindow = { from: NOW - 20 * DAY_MS, to: NOW, startsAtFirstEntry: false }
-    expect(findGaps([NOW - 13 * DAY_MS, NOW - 7 * DAY_MS, NOW - HOUR], window)).toEqual([])
-    expect(gapKey).toContain(String(GAP_DAYS))
+    // The rule stands once, over the tables, where every chart's data is.
+    const gapKey = normal(screen.getByText(/passed without an entry, the curve is left open/).textContent)
+    // A 6-day stretch is not drawn as a gap, so a rule of "5+ days" would be untrue for it.
+    expect(curveRuns([NOW - 13 * DAY_MS, NOW - 7 * DAY_MS, NOW - HOUR])).toHaveLength(1)
+    expect(gapKey).toContain(`more than ${GAP_DAYS} days`)
   })
 
   it('regression: two entries 8 days 6 hours apart are a gap on screen but joined by a line in the PDF', () => {
     const first = Date.parse('2026-11-02T09:00:00Z')
     const second = first + 8 * DAY_MS + 6 * HOUR
-    const window: TimeWindow = { from: first, to: second, startsAtFirstEntry: false }
-    const screenRuns = lineSegments([{ at: first }, { at: second }], findGaps([first, second], window)).length
+    const screenRuns = curveRuns([first, second]).length
     const pdf = chartLayout(
       {
         key: 'pain-shoulder:left',
@@ -135,11 +136,11 @@ describe('Gaps: chart legend, chart and PDF agree on GAP_DAYS', () => {
       { from: iso(NOW - 42 * DAY_MS) },
     )
     const times = series.map((point) => Date.parse(point.observedAt))
-    const innerGaps = findGaps(times, { from: times[0] as number, to: times.at(-1) as number, startsAtFirstEntry: false })
+    const runs = curveRuns(times).length
     // The seeded story must contain at least one gap for this to prove anything; its count follows the fixtures.
-    expect(innerGaps.length).toBeGreaterThan(0)
+    expect(runs).toBeGreaterThan(1)
     const d = container.querySelector('.trend__chart path')?.getAttribute('d') ?? ''
-    expect(d.match(/M/g)?.length).toBe(innerGaps.length + 1)
+    expect(d.match(/M/g)?.length).toBe(runs)
   })
 })
 
@@ -148,8 +149,9 @@ describe('Recovery Index panel', () => {
 
   it('regression: "Pain, first to last visit" reads −10 points although pain rose from 5/10 to 6/10 (Mira, therapist)', () => {
     render(createElement(ProgressExplorer, { clientId: DEMO_CLIENT_IDS.mira, audience: 'therapist' }))
-    const panel = screen.getByRole('region', { name: 'Recovery Index' })
-    const rows = within(within(panel).getByRole('table')).getAllByRole('row').slice(1)
+    const panel = screen.getByRole('region', { name: /^Overall pattern, / })
+    const table = screen.getByRole('region', { name: 'Recovery Index at each visit, prototype' })
+    const rows = within(within(table).getByRole('table')).getAllByRole('row').slice(1)
     const painCell = (row: HTMLElement | undefined) => normal(within(row as HTMLElement).getAllByRole('cell')[1]?.textContent)
     expect([painCell(rows[0]), painCell(rows.at(-1))]).toEqual(['5/10', '6/10'])
     expect(fact(panel, 'Pain, first to last visit')).not.toMatch(/^−/)
@@ -157,10 +159,12 @@ describe('Recovery Index panel', () => {
 
   it('regression: with "last 30 days" the summary spans the window but "Index, first to last visit" is still all-time (Mira, therapist)', () => {
     render(createElement(ProgressExplorer, { clientId: DEMO_CLIENT_IDS.mira, audience: 'therapist' }))
-    fireEvent.change(screen.getByRole('combobox', { name: 'Time range' }), { target: { value: 'days30' } })
-    const panel = screen.getByRole('region', { name: 'Recovery Index' })
-    const summary = normal(panel.querySelector('.progress-summary')?.textContent)
-    const [from, to] = [...summary.matchAll(/([\d.]+) of 100/g)].map((match) => Number(match[1]))
+    const allTime = normal(screen.getByText(/^From [\d.]+ to [\d.]+ over/).textContent)
+    fireEvent.click(within(screen.getByRole('group', { name: 'Time range' })).getByRole('button', { name: '30 days' }))
+    const panel = screen.getByRole('region', { name: /^Overall pattern, / })
+    const summary = normal(within(panel).getByText(/^From [\d.]+ to [\d.]+ over/).textContent)
+    expect(summary).not.toBe(allTime)
+    const [from, to] = (/^From ([\d.]+) to ([\d.]+) over/.exec(summary) ?? []).slice(1).map(Number)
     const shown = Number(fact(panel, 'Index, first to last visit').replace('−', '-').replace(/[^\d.+-]/g, ''))
     expect({ summary, shown }).toEqual({ summary, shown: Math.round(((to as number) - (from as number)) * 10) / 10 })
   })
@@ -277,18 +281,10 @@ describe('Arrival confirmations and "latest"', () => {
     const window = rangeWindow('days30', visits, NOW - 40 * DAY_MS, NOW)
     const points = painSeries([entry], confirmations, 'shoulder:left', window, visits)
     const everything = painSeries([entry], confirmations, 'shoulder:left', { from: 0, to: NOW, startsAtFirstEntry: false }, visits)
-    const { answer } = painAnswer({
-      points,
-      area: 'shoulder:left',
-      visits,
-      window,
-      phrase: 'over the last 30 days',
-      audience: 'client',
-      clientName: 'C',
-      now: NOW,
-      earlier: everything.at(-1),
-    })
-    expect(normal(answer)).toMatch(/visit/)
+    // Nothing is plotted for it, so the words must tell it.
+    expect(points).toEqual([])
+    const answer = emptyAnswer({ earlier: everything.at(-1)!, visits, window, audience: 'client', clientName: 'C', now: NOW })
+    expect(normal(answer)).toMatch(/^You confirmed the 6\/10 .* at your visit/)
   })
 })
 
@@ -339,9 +335,8 @@ describe('What holds', () => {
   })
 
   it('holds: empty and single-point series give no line and no crash', () => {
-    const window: TimeWindow = { from: NOW - 3 * DAY_MS, to: NOW, startsAtFirstEntry: false }
-    expect(lineSegments([], findGaps([], window))).toEqual([])
-    expect(lineSegments([{ at: NOW - DAY_MS }], findGaps([NOW - DAY_MS], window))).toEqual([[{ at: NOW - DAY_MS }]])
+    expect(curveRuns([])).toEqual([])
+    expect(curveRuns([NOW - DAY_MS]).map((run) => ({ path: run.path, points: run.points.length }))).toEqual([{ path: '', points: 1 }])
   })
 
   it('holds: the pattern engine gives the same result for the same visits in any input order', () => {

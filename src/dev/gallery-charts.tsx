@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { Card } from '@/components/design-system/Card'
 import {
+  CometField,
   CometTracks,
   DayRibbon,
+  GoalPath,
   IndexArc,
   JourneyCurve,
   LevelBars,
@@ -13,7 +15,7 @@ import {
   Spark,
 } from '@/components/charts'
 import { At, Section } from './gallery-frame'
-import { DAY, GIFT, JOURNEYS, MOVES, NOW, RESPONSES, ROWS, STIFFNESS, STORY } from './gallery-data'
+import { DAY, FIELD, GIFT, GOAL, JOURNEYS, MOVES, NOW, RESPONSES, ROWS, STIFFNESS, STORY } from './gallery-data'
 
 export function Journeys() {
   const [playing, setPlaying] = useState(false)
@@ -82,6 +84,14 @@ export function SmallCharts() {
           <LevelBars label="One measure" points={STIFFNESS.slice(0, 1)} ends={['Supple', 'Very stiff']} />
         </At>
       </Section>
+      <Section id="goal" title="GoalPath">
+        <At id="goal-phone" width={170}>
+          <GoalPath label="Garden for an hour" summary="Up from 2 to 8, where 10 is easy" points={GOAL} />
+        </At>
+        <At id="goal-wide" width={440}>
+          <GoalPath label="Garden for an hour" points={GOAL} />
+        </At>
+      </Section>
       <Section id="spark" title="Spark">
         <At id="spark-all" width={440}>
           {Object.values(JOURNEYS).map(({ title, entries }) => (
@@ -90,7 +100,7 @@ export function SmallCharts() {
               <Spark label={title} points={entries} />
             </div>
           ))}
-          <Spark label="Full width" points={JOURNEYS.down!.entries} style={{ width: '100%', height: 90 }} />
+          <Spark label="With its ends" points={JOURNEYS.down!.entries} ends={['First entry', 'Today']} style={{ width: '100%', height: 150 }} />
         </At>
       </Section>
       <Section id="index" title="IndexArc">
@@ -116,8 +126,19 @@ export function SmallCharts() {
         <At id="day-wide">
           <DayRibbon label="Today" bookings={DAY} now={DAY[1]!.start + 25 * 60_000} onSelect={() => undefined} />
         </At>
+        <At id="day-tall">
+          <DayRibbon label="Today" bookings={DAY.slice(0, 4).map((item, index) => ({ ...item, detail: ['Lower back', 'Left shoulder', 'First visit', 'Neck'][index], pain: [2, 5, undefined, 1][index] }))} now={DAY[1]!.start + 25 * 60_000} onSelect={() => undefined} />
+        </At>
         <At id="day-phone" width={288}>
           <DayRibbon label="Today" bookings={DAY} now={DAY[1]!.start + 25 * 60_000} onSelect={() => undefined} />
+        </At>
+      </Section>
+      <Section id="field" title="CometField">
+        <At id="field-wide">
+          <CometField label="5 lower, 1 about the same, 1 higher" groups={FIELD} />
+        </At>
+        <At id="field-phone" width={288}>
+          <CometField label="5 lower, 1 about the same, 1 higher" groups={FIELD} />
         </At>
       </Section>
       <Section id="gift" title="MinutesGift">

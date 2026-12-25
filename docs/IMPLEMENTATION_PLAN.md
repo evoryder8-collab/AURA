@@ -43,7 +43,7 @@ Exit gate: the synthetic end-to-end flow runs from appointment creation through 
 
 ## Phase 3 — progress and explainability
 
-- [x] Accessible pain, stiffness, ROM, function, response, Recovery Index, and appointment-ribbon views
+- [x] Accessible pain, stiffness, ROM, function, response, and appointment-ribbon views, with the prototype Recovery Index for therapists only
 - [x] Pure `prototype-v1` deterministic pattern engine with evidence, exclusions, versions, and explanations
 - [x] Pattern unit coverage for missing, mixed, improving, flat, worsening, method mismatch, boundaries, and confidence
 - [x] Therapist approval workflow separating draft and client-visible insight text

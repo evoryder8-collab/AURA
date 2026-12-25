@@ -28,6 +28,12 @@ describe('the monotone curve', () => {
     expect(samplePath(drawnCurve(curve([40]), 7))).toBe('')
   })
 
+  it('still meets entries hours apart between others days apart', () => {
+    const points = [{ x: 0, y: 40 }, { x: 60, y: 40 }, { x: 70, y: 90 }, { x: 80, y: 40 }, { x: 140, y: 60 }]
+    const drawn = drawnCurve(points, 12)
+    for (const point of points) expect(Math.abs(along(drawn, 'x', point.x).y - point.y)).toBeLessThan(6)
+  })
+
   it('rounds a drop into a flat run without leaving the recorded range or moving its ends', () => {
     const points = [{ x: 0, y: 10 }, { x: 8, y: 30 }, { x: 60, y: 30 }, { x: 100, y: 80 }]
     const sharp = traceCurve(points, 3)

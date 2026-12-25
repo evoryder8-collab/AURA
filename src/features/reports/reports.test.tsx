@@ -121,6 +121,49 @@ describe('report builder', () => {
     expect(screen.getByRole('img', { name: /back view · taken/i })).toBeInTheDocument()
   })
 
+  it('says what every choice is set to without opening it, the note and the advice word for word', async () => {
+    const user = userEvent.setup()
+    renderAt(`/therapist/clients/${MIRA}/report`, asWassana)
+    const row = (title: string) => screen.getByText(title, { selector: '.report-part__title' }).closest('summary')!
+    const note = useDemoStore.getState().notes.find((item) => item.id === 'note-mira-report-1')!
+    expect(document.querySelectorAll('.report-part details[open]')).toHaveLength(0)
+    expect(row('Areas')).toHaveTextContent(/left shoulder/i)
+    expect(row('Contains')).toHaveTextContent('Photographs are not included.')
+    expect(row('Your note')).toHaveTextContent(note.body)
+
+    const advice = screen.getByRole('textbox', { name: /your recommendation/i })
+    await user.clear(advice)
+    expect(row('Your advice')).toHaveTextContent('Nothing written yet')
+    await user.type(advice, 'Please look at the left shoulder.')
+    expect(row('Your advice')).toHaveTextContent('Please look at the left shoulder.')
+  })
+
+  it('on a phone shows the top of the report and opens the whole of it from one button', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) => ({ matches: query === '(max-width: 999.98px)', addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList,
+    )
+    renderAt(`/therapist/clients/${MIRA}/report`, asWassana)
+    vi.mocked(window.matchMedia).mockRestore()
+    const top = screen.getByRole('article', { name: 'The top of the report' })
+    expect(within(top).getByRole('heading', { name: 'Mira Ellison' })).toBeInTheDocument()
+    expect(within(top).getByText('Period covered')).toBeInTheDocument()
+    expect(within(top).getByRole('region', { name: 'Recommendation' })).toHaveTextContent('discussing the persistent left shoulder pain')
+    expect(within(top).queryByRole('heading', { name: 'Visits' })).not.toBeInTheDocument()
+
+    const open = screen.getByRole('button', { name: 'Read the whole report' })
+    open.focus()
+    await user.keyboard('{Enter}')
+    const whole = within(await screen.findByRole('dialog', { name: 'The whole report' })).getByRole('article', { name: 'Live preview of the report' })
+    for (const part of ['Affected areas', 'Body map', 'Pain over time', 'Visits', 'About this report']) {
+      expect(within(whole).getByRole('heading', { name: part })).toBeInTheDocument()
+    }
+    expect(within(whole).getByRole('region', { name: 'Therapist observation' })).toHaveTextContent(/has continued between visits/)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(open).toHaveFocus()
+  })
+
   it('cannot export before the client agrees', async () => {
     const user = userEvent.setup()
     renderAt(`/therapist/clients/${MIRA}/report`, asWassana)

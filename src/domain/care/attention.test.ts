@@ -69,7 +69,7 @@ describe('who deserves attention first', () => {
       attentionText({ kind: 'quiet_before_visit', days: 12 }),
     ]
     expect(lines).toEqual([
-      'Left shoulder recorded at 6, 3 points higher since the last visit',
+      'Left shoulder recorded at 6, 3 points higher than at the last visit',
       'Felt a little worse the day after the last visit',
       'Left shoulder recorded at 5 or higher at each of the last 6 visits. Consider review.',
       'No entries for 12 days, with a visit coming up',

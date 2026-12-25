@@ -1,3 +1,4 @@
+import type { FieldComet } from '@/components/charts/CometField'
 import type { CometRow } from '@/components/charts/CometTracks'
 import type { DayBooking } from '@/components/charts/DayRibbon'
 import type { GiftPart } from '@/components/charts/MinutesGift'
@@ -60,6 +61,8 @@ export const RESPONSES: ResponseVisit[] = ([1, 2, 0, null, -1, 1, 2, -2, 0, 1, 1
   return { id: `r${index}`, at: day(80 - index * 6), value, word: value === null ? 'No reply' : WORDS[value], who: person.name, portrait: person.portrait }
 })
 
+export const GOAL = [2, 3, 4, 4, 6, 7, 8].map((value, index) => ({ id: `goal-${index}`, at: day(50 - index * 8), value }))
+
 export const STIFFNESS: LevelPoint[] = [7, 7, 6, 6, 4, 3].map((value, index) => ({ id: `s${index}`, at: day(42 - index * 7), value, who: TEAM[index % 2]!.name }))
 
 const at = (hour: number, minute = 0) => Date.parse('2026-12-22T00:00:00Z') + (hour - 1) * 3_600_000 + minute * 60_000
@@ -69,6 +72,18 @@ export const DAY: DayBooking[] = [
   { id: 'c', start: at(13, 30), minutes: 75, name: 'Sage Okafor', state: 'next' },
   { id: 'd', start: at(15), minutes: 60, name: 'Theodora Vandenberghe', state: 'later' },
   { id: 'e', start: at(17), minutes: 45, name: 'Jun Park', state: 'later' },
+]
+
+export const FIELD: FieldComet[][] = [
+  [
+    { id: 'a', name: 'Noa', first: 7, latest: 2 },
+    { id: 'b', name: 'Theo', first: 5, latest: 1 },
+    { id: 'c', name: 'Marek', first: 6, latest: 4 },
+    { id: 'd', name: 'Tilda', first: 5, latest: 3 },
+    { id: 'e', name: 'Kofi', first: 5, latest: 3 },
+  ],
+  [{ id: 'f', name: 'Mira', first: 5, latest: 5 }],
+  [{ id: 'g', name: 'Lena', first: 4, latest: 6 }],
 ]
 
 export const GIFT: GiftPart[] = [

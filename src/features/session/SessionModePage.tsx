@@ -14,30 +14,31 @@ import {
   type SessionPainPoint,
   type TableRotation,
 } from '@/domain/care'
-import { getAppointment, getClient, sessionPointsFor } from '@/data/demo/selectors'
+import { getAppointment, getClient } from '@/data/demo/selectors'
 import { useDemoStore } from '@/data/demo/store'
 import { useAuth } from '@/features/auth/auth-context'
 import { BodyStage, type BodyMarker } from '@/features/body/BodyStage'
 import { anchorFor, anchorVisible, type FigureFace } from '@/features/body/anchors'
-import { fmtDay, fmtTime, minutesLabel, relativeDay, relativeWhen, spanLabel, whenPhrase } from '@/lib/formatting/time'
+import { fmtDay, fmtTime, minutesLabel, relativeDay, spanLabel } from '@/lib/formatting/time'
+import { healthDataShared } from '@/lib/security/demoConsent'
 import { useMediaQuery } from '@/lib/useMediaQuery'
-import { canRunSession } from './sessionAccess'
+import { strongestFace } from '@/features/clients/framing'
+import { serviceName } from '@/features/visits/slots'
+import { canRunSession, visibleSessionPoints } from './sessionAccess'
+import { TableNotes } from './TableNotes'
 import { useWakeLock } from './useWakeLock'
 import './session.css'
 
 const ORIENTATION_KEY = 'aura-table-orientation-v1'
 
-function readOrientation(): TableRotation | null {
+/** The way this device's table stands, as last chosen; head up until then. */
+function readOrientation(): TableRotation {
   try {
     const value = Number(localStorage.getItem(ORIENTATION_KEY))
-    return value === 0 || value === 90 || value === 180 || value === 270 ? value : null
+    return value === 90 || value === 180 || value === 270 ? value : 0
   } catch {
-    return null
+    return 0
   }
-}
-
-function defaultOrientation(): TableRotation {
-  return typeof window !== 'undefined' && window.innerWidth > window.innerHeight ? 270 : 0
 }
 
 /** Re-renders every second, aligned to the wall clock, so the display never drifts. */
@@ -62,8 +63,8 @@ function useNow(active: boolean) {
 }
 
 function markerDetail(point: SessionPainPoint, now: number) {
-  if (point.status === 'unconfirmed') return relativeWhen(point.observedAt, now)
-  if (point.status === 'confirmed') return `${relativeDay(point.observedAt, now)} · confirmed`
+  if (point.status === 'unconfirmed') return `${relativeDay(point.observedAt, now)} at ${fmtTime(point.observedAt)}`
+  if (point.status === 'confirmed') return `${relativeDay(point.observedAt, now)}, confirmed`
   if (point.status === 'new') return 'New today'
   return 'Updated today'
 }
@@ -77,15 +78,15 @@ export function SessionModePage() {
   const client = getClient(state, appointment?.clientId)
   const allowed = canRunSession(appointment, auth.demoTherapistId)
 
-  const [rotation, setRotation] = useState<TableRotation>(() => readOrientation() ?? defaultOrientation())
-  const [face, setFace] = useState<FigureFace>('front')
+  const [rotation, setRotation] = useState<TableRotation>(readOrientation)
+  const [chosenFace, setChosenFace] = useState<FigureFace | null>(null)
   const [confirmFinish, setConfirmFinish] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
   const startedAt = appointment?.session?.startedAt
   const finishedAt = appointment?.session?.finishedAt
   const running = Boolean(startedAt && !finishedAt)
   const now = useNow(true)
-  // A phone held either way: the body's frame is too small for more than one label beside it.
+  // A phone held either way: the body's frame is too small for a label beside it.
   const phone = useMediaQuery('(max-width: 480px), (max-height: 480px)')
   useWakeLock(running)
   // A short phone scrolls this screen; it opens at the top whatever the previous screen's scroll was.
@@ -109,7 +110,8 @@ export function SessionModePage() {
     if (finishedAt && appointment) navigate(`/therapist/session/${appointment.id}/finish`, { replace: true })
   }, [finishedAt, appointment, navigate])
 
-  const points = useMemo(() => (appointment ? sessionPointsFor(state, appointment) : []), [state, appointment])
+  const shared = Boolean(client && healthDataShared(client))
+  const points = useMemo(() => (appointment ? visibleSessionPoints(state, appointment) : []), [state, appointment])
 
   if (!allowed || !client) {
     return (
@@ -122,19 +124,20 @@ export function SessionModePage() {
     )
   }
 
+  // The side with the strongest point faces the therapist until they turn the client over themselves.
+  const face = chosenFace ?? strongestFace(client.figure, points)
   const clock = startedAt ? sessionClock(startedAt, appointment.durationMinutes, now) : null
   const extra = clock?.phase === 'extra'
   const markers: BodyMarker[] = points.map((point) => ({
     area: point.area,
     pain: point.pain,
     label: areaLabel(point.region, point.side),
+    // Not yet confirmed is said in words here and in the note below; the score keeps its one colour.
     detail: markerDetail(point, now),
-    tone: point.status === 'unconfirmed' ? 'muted' : 'default',
   }))
-  // A phone has room for one label beside the body. Several are listed under it, and each point carries its score.
-  const listed = phone && markers.length > 1
+  // A phone has no room for a label beside the body: the areas are listed under it, and each point carries its score.
+  const listed = phone && markers.length > 0
   const unconfirmed = !appointment.arrival
-  const latestReport = points.reduce<string | null>((latest, point) => (latest && latest > point.observedAt ? latest : point.observedAt), null)
   // A device clock behind the recorded start (clock skew, another device) must never break the screen.
   const summarySoFar =
     startedAt && now >= new Date(startedAt).getTime()
@@ -144,93 +147,109 @@ export function SessionModePage() {
   // A timer nobody stopped shows how long it has run ("7 days"), not thousands of extra minutes.
   const display = abandoned && summarySoFar ? spanLabel(summarySoFar.actualMinutes) : (clock?.display ?? `${appointment.durationMinutes}:00`)
 
+  const endsAt = startedAt ? Date.parse(startedAt) + appointment.durationMinutes * 60_000 : 0
+  const booked = appointment.durationMinutes * 60
+
   return (
     <main id="main-content" className={`session${extra ? ' is-extra' : ''}${running ? ' is-running' : ''}`}>
-      <header className="session__bar">
-        <Link to="/therapist/today" className="back-link">
-          <ArrowLeft size={18} aria-hidden="true" /> Today
-        </Link>
-        <p className="session__who">
-          <strong>{client.displayName}</strong>
-          <span>
-            {appointment.sessionType} · booked {minutesLabel(appointment.durationMinutes)}
-          </span>
-        </p>
-      </header>
-
-      <div className="session__clock" aria-live="off">
-        <p className="session__clock-label">
-          {abandoned ? 'Timer left running' : extra ? 'Extra care' : running ? 'Remaining' : `${appointment.durationMinutes}-minute booking`}
-        </p>
-        <p
-          className="session__time num"
-          role="timer"
-          aria-label={abandoned ? `Timer left running for ${display}` : extra ? `Extra care ${display}` : `${display} remaining`}
-        >
-          {display}
-        </p>
-        {running && startedAt ? (
-          <p className="session__clock-meta">
-            {abandoned
-              ? `Started ${fmtDay(startedAt)} at ${fmtTime(startedAt)}`
-              : `Started ${fmtTime(startedAt)} · ends ${fmtTime(new Date(startedAt).getTime() + appointment.durationMinutes * 60_000)}`}
+      <div className="session__screen">
+        <header className="session__bar">
+          <Link to="/therapist/today" className="back-link">
+            <ArrowLeft size={18} aria-hidden="true" /> Today
+          </Link>
+          <p className="session__who">
+            <strong>{client.displayName}</strong>
+            <span>{serviceName(appointment.sessionType)}</span>
           </p>
-        ) : null}
-      </div>
+        </header>
 
-      <section className="session__stage" aria-label="Pain points on the body">
-        <div className="session__figure">
-          <BodyStage
-            figure={client.figure}
-            face={face}
-            rotation={rotation}
-            markers={markers}
-            variant="session"
-            callouts={!listed}
-            label={`${client.preferredName} lying ${face === 'front' ? 'face up' : 'face down'}, head towards the head of the table`}
-          />
-          <HeadOfTable rotation={rotation} />
-        </div>
-        {!markers.length ? <p className="session__none">No areas of discomfort reported for today.</p> : null}
-        {listed ? (
-          // Sighted reading only: the figure's own description already names every point for screen readers.
-          <ul className="session__points" aria-hidden="true">
-            {markers.map((marker) => {
-              const anchor = anchorFor(client.figure, marker.area)
-              const hidden = anchor ? !anchorVisible(anchor, face) : false
-              return (
-                <li
-                  key={marker.area}
-                  className={hidden ? 'is-hidden-side' : undefined}
-                  style={{ '--pain': painRamp(marker.pain) } as CSSProperties}
-                >
-                  <b className="num">{marker.scoreLabel ?? marker.pain}</b>
-                  <span>{marker.label}</span>
-                  {hidden ? <em>{face === 'front' ? 'on the back' : 'on the front'}</em> : null}
-                  {marker.detail ? <small>{marker.detail}</small> : null}
-                </li>
-              )
-            })}
-          </ul>
-        ) : null}
-        {unconfirmed ? (
-          <div className="session__unconfirmed" role="note">
-            <p>
-              <strong>{latestReport ? `Latest report ${whenPhrase(latestReport, now)}` : 'No recent report'}</strong>{' '}
-              <span>Not yet confirmed at arrival.</span>
+        <div className="session__clock" aria-live="off">
+          <p className="session__clock-label">
+            {abandoned ? 'Timer left running' : extra ? 'Extra care' : running ? 'Remaining' : 'Booked'}
+          </p>
+          <p
+            className="session__time num"
+            role="timer"
+            aria-label={abandoned ? `Timer left running for ${display}` : extra ? `Extra care ${display}` : `${display} remaining`}
+            style={{ '--chars': Math.max(5, display.length) } as CSSProperties}
+          >
+            {display}
+          </p>
+          {abandoned ? null : <TimeLeft booked={booked} remaining={clock?.remainingSeconds ?? booked} extra={clock?.extraSeconds ?? 0} />}
+          {running && startedAt ? (
+            <p className="session__clock-meta num">
+              <span>{abandoned ? `Started ${fmtDay(startedAt)} at ${fmtTime(startedAt)}` : `Started ${fmtTime(startedAt)}`}</span>
+              {abandoned ? null : (
+                <span>
+                  {extra ? 'Booked to' : 'Ends'} {fmtTime(endsAt)}
+                </span>
+              )}
             </p>
-            <Link to={`/therapist/arrival/${appointment.id}`}>Begin arrival</Link>
-          </div>
-        ) : null}
-      </section>
+          ) : null}
+        </div>
 
-      <div className="session__controls">
+        <section className="session__stage" aria-label="Pain points on the body">
+          <div className="session__figure">
+            <BodyStage
+              figure={client.figure}
+              face={face}
+              rotation={rotation}
+              markers={markers}
+              variant="session"
+              callouts={!listed}
+              label={`${client.preferredName} lying ${face === 'front' ? 'face up' : 'face down'}, head towards the head of the table`}
+            />
+            <HeadOfTable rotation={rotation} />
+          </div>
+          {!markers.length ? (
+            <p className="session__none">
+              {shared ? 'No areas of discomfort reported for today.' : `${client.preferredName} has not agreed to share health details. Ask in person where to work.`}
+            </p>
+          ) : null}
+          {listed ? (
+            // Sighted reading only: the figure's own description already names every point for screen readers.
+            <ul className="session__points" aria-hidden="true">
+              {markers.map((marker) => {
+                const anchor = anchorFor(client.figure, marker.area)
+                const hidden = anchor ? !anchorVisible(anchor, face) : false
+                return (
+                  <li
+                    key={marker.area}
+                    className={hidden ? 'is-hidden-side' : undefined}
+                    style={{ '--pain': painRamp(marker.pain) } as CSSProperties}
+                  >
+                    <b className="num">{marker.scoreLabel ?? marker.pain}</b>
+                    <span>{marker.label}</span>
+                    {hidden ? <em>{face === 'front' ? 'on the back' : 'on the front'}</em> : null}
+                    {marker.detail ? <small>{marker.detail}</small> : null}
+                  </li>
+                )
+              })}
+            </ul>
+          ) : null}
+          {unconfirmed ? (
+            <div className="session__unconfirmed" role="note">
+              <p>
+                {/* Every point above already says when it was reported. */}
+                {shared && !points.length ? <strong>No recent report</strong> : null}{' '}
+                <span>Not yet confirmed at arrival.</span>
+              </p>
+              <Link to={`/therapist/arrival/${appointment.id}`}>Begin arrival</Link>
+            </div>
+          ) : null}
+        </section>
+
         <div className="session__orient" role="group" aria-label="Table orientation">
           <button type="button" className="session__tool" onClick={() => turnTable(-1)}>
             <RotateCcw size={22} aria-hidden="true" />
             <span>Turn left</span>
           </button>
-          <button type="button" className="session__tool session__tool--flip" onClick={() => setFace((value) => (value === 'front' ? 'back' : 'front'))} aria-label={`${face === 'front' ? 'Face up' : 'Face down'}. Flip to ${face === 'front' ? 'face down' : 'face up'}`}>
+          <button
+            type="button"
+            className="session__tool session__tool--flip"
+            onClick={() => setChosenFace(face === 'front' ? 'back' : 'front')}
+            aria-label={`${face === 'front' ? 'Face up' : 'Face down'}. Flip to ${face === 'front' ? 'face down' : 'face up'}`}
+          >
             <FlipVertical2 size={22} aria-hidden="true" />
             <span>{face === 'front' ? 'Face up' : 'Face down'}</span>
           </button>
@@ -240,41 +259,45 @@ export function SessionModePage() {
           </button>
         </div>
 
-        {!startedAt ? (
-          <Button size="lg" fullWidth icon={<Play size={20} />} onClick={() => state.startSession(appointment.id)}>
-            Start session
-          </Button>
-        ) : (
-          <div className="session__actions">
-            <Button size="lg" fullWidth variant="secondary" icon={<Square size={18} />} onClick={() => setConfirmFinish(true)}>
-              Finish
+        <div className="session__controls">
+          {!startedAt ? (
+            <Button size="lg" fullWidth icon={<Play size={20} />} onClick={() => state.startSession(appointment.id)}>
+              Start session
             </Button>
-            <Button size="lg" variant="ghost" icon={<TimerOff size={18} />} aria-label="Reset timer" onClick={() => setConfirmReset(true)}>
-              Reset
-            </Button>
-          </div>
-        )}
+          ) : (
+            <div className="session__actions">
+              <Button size="lg" fullWidth variant="secondary" icon={<Square size={18} />} onClick={() => setConfirmFinish(true)}>
+                Finish
+              </Button>
+              <Button size="lg" variant="ghost" icon={<TimerOff size={18} />} aria-label="Reset timer" onClick={() => setConfirmReset(true)}>
+                Reset
+              </Button>
+            </div>
+          )}
 
-        {env.demoMode && running ? (
-          <div className="session__testclock" role="group" aria-label="Test clock for the synthetic demo">
-            <span>
-              <TimerReset size={15} aria-hidden="true" /> Demo test clock
-            </span>
-            <button type="button" onClick={() => state.advanceSessionClock(appointment.id, 1)}>
-              +1 min
-            </button>
-            <button type="button" onClick={() => state.advanceSessionClock(appointment.id, 10)}>
-              +10 min
-            </button>
-          </div>
-        ) : null}
+          {env.demoMode && running ? (
+            <div className="session__testclock" role="group" aria-label="Test clock for the synthetic demo">
+              <span>
+                <TimerReset size={16} aria-hidden="true" /> Demo test clock
+              </span>
+              <button type="button" onClick={() => state.advanceSessionClock(appointment.id, 1)}>
+                +1 min
+              </button>
+              <button type="button" onClick={() => state.advanceSessionClock(appointment.id, 10)}>
+                +10 min
+              </button>
+            </div>
+          ) : null}
+        </div>
       </div>
+
+      <TableNotes appointment={appointment} points={points} state={state} now={now} />
 
       <Modal
         open={confirmFinish}
         onOpenChange={setConfirmFinish}
         title="Finish this session?"
-        description={summarySoFar ? `Booked ${minutesLabel(summarySoFar.bookedMinutes)} · ${spanLabel(summarySoFar.actualMinutes)} so far` : undefined}
+        description={summarySoFar ? `Booked ${minutesLabel(summarySoFar.bookedMinutes)}, ${spanLabel(summarySoFar.actualMinutes)} so far` : undefined}
       >
         <div className="stack">
           {abandoned ? (
@@ -327,6 +350,15 @@ export function SessionModePage() {
         </div>
       </Modal>
     </main>
+  )
+}
+
+/** The time as a shape: the light shrinks with what is left, and grows in gold past the booking once extra care begins. */
+function TimeLeft({ booked, remaining, extra }: { booked: number; remaining: number; extra: number }) {
+  return (
+    <span className="session__left" style={{ '--left': remaining / booked, '--extra': extra / (booked + extra) } as CSSProperties} aria-hidden="true">
+      <i />
+    </span>
   )
 }
 

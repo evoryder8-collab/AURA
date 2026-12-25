@@ -47,14 +47,16 @@ describe('then and now', () => {
     expect(trend).toMatchObject({ first: { value: 47, degrees: 28 }, latest: { value: 92, degrees: 55 }, polarity: 'better' })
     expect([changePhrase(trend!), changeAmount(trend!)]).toEqual(['Up from 28° to 55°', '27° further'])
     expect(changeAmount(movementTrend([bend(0, 55), bend(30, 40)])!)).toBe('15° less')
+    expect(changeAmount(movementTrend([bend(0, 55), bend(30, 52)])!)).toBe('About the same')
   })
 })
 
 describe('honest wording', () => {
-  it('says how far a score moved, and calls a point of difference about the same', () => {
+  it('says how far a score moved: one point is said as one point, and is not called a change', () => {
     const cases = [series('pain', 7, 2), series('pain', 3, 6), series('pain', 5, 6), series('pain', 5)]
     expect(cases.map(changePhrase)).toEqual(['Down from 7 to 2', 'Up from 3 to 6', 'About the same', 'Recorded once'])
-    expect(cases.map(changeAmount)).toEqual(['5 points lower', '3 points higher', 'About the same', 'Recorded once'])
+    expect(cases.map(changeAmount)).toEqual(['5 points lower', '3 points higher', '1 point higher', 'Recorded once'])
+    expect(changeAmount(series('pain', 5, 7, 5))).toBe('About the same')
   })
 
   it('speaks to the client and to the therapist', () => {

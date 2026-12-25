@@ -12,7 +12,7 @@ export function ResetDemoData() {
 
   return (
     <div className="stack">
-      <p className="small muted">
+      <p className="settings-note">
         Everything in this demo is fictional and kept only in this browser. Resetting brings back
         the starting visits, logs, consent choices and reports, and removes photos you saved. The
         activity log of session timer resets is kept.
@@ -26,7 +26,7 @@ export function ResetDemoData() {
           Reset demo data
         </Button>
       </div>
-      <p role="status" className="small" aria-live="polite">
+      <p role="status" className="settings-done" aria-live="polite">
         {done ? 'Demo data reset to its starting state.' : ''}
       </p>
       <Modal

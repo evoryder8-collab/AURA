@@ -33,6 +33,29 @@
   color: var(--text-dim);
 }
 
+/* One quiet line that changes in place. */
+.chart__reading--line {
+  display: block;
+  min-height: 1.35em;
+  margin-bottom: var(--s-3);
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--text-soft);
+}
+
+.chart__reading--line :is(strong, span) {
+  font-size: inherit;
+  letter-spacing: inherit;
+}
+
+.chart__reading--line strong {
+  color: var(--text);
+}
+
+.chart__reading--line span {
+  color: inherit;
+}
+
 .chart__plot {
   position: relative;
   border-radius: 18px;

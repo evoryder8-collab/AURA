@@ -76,7 +76,7 @@ export function attentionReason(input: {
 export function attentionText(reason: AttentionReason): string {
   switch (reason.kind) {
     case 'higher_since_visit':
-      return `${areaKeyLabel(reason.area)} recorded at ${reason.to}, ${reason.to - reason.from} points higher since the last visit`
+      return `${areaKeyLabel(reason.area)} recorded at ${reason.to}, ${reason.to - reason.from} points higher than at the last visit`
     case 'worse_next_day':
       return `Felt ${SESSION_RESPONSE_LABEL[`${reason.response}`].toLocaleLowerCase()} the day after the last visit`
     case 'high_at_each_visit':

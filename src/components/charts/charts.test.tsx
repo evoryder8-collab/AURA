@@ -1,7 +1,9 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AnimatedNumber, CometTracks, DayRibbon, IndexArc, JourneyCurve, LevelBars, MinutesGift, MovementArc, ResponseStrip, Spark } from '.'
+import { AnimatedNumber, CometField, CometTracks, DayRibbon, GoalPath, IndexArc, JourneyCurve, LevelBars, MinutesGift, MovementArc, ReplayButton, ResponseStrip, Spark } from '.'
+import { daySpan } from './day-span'
 import { useReveal } from './motion'
+import { placeDates } from './text'
 
 const DAY = 86_400_000
 const START = Date.parse('2026-11-02T09:00:00Z')
@@ -37,6 +39,22 @@ describe('JourneyCurve', () => {
     expect(slider()).toHaveAttribute('aria-valuetext', expect.stringContaining('5 out of 10'))
   })
 
+  it('reports the light only as landed when nothing is drawn, so a figure beside it stands on the latest entry', () => {
+    const onTravel = vi.fn()
+    render(<JourneyCurve label="Left shoulder pain" entries={ENTRIES} onTravel={onTravel} />)
+    expect(onTravel).toHaveBeenLastCalledWith(null)
+  })
+
+  it('lets go of the figure when the entries change to one while the light is on its way', () => {
+    vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} })
+    const onTravel = vi.fn()
+    const { rerender } = render(<JourneyCurve label="Left shoulder pain" entries={ENTRIES} onTravel={onTravel} />)
+    expect(onTravel).toHaveBeenLastCalledWith(expect.closeTo(ENTRIES[0]!.value))
+    rerender(<JourneyCurve label="Left shoulder pain" entries={ENTRIES.slice(-1)} onTravel={onTravel} />)
+    expect(onTravel).toHaveBeenLastCalledWith(null)
+    vi.unstubAllGlobals()
+  })
+
   it('describes the whole period, visits and silences included', () => {
     render(
       <JourneyCurve
@@ -64,8 +82,8 @@ describe('JourneyCurve', () => {
 })
 
 describe('the entrance', () => {
-  function Probe({ onFrame }: { onFrame: (progress: number) => void }) {
-    const { ref, phase } = useReveal<HTMLDivElement>({ onFrame })
+  function Probe({ onFrame, ready }: { onFrame: (progress: number) => void; ready?: boolean }) {
+    const { ref, phase } = useReveal<HTMLDivElement>({ onFrame, ...(ready === undefined ? {} : { ready }) })
     return <div ref={ref} data-testid="probe" data-phase={phase} />
   }
   let watch = vi.fn()
@@ -81,6 +99,14 @@ describe('the entrance', () => {
     expect(screen.getByTestId('probe')).toHaveAttribute('data-phase', 'waiting')
     expect(watch).toHaveBeenCalled()
     expect(onFrame).toHaveBeenLastCalledWith(0)
+  })
+
+  it('holds the start until what it plays with is ready', () => {
+    const { rerender } = render(<Probe onFrame={vi.fn()} ready={false} />)
+    expect(screen.getByTestId('probe')).toHaveAttribute('data-phase', 'waiting')
+    expect(watch).not.toHaveBeenCalled()
+    rerender(<Probe onFrame={vi.fn()} ready />)
+    expect(watch).toHaveBeenCalledTimes(1)
   })
 
   it('is born finished under reduced motion', () => {
@@ -122,6 +148,62 @@ describe('the smaller charts', () => {
   it('gives levels with their scale', () => {
     render(<LevelBars label="Stiffness" ends={['Supple', 'Very stiff']} points={[{ id: 'a', at: START, value: 7 }, { id: 'b', at: START + DAY, value: 3 }]} />)
     expect(screen.getByRole('slider', { name: 'Stiffness' })).toHaveAttribute('aria-valuetext', '3 out of 10, Tue 3 Nov')
+  })
+
+  it('dates an uneven number of visits in an even rhythm that ends on the latest', () => {
+    const texts = Array.from({ length: 9 }, (_, index) => ({ key: `${index}`, text: '10 Nov', x: 30 + index * 40 }))
+    const keys = (narrow: boolean) => placeDates(texts, 380, narrow).map((label) => Number(label.key)).sort((a, b) => a - b)
+    expect(keys(false)).toEqual([0, 2, 4, 6, 8])
+    expect(keys(true)).toEqual([0, 8])
+    expect(placeDates(texts.slice(0, 1), 380, true)).toHaveLength(1)
+    expect(placeDates([], 380, false)).toEqual([])
+  })
+
+  it('says its summary at rest and the entry while it is read', () => {
+    const { container } = render(
+      <LevelBars label="Stiffness" summary="Felt by touch, 10 is very stiff" ends={['Supple', 'Very stiff']} points={[{ id: 'a', at: START, value: 7 }, { id: 'b', at: START + DAY, value: 3 }]} />,
+    )
+    const line = () => container.querySelector('.chart__reading')
+    expect(line()).toHaveTextContent('Felt by touch, 10 is very stiff')
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Stiffness' }), { key: 'ArrowLeft' })
+    expect(line()).toHaveTextContent('7 out of 10')
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Stiffness' }), { key: 'Escape' })
+    expect(line()).toHaveTextContent('Felt by touch, 10 is very stiff')
+  })
+
+  it('climbs towards a goal: the first and latest rating at rest, the read one while stepping', () => {
+    const points = [2, 5, 8].map((value, index) => ({ id: `g${index}`, at: START + index * 7 * DAY, value }))
+    const { container, rerender } = render(<GoalPath label="Ease" points={points} />)
+    const values = () => [...container.querySelectorAll('.goal-path__value')].map((item) => item.textContent)
+    const slider = screen.getByRole('slider', { name: 'Ease' })
+    expect(slider).toHaveAttribute('aria-valuetext', expect.stringContaining('8 out of 10'))
+    expect(values()).toEqual(['2', '8'])
+    // Easier is higher.
+    const tops = [...container.querySelectorAll('circle')].map((dot) => Number(dot.getAttribute('cy')))
+    expect(tops[0]).toBeGreaterThan(tops[1]!)
+    fireEvent.keyDown(slider, { key: 'ArrowLeft' })
+    expect(slider).toHaveAttribute('aria-valuetext', expect.stringContaining('5 out of 10'))
+    expect(values()).toEqual(['5'])
+
+    rerender(<GoalPath label="Ease" points={[]} />)
+    expect(screen.getByText('Not rated yet')).toBeVisible()
+  })
+
+  it('prints the words of the replay control when asked, and always names it', () => {
+    const onToggle = vi.fn()
+    const { rerender } = render(<ReplayButton text label="Play again" playing={false} onToggle={onToggle} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Play again' }))
+    expect(onToggle).toHaveBeenCalledOnce()
+    expect(screen.getByText('Play again')).toBeVisible()
+    rerender(<ReplayButton label="Play again" playing onToggle={onToggle} />)
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
+  })
+
+  it('lets the caller say when a difference is too small to count', () => {
+    const row = { id: 'turn', label: 'Turning left', change: 'About the same', detail: 'First on 10 Nov', first: { place: 0.55, text: '55°' }, latest: { place: 0.52, text: '52°' }, polarity: 'same' as const }
+    const { container } = render(<CometTracks label="Then and now" rows={[row]} />)
+    expect(container.querySelector('li')).toHaveAttribute('data-direction', 'same')
+    expect(screen.getByRole('button')).toHaveTextContent('55° to 52°')
   })
 
   it('marks the direction of a change and opens its detail', () => {
@@ -167,6 +249,65 @@ describe('the smaller charts', () => {
     expect(buttons.map((button) => button.querySelector('strong')?.textContent)).toEqual(['Mira Fictional', 'Theodora Vandenberghe'])
     fireEvent.click(buttons[1]!)
     expect(onSelect).toHaveBeenCalledWith('late')
+  })
+
+  it('shows where it hurts beside each visit, with the score in words for a screen reader', () => {
+    render(
+      <DayRibbon
+        label="Today"
+        now={START}
+        bookings={[
+          { id: 'a', start: START, minutes: 90, name: 'Mira Fictional', state: 'next', detail: 'Left shoulder', pain: 5 },
+          { id: 'b', start: START + 3 * 3_600_000, minutes: 60, name: 'Jo Fictional', state: 'later', detail: 'First visit' },
+        ]}
+      />,
+    )
+    const day = within(screen.getByRole('group', { name: 'Today' }))
+    expect(day.getByText('Left shoulder')).toBeInTheDocument()
+    expect(day.getByText(/5 out of 10/)).toBeInTheDocument()
+    expect(day.getByText('First visit')).toBeInTheDocument()
+    expect(day.getAllByText(/out of 10/)).toHaveLength(1)
+  })
+
+  it('spans the visits and the present, never the whole ribbon for one short visit', () => {
+    const HOUR = 3_600_000
+    const visit = (start: number) => ({ id: 'a', start, minutes: 60, name: 'Mira', state: 'later' as const })
+    // A present close to the day joins it; a distant one does not stretch it.
+    expect(daySpan([visit(START), visit(START + 6 * HOUR)], START - 50 * 60_000)[0]).toBe(START - HOUR)
+    expect(daySpan([visit(START), visit(START + 6 * HOUR)], START - 9 * HOUR)).toEqual([START, START + 7 * HOUR])
+    const [open, close] = daySpan([visit(START)], START)
+    expect(close - open).toBe(6 * HOUR)
+    expect(open).toBeLessThanOrEqual(START)
+  })
+
+  it('draws every person in the field once, and only the sentence is spoken', () => {
+    const { container } = render(
+      <CometField
+        label="1 client lower, 1 higher."
+        groups={[[{ id: 'a', name: 'Ada', first: 7, latest: 2 }], [], [{ id: 'b', name: 'Bo', first: 4, latest: 6 }]]}
+      />,
+    )
+    expect(screen.getByRole('img', { name: '1 client lower, 1 higher.' })).toBeInTheDocument()
+    expect(container.querySelectorAll('.field__one')).toHaveLength(2)
+    expect(container.querySelectorAll('.field__group')).toHaveLength(2)
+    expect(container.querySelectorAll('[data-rising]')).toHaveLength(1)
+  })
+
+  it('gives everyone a named row with their latest score when they are too many to stand side by side', () => {
+    const many = Array.from({ length: 24 }, (_, index) => ({ id: `p${index}`, name: `Person ${index}`, first: 6, latest: index % 7 }))
+    const { container } = render(<CometField label="24 clients" groups={[many.slice(0, 20), many.slice(20)]} />)
+    expect([...container.querySelectorAll('.field__name')].map((name) => name.textContent)).toEqual(many.map((one) => one.name))
+    expect([...container.querySelectorAll('.field__head')].map((head) => head.textContent)).toEqual(many.map((one) => String(one.latest)))
+  })
+
+  it('bridges days without an entry with dots, never with the line', () => {
+    const gap = [...ENTRIES, { id: 'later', at: START + 30 * DAY, value: 3 }]
+    const { container, rerender } = render(<Spark label="Neck pain" points={gap} />)
+    expect(container.querySelector('.spark__bridge')?.getAttribute('d')?.match(/M/g)).toHaveLength(1)
+    rerender(<Spark label="Neck pain" points={ENTRIES} ends={['2 Nov', 'Today']} />)
+    expect(container.querySelector('.spark__bridge')).toHaveAttribute('d', '')
+    expect(container.querySelector('.spark__first')).toHaveTextContent('7')
+    expect(container.querySelector('.spark__last')).toHaveTextContent('2')
   })
 
   it('adds up gifted minutes and leaves out visits without any', () => {

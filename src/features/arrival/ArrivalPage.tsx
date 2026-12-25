@@ -1,5 +1,5 @@
 import { ArrowLeft, Check, Plus, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/design-system/Button'
 import { Textarea } from '@/components/design-system/FormField'
@@ -20,10 +20,13 @@ import { clientObservations, getAppointment, getClient, getTherapist, previousVi
 import { useDemoStore } from '@/data/demo/store'
 import { therapistCanAccessClient } from '@/data/demo/team'
 import { useAuth } from '@/features/auth/auth-context'
+import { strongestFace } from '@/features/clients/framing'
 import { canRunSession } from '@/features/session/sessionAccess'
 import { BodyStage, type BodyMarker } from '@/features/body/BodyStage'
 import type { FigureFace } from '@/features/body/anchors'
-import { dayPhrase, fmtTime, relativeDay, relativeWhen } from '@/lib/formatting/time'
+import { dayPhrase, fmtTime, relativeDay, unbroken, whenPhrase } from '@/lib/formatting/time'
+import { healthDataShared } from '@/lib/security/demoConsent'
+import { useMediaQuery } from '@/lib/useMediaQuery'
 import './arrival.css'
 
 type Decision = { kind: 'confirm' } | { kind: 'update'; pain: number }
@@ -34,6 +37,8 @@ export function ArrivalPage() {
   const auth = useAuth()
   const navigate = useNavigate()
   const state = useDemoStore()
+  // The cards below name every area; on a phone a label would lie on the body.
+  const phone = useMediaQuery('(max-width: 480px)')
   const appointment = getAppointment(state, appointmentId)
   const client = getClient(state, appointment?.clientId)
   const therapist = getTherapist(state, appointment?.therapistId)
@@ -44,8 +49,11 @@ export function ArrivalPage() {
       ? therapistCanAccessClient(state, auth.demoTherapistId, appointment.clientId) || appointment.therapistId === auth.demoTherapistId
       : appointment.clientId === auth.demoClientId)
 
+  // On the practice's device, only what the client has agreed to share with it.
+  const keptPrivate = onPracticeDevice && Boolean(client && !healthDataShared(client))
+
   const review = useMemo<AreaPoint[]>(() => {
-    if (!appointment) return []
+    if (!appointment || keptPrivate) return []
     const previous = previousVisit(state, appointment)
     return areasToReview(
       clientObservations(state, appointment.clientId),
@@ -59,7 +67,8 @@ export function ArrivalPage() {
 
   const [decisions, setDecisions] = useState<Record<string, Decision>>({})
   const [added, setAdded] = useState<NewArea[]>([])
-  const [face, setFace] = useState<FigureFace>('front')
+  const [chosenFace, setFace] = useState<FigureFace | null>(null)
+  const figure = useRef<HTMLDivElement>(null)
   const [adding, setAdding] = useState(false)
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
@@ -75,6 +84,7 @@ export function ArrivalPage() {
     )
   }
 
+  const face = chosenFace ?? strongestFace(client.figure, review)
   const backTo = onPracticeDevice ? '/therapist/today' : '/client/home'
 
   const markers: BodyMarker[] = [
@@ -84,7 +94,6 @@ export function ArrivalPage() {
         area: point.area,
         pain: decision?.kind === 'update' ? decision.pain : point.pain,
         label: areaLabel(point.region, point.side),
-        tone: decision ? ('default' as const) : ('muted' as const),
       }
     }),
     ...added.map((item) => ({
@@ -92,6 +101,7 @@ export function ArrivalPage() {
       pain: item.pain ?? 0,
       label: areaLabel(item.region, item.side),
       tone: 'selected' as const,
+      ...(item.pain === null ? { scoreLabel: '–' } : {}),
     })),
   ]
 
@@ -164,12 +174,14 @@ export function ArrivalPage() {
 
       <div className="arrival__layout">
         <section className="arrival__intro">
-          <p className="eyebrow">
-            Arrival check · {relativeDay(appointment.startsAt)} {fmtTime(appointment.startsAt)} with {therapist?.preferredName}
+          <h1 className="title-lg">
+            Welcome, {client.preferredName}. {review.length ? 'Is this still how you feel?' : 'How do you feel today?'}
+          </h1>
+          <p>
+            {relativeDay(appointment.startsAt)} at {fmtTime(appointment.startsAt)} with {therapist?.preferredName}
           </p>
-          <h1 className="title-lg">Welcome, {client.preferredName}. Is this still how you feel?</h1>
-          <div className="arrival__figure">
-            <BodyStage figure={client.figure} face={face} variant="picker" markers={markers} label={`${client.preferredName}'s areas to confirm`} onPick={
+          <div ref={figure} className="arrival__figure">
+            <BodyStage figure={client.figure} face={face} variant="picker" markers={markers} callouts={!phone} label={`${client.preferredName}'s areas to confirm`} onPick={
               adding
                 ? (anchor) => {
                     const region = getRegion(anchor.region)
@@ -199,15 +211,17 @@ export function ArrivalPage() {
         <section className="arrival__review" aria-label="Areas to confirm">
           {review.length ? (
             <>
-              <div className="row row--between row--wrap">
-                <h2 className="title-md">Your latest record</h2>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setDecisions(Object.fromEntries(review.map((point) => [point.area, { kind: 'confirm' } as Decision])))}
-                >
-                  All still accurate
-                </Button>
+              <div className="arrival__head">
+                <h2 className="title-md">What you told us last</h2>
+                {review.length > 1 ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setDecisions(Object.fromEntries(review.map((point) => [point.area, { kind: 'confirm' } as Decision])))}
+                  >
+                    All still accurate
+                  </Button>
+                ) : null}
               </div>
               {review.map((point) => {
                 const decision = decisions[point.area]
@@ -217,13 +231,13 @@ export function ArrivalPage() {
                     <header>
                       <div>
                         <h3>{label}</h3>
-                        <p className="small muted">
-                          {OBSERVATION_SOURCE_LABEL[point.source]} · {relativeWhen(point.observedAt)}
+                        <p>
+                          {OBSERVATION_SOURCE_LABEL[point.source]}, {unbroken(whenPhrase(point.observedAt))}
                         </p>
                       </div>
                       <PainChip score={decision?.kind === 'update' ? decision.pain : point.pain} large />
                     </header>
-                    {point.note ? <q>{point.note}</q> : null}
+                    {point.note ? <blockquote>“{point.note}”</blockquote> : null}
                     <div className="arrival-card__choices" role="group" aria-label={`${label}: still accurate or update`}>
                       <button
                         type="button"
@@ -254,8 +268,8 @@ export function ArrivalPage() {
                       />
                     ) : null}
                     {decision?.kind === 'confirm' ? (
-                      <p className="small arrival-card__kept">
-                        Kept as recorded {dayPhrase(point.observedAt)} — it stays one entry in your history.
+                      <p className="arrival-card__kept">
+                        Kept as recorded {unbroken(dayPhrase(point.observedAt))}. It stays one entry in your history.
                       </p>
                     ) : null}
                   </article>
@@ -263,7 +277,10 @@ export function ArrivalPage() {
               })}
             </>
           ) : (
-            <p className="muted">There’s nothing recent on record. Add anything you’d like {therapist?.preferredName} to know.</p>
+            <p className="arrival__none">
+              {keptPrivate ? 'What you recorded at home stays private.' : 'There’s nothing recent on record.'} Add anything you’d like{' '}
+              {therapist?.preferredName} to know today.
+            </p>
           )}
 
           {added.map((item, index) => {
@@ -272,8 +289,8 @@ export function ArrivalPage() {
               <article key={areaKey(item.region, item.side)} className="arrival-card is-new">
                 <header>
                   <div>
-                    <p className="eyebrow">New today</p>
                     <h3>{label}</h3>
+                    <p>New today</p>
                   </div>
                   <button
                     type="button"
@@ -317,7 +334,16 @@ export function ArrivalPage() {
                 </button>
               </p>
             ) : (
-              <Button variant="secondary" icon={<Plus size={18} />} onClick={() => setAdding(true)}>
+              <Button
+                variant="secondary"
+                size="lg"
+                icon={<Plus size={18} />}
+                onClick={() => {
+                  setAdding(true)
+                  // On a phone the body has scrolled away by now, and it is what gets tapped next.
+                  figure.current?.scrollIntoView?.({ block: 'nearest' })
+                }}
+              >
                 Something new today
               </Button>
             )}

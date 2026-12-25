@@ -60,12 +60,13 @@ export function layoutJourney({
   const end = to ?? Math.max(...times, ...visitTimes)
   // On a phone the latest score stands above its light, so the curve gets the whole width.
   const bottom = height - (visits.length > 0 ? 70 : 34)
-  // The scale always runs from 0 to 10; it stretches upwards until the reading, and the latest score, just have their room.
-  const topFor = (value: number, room: number) => (value > 0 ? bottom - ((bottom - room) * 10) / value : 0)
+  // The scale always starts at 0 and stretches upwards until the reading, and the latest score, just have their room. It never
+  // stretches further than a 7 would, so mild pain stays low in the plot however mild all of it was.
+  const topFor = (value: number, room: number) => (value > 0 ? bottom - ((bottom - room) * 10) / value : -Infinity)
   const box = {
     left: wide ? 36 : 20,
     right: width - (wide ? 124 : 26),
-    top: Math.max(28, topFor(Math.max(0, ...sorted.map((entry) => entry.value)), 66), topFor(wide ? 0 : (sorted.at(-1)?.value ?? 0), 84)),
+    top: Math.max(topFor(Math.max(7, ...sorted.map((entry) => entry.value)), 66), wide ? -Infinity : topFor(sorted.at(-1)?.value ?? 0, 84)),
     bottom,
   }
   const y = (value: number) => box.bottom - (Math.min(10, Math.max(0, value)) / 10) * (box.bottom - box.top)
@@ -116,11 +117,11 @@ export function layoutJourney({
     .map((run, index) => ({ key: run.points[0]?.id ?? '', left: runs[index]?.points.at(-1)?.x ?? 0, right: run.points[0]?.x ?? 0 }))
   if (first && isGap(start, first.at)) openings.unshift({ key: 'before', left: box.left, right: first.x })
   const trailing = Boolean(last && isGap(last.at, end))
-  // "No entries" sits in the clear half of its opening: low when the neighbours are high, and the other way round.
+  // "No entries" sits low in its opening, near the floor it speaks of, unless the curve runs down there.
   const gaps = openings.map((opening) => {
     const around = points.filter((point) => Math.abs(point.x - opening.left) < 40 || Math.abs(point.x - opening.right) < 40)
     const mean = around.reduce((sum, point) => sum + point.value, 0) / Math.max(1, around.length)
-    return gapLabel(opening.key, (opening.left + opening.right) / 2, y(mean > 4.6 ? 1.6 : 8), opening.right - opening.left)
+    return gapLabel(opening.key, (opening.left + opening.right) / 2, y(mean > 2.2 ? 1.6 : 6), opening.right - opening.left)
   })
   if (last && trailing) gaps.push(gapLabel('after', (last.x + 14 + width) / 2, y(1.6), width - last.x - 14))
   const words: Rect[] = gaps.map((gap) => ({ left: gap.x - gap.width / 2, right: gap.x + gap.width / 2, top: gap.y - 10, bottom: gap.y + (gap.stacked ? 26 : 10) }))
@@ -130,7 +131,7 @@ export function layoutJourney({
   const levels = LEVELS.flatMap(({ word, at }) => {
     const left = box.right + 26
     const place = { left, right: left + textWidth(word, 15), top: y(at) - 9, bottom: y(at) + 9 }
-    if (!wide || words.some((other) => touches(other, place))) return []
+    if (!wide || place.top < 0 || words.some((other) => touches(other, place))) return []
     return [{ word, x: left, y: y(at), clear: !figure || !touches(figure, place) }]
   })
   const opening = first && figure && points.length > 1 ? placeStart(first, { span, others: [figure, ...words] }) : null
@@ -169,7 +170,7 @@ function placeFigure(last: Placed, { wide, width, floor, span }: { wide: boolean
   const wideWord = textWidth(painWord(last.value), wide ? 18 : 15, 650)
   const across = Math.ceil(Math.max(wideWord, textWidth(String(last.value), wide ? 64 : 46, 760)))
   const rect = (left: number, top: number, high: number): Rect => ({ left, right: left + across, top, bottom: top + high })
-  if (wide) return rect(last.x + 26, last.y - 40, 84)
+  if (wide) return rect(last.x + 26, Math.min(last.y - 40, floor - 90), 84)
   const left = Math.max(0, Math.min(width - across, last.x - across / 2))
   const roof = Math.min(last.y, span(left, left + across)?.top ?? last.y) - 18
   const inside = rect(last.x - 20 - across, Math.min(last.y - 34, floor - 66), 62)

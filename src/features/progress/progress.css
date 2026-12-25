@@ -1,593 +1,919 @@
-/* Progress: one quiet glass panel per question. Colours come from the Dusk tokens. */
-
-/* Each source keeps its own hue as well as its own shape. */
-.tone-home { color: var(--aqua); }
-.tone-arrival { color: var(--lantern); }
-.tone-session { color: var(--rose); }
-.tone-follow_up { color: var(--text); }
-.tone-measure { color: var(--aqua); }
-.tone-index { color: var(--lantern); }
-.tone-better { color: var(--aqua); }
-.tone-worse { color: var(--rose); }
-.tone-same { color: var(--text-soft); }
+/* Progress: the journey first, then one answer per card. */
 
 .progress {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--s-6);
-  min-width: 0;
-}
-
-.progress__grid {
-  display: grid;
-  gap: var(--s-6);
-  min-width: 0;
-}
-
-@media (min-width: 900px) {
-  .progress__grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
-  }
-}
-
-.progress-panel {
+  /* Named, because the charts inside are containers of their own. */
+  container: progress / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--s-3);
-  min-width: 0;
-  padding: var(--s-6) var(--s-4);
 }
 
-@media (min-width: 420px) {
-  .progress-panel {
-    padding: var(--s-6) var(--s-5);
-  }
-}
+/* ---------- The journey ---------- */
 
-@media (min-width: 760px) {
-  .progress-panel {
-    padding: var(--s-8);
-  }
-}
-
-.progress-panel__head {
+.journey-hero {
+  --focus: 0.34;
   display: grid;
-  gap: var(--s-2);
+  grid-template-columns: minmax(0, 1fr) 36%;
+  grid-template-areas:
+    'head figure'
+    'bar bar'
+    'curve curve';
+  gap: var(--s-3) var(--s-2);
+  padding: var(--s-5) var(--s-4) var(--s-4);
+  overflow: clip;
+}
+
+.journey-hero__head {
+  grid-area: head;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   justify-items: start;
+  gap: var(--s-2);
 }
 
-.progress-panel__title {
-  font-size: 20px;
-  line-height: 1.25;
+.journey-hero__answer {
+  font-size: clamp(25px, 7.4cqw, 44px);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
 }
 
-.progress-question {
-  font-size: clamp(26px, 5.2vw, 40px);
-  line-height: 1.2;
-  max-width: 24ch;
-}
-
-/* Embedded under the client's name in the therapist profile: one step quieter. */
-.progress--therapist .progress-question {
-  font-size: clamp(22px, 3.6vw, 30px);
-  max-width: 30ch;
-}
-
-.progress-answer {
-  font-size: clamp(17px, 2.2vw, 20px);
-  line-height: 1.45;
-  color: var(--text);
-  max-width: 60ch;
-}
-
-.progress-summary {
+.journey-hero__detail {
+  font-size: 17px;
+  line-height: 1.35;
   color: var(--text-soft);
-  font-size: 15px;
-  max-width: 62ch;
+  text-wrap: pretty;
 }
 
-.progress-axis-note {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  font-size: 13px;
-  color: var(--text-dim);
+.headline__part {
+  display: inline-block;
 }
 
-/* ---------- The question's pickers ---------- */
-
-.picker {
+/* On a phone the figure is a close-up of the area, melting into the card. */
+.journey-hero__figure {
+  --zoom: 1.9;
+  /* Where the figure begins: above the card when the area is low on the body. As much as that hides, it fades in. */
+  --top: clamp(100% - 100% * var(--zoom), 46% - var(--focus) * var(--zoom) * 100%, 0%);
+  --melt: min(32%, var(--top) * -2);
+  --soft: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.3) calc(var(--melt) * 0.5), #000 var(--melt), #000 70%, transparent);
+  grid-area: figure;
   position: relative;
-  display: inline-block;
-  max-width: 100%;
+  min-height: 164px;
+  margin: calc(var(--s-5) * -1) calc(var(--s-4) * -1) calc(var(--s-3) * -1) 0;
+  -webkit-mask: var(--soft), linear-gradient(90deg, transparent, #000 24%);
+  mask: var(--soft), linear-gradient(90deg, transparent, #000 24%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
 }
 
-.picker__text {
-  color: var(--aqua);
-  text-decoration: underline dotted;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.2em;
-  text-decoration-color: color-mix(in srgb, var(--aqua) 55%, transparent);
+/* Nothing to look at closely yet: the whole figure. */
+.journey-hero--quiet .journey-hero__figure {
+  --zoom: 1;
 }
 
-.picker__chevron {
-  display: inline-block;
-  vertical-align: 0.05em;
-  margin: 0 -1px 0 3px;
-  color: var(--aqua);
-}
-
-.picker__select {
+.journey-hero__figure .body-stage {
   position: absolute;
-  top: -6px;
-  left: -4px;
-  width: calc(100% + 8px);
-  height: calc(100% + 12px);
-  min-height: var(--touch);
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-  font-size: 16px;
-  appearance: none;
-  -webkit-appearance: none;
+  left: -40%;
+  width: 180%;
+  height: calc(100% * var(--zoom));
+  min-height: 0;
+  top: var(--top);
 }
 
-.picker:focus-within {
-  outline: 2px solid var(--lantern);
-  outline-offset: 4px;
-  border-radius: 8px;
-}
-
-/* ---------- Legend ---------- */
-
-.progress-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-  margin: var(--s-2) 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 13.5px;
-  color: var(--text-soft);
-}
-
-.progress-legend li {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  white-space: nowrap;
-}
-
-.legend-swatch {
-  display: inline-block;
-  width: 14px;
-  height: 14px;
-  border-radius: 3px;
-}
-
-.legend-swatch--visit {
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.legend-swatch--gap {
-  border: 1px dashed var(--line-strong);
-  background: repeating-linear-gradient(45deg, rgba(208, 238, 230, 0.32) 0 1.5px, transparent 1.5px 5px);
-}
-
-.source-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  white-space: nowrap;
-}
-
-.source-icon {
-  display: inline-block;
-  flex: none;
-  overflow: visible;
-  vertical-align: -3px;
-}
-
-/* ---------- Chart ---------- */
-
-.time-chart {
-  width: 100%;
-  min-width: 0;
-  margin-top: var(--s-2);
-}
-
-.time-chart svg {
-  overflow: visible;
-  touch-action: manipulation;
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-.time-chart text {
-  font-family: var(--font);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-
-.time-chart__grid line {
-  stroke: var(--line);
-}
-
-.time-chart__grid text,
-.time-chart__axis text {
-  fill: var(--text-dim);
-}
-
-.time-chart__axis line {
-  stroke: var(--line-strong);
-}
-
-.time-chart__axis .time-chart__today {
-  fill: var(--text-soft);
-  font-weight: 600;
-}
-
-.time-chart__visits rect {
-  fill: rgba(255, 255, 255, 0.05);
-}
-
-.time-chart__visits text {
-  fill: var(--text-soft);
-  font-weight: 600;
-}
-
-.time-chart__hatch-line {
-  stroke: rgba(208, 238, 230, 0.15);
-  stroke-width: 1.5;
-}
-
-.time-chart__gap line {
-  stroke: var(--line-strong);
-  stroke-dasharray: 3 3;
-}
-
-.time-chart__gap text {
-  fill: var(--text-soft);
-  font-weight: 600;
-  paint-order: stroke;
-  stroke: var(--ink-850);
-  stroke-width: 4px;
-}
-
-.time-chart__reference rect {
-  fill: rgba(138, 230, 214, 0.06);
-}
-
-.time-chart__reference line {
-  stroke: var(--aqua);
-  stroke-opacity: 0.55;
-  stroke-dasharray: 5 4;
-}
-
-.time-chart__reference text {
-  fill: var(--aqua);
-  font-weight: 600;
-}
-
-.time-chart__line {
-  fill: none;
-  stroke: var(--text-soft);
-  stroke-opacity: 0.5;
-  stroke-width: 2;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  animation: chart-draw 900ms var(--ease) both;
-}
-
-.time-chart__line--dashed {
-  stroke-dasharray: 4 5;
-  animation: none;
-}
-
-@keyframes chart-draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-}
-
-.time-chart__guide {
-  stroke: var(--text-soft);
-  stroke-opacity: 0.35;
-  stroke-dasharray: 2 4;
-}
-
-.time-chart__point {
-  cursor: pointer;
-}
-
-.time-chart__point:focus,
-.time-chart__point:focus-visible {
-  outline: none;
-}
-
-.time-chart__hit {
-  fill: transparent;
-}
-
-.time-chart__focus {
-  fill: none;
-  stroke: var(--lantern);
-  stroke-width: 2;
-  opacity: 0;
-}
-
-.time-chart__point:focus-visible .time-chart__focus {
-  opacity: 1;
-}
-
-.marker {
-  fill: currentColor;
-  stroke: var(--ink-850);
-  stroke-width: 1.5;
-}
-
-.marker--open {
-  fill: var(--ink-850);
-  stroke: currentColor;
-  stroke-width: 2.2;
-}
-
-.time-chart__point.is-selected .marker,
-.time-chart__point.is-selected .time-chart__bar {
-  filter: drop-shadow(0 0 6px currentColor);
-}
-
-.time-chart__bar {
-  fill: currentColor;
-}
-
-.time-chart__empty {
-  fill: none;
-  stroke: var(--text-faint);
-  stroke-dasharray: 3 3;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .time-chart__line {
-    animation: none;
-  }
-}
-
-/* ---------- Selected entry ---------- */
-
-.pain-detail {
-  max-width: 640px;
-  display: grid;
-  gap: var(--s-3);
-  padding: var(--s-4);
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.pain-detail__top {
+.journey-hero__bar {
+  grid-area: bar;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--s-3);
+  gap: 10px var(--s-2);
 }
 
-.pain-detail__score {
+.journey-hero__bar > .button {
+  gap: 6px;
+  min-height: 44px;
+  padding-inline: 11px 13px;
+  font-size: 14px;
+}
+
+.journey-hero__areas {
+  display: flex;
+  gap: 6px;
+  max-width: calc(100% + var(--s-4) * 2);
+  margin-inline: calc(var(--s-4) * -1);
+  padding-inline: var(--s-4);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.journey-hero .segmented button {
+  padding-inline: 7px;
+  font-size: 14px;
+}
+
+.journey-area {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 7px;
+  min-height: 44px;
+  padding: 6px 7px 6px 12px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--well);
+  color: var(--text-soft);
+  font-size: 14px;
+  font-weight: 650;
+  text-align: left;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+.journey-area b {
+  display: grid;
+  place-items: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 15px;
+  color: #12101a;
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.journey-area[aria-pressed='true'] {
+  background: rgba(214, 222, 255, 0.26);
+  color: var(--text);
+}
+
+.journey-hero__curve {
+  grid-area: curve;
+  min-width: 0;
+}
+
+/* The line under the curve already says who recorded the entry. */
+.journey-hero .journey__source {
+  display: none;
+}
+
+.journey-entry {
+  display: grid;
+  margin-top: var(--s-2);
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--text-soft);
+}
+
+.journey-entry strong {
+  display: block;
+  font-size: 17px;
+  color: var(--text);
+}
+
+.journey-entry blockquote {
+  margin: 2px 0 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.journey-entry > div {
+  grid-area: 1 / 1;
+}
+
+.journey-entry__room {
+  visibility: hidden;
+}
+
+.journey-entry__confirmed {
   display: flex;
   align-items: center;
-  gap: 10px;
-}
-
-.pain-detail__step {
-  display: flex;
-  gap: var(--s-2);
-  margin-left: auto;
-}
-
-.pain-detail__step .icon-button:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
-.pain-detail__facts {
-  display: grid;
   gap: 6px;
-  margin: 0;
 }
 
-.pain-detail__facts > div {
+.journey-entry__confirmed svg {
+  flex: none;
+  color: var(--aqua);
+}
+
+.journey-hero--quiet {
+  grid-template-areas: 'head figure';
+}
+
+.journey-hero--quiet .journey-hero__detail {
+  text-wrap: balance;
+}
+
+.journey-hero--quiet .button {
+  margin-top: var(--s-3);
+}
+
+/* ---------- One answer per card ---------- */
+
+.progress__answers {
   display: grid;
-  grid-template-columns: 6.5em minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-3);
 }
 
-.pain-detail__facts dt {
-  color: var(--text-dim);
-  font-size: 13.5px;
-  padding-top: 1px;
-}
-
-.pain-detail__facts dd {
-  margin: 0;
-}
-
-@media (max-width: 359px) {
-  .pain-detail__word {
-    display: none;
-  }
-}
-
-@media (max-width: 420px) {
-  .pain-detail__facts > div {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
-}
-
-.pain-detail__note {
-  margin: 0;
+.progress__answers > div {
   display: grid;
+  min-width: 0;
+}
+
+.answer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: space-between;
+  gap: 10px;
+  padding: 16px var(--s-4);
+}
+
+.answer--goals {
+  align-content: stretch;
+}
+
+/* Beside a taller neighbour the rows spread out instead of leaving a hole. */
+.answer--tracks {
+  align-content: stretch;
+  grid-template-rows: auto 1fr;
+}
+
+.answer--tracks .comets {
+  display: grid;
+  grid-template-rows: 1fr auto;
+}
+
+.answer--tracks .comets__list {
+  align-content: space-between;
+}
+
+.answer__head {
+  display: grid;
+  justify-items: start;
   gap: 4px;
 }
 
-.pain-detail__note blockquote {
-  margin: 0;
-  font-size: 16px;
-  color: var(--text);
+.answer__head :is(h2, h3) {
+  font-size: 20px;
+  line-height: 1.18;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
 }
 
-.pain-detail__note figcaption {
-  font-size: 13px;
-  color: var(--text-dim);
-}
-
-.pain-detail__confirmed {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 14px;
-  color: var(--aqua);
-}
-
-.pain-detail__confirmed svg {
-  flex: none;
-  margin-top: 3px;
-}
-
-.panel-detail {
-  font-size: 14.5px;
-  color: var(--text-soft);
-}
-
-.panel-detail strong {
-  color: var(--text);
-}
-
-/* ---------- Range of motion groups ---------- */
-
-.rom-groups {
-  display: grid;
-  gap: var(--s-8);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-}
-
-.rom-group {
-  display: grid;
-  gap: var(--s-2);
-  align-content: start;
-  min-width: 0;
-}
-
-.rom-group__title {
-  font-size: 17px;
-}
-
-.rom-group__method {
-  font-size: 13px;
-  color: var(--text-dim);
-}
-
-/* ---------- Prototype engine facts ---------- */
-
-.engine-facts {
-  display: grid;
-  margin: var(--s-2) 0 0;
-  border-top: 1px solid var(--line);
-}
-
-.engine-facts > div {
+.answer__head p {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px var(--s-3);
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
+  align-items: center;
+  gap: var(--s-2);
+  font-size: 16px;
+  color: var(--text-soft);
 }
 
-.engine-facts dt {
-  color: var(--text-dim);
-  font-size: 14px;
+/*
+ * Words on the left, their picture on the right: on a phone every answer reads the same way. The chart's own
+ * reading line stands under the headline, where touching the picture changes it.
+ */
+.split {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 52%);
+  grid-template-rows: auto 1fr;
+  gap: 6px var(--s-3);
 }
 
-.engine-facts dd {
+.split > .chart {
+  display: contents;
+}
+
+.split > .chart > .chart__reading,
+.split > .answer__quiet {
+  grid-area: 2 / 1;
+  min-height: 2.7em;
   margin: 0;
-  font-weight: 600;
-  text-align: right;
+  font-size: 15px;
+  text-wrap: pretty;
 }
 
-.engine-facts__code {
-  font-family: var(--font-mono);
-  font-size: 12.5px;
-  font-weight: 500;
+.split > .chart > .chart__reading[data-active] strong {
+  display: block;
 }
 
-/* ---------- Table alternative ---------- */
-
-.data-table {
-  display: grid;
-  gap: var(--s-3);
-  justify-items: start;
+.split > .chart > div {
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: end;
   min-width: 0;
 }
 
-.data-table__toggle {
-  min-height: var(--touch);
-  padding: 0 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
-  background: var(--glass-hi);
+.answer__quiet {
   color: var(--text-soft);
-  font-size: 14px;
-  font-weight: 600;
 }
 
-.data-table__toggle:hover {
+/* Words without a picture have the row to themselves. */
+.split:has(.answer__quiet) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.goal {
+  display: grid;
+}
+
+.goal + .goal {
+  margin-top: var(--s-4);
+}
+
+.split .answer__head :is(h2, h3) {
+  font-size: 18px;
+}
+
+/* The numbers already say the change; pressing a row tells its dates. */
+.progress .comets__change {
+  display: none;
+}
+
+.progress .comets__row[aria-expanded='true'] .comets__change {
+  display: grid;
+}
+
+.progress .comets__list {
+  gap: 8px;
+}
+
+.progress .comets__row {
+  gap: 0 var(--s-3);
+}
+
+.progress .comets__label {
+  font-size: 16px;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.progress .comets__values {
+  font-size: 15px;
+}
+
+.progress .comets__was {
+  font-size: 16px;
+}
+
+.progress .comets__values strong {
+  font-size: 23px;
+}
+
+.movements {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-5) var(--s-4);
+}
+
+.movements section {
+  /* Titles of one or two lines, pictures still side by side. */
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  gap: 4px;
+}
+
+.movements .movement {
+  align-content: start;
+}
+
+.movements :is(h3, h4) {
+  font-size: 17px;
+  line-height: 1.2;
+}
+
+.movements .movement__facts {
+  flex-direction: column;
+  align-items: start;
+  gap: 4px;
+}
+
+.movements .movement__degrees {
+  font-size: 38px;
+}
+
+.movements .movement__facts ul {
+  gap: 0;
+  font-size: 15px;
+}
+
+.movements .movement__caption {
+  font-size: 15px;
+  text-wrap: pretty;
+}
+
+/* Two side by side on a phone: "First" and "Typical" already say what a second line of words would. */
+.movements[data-shared] .movement__caption {
+  display: none;
+}
+
+/* One movement alone: the picture beside its numbers. */
+.movements[data-count='1'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.movements[data-count='1'] .movement {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 54%);
+  grid-template-rows: 1fr auto;
+  gap: var(--s-2) var(--s-3);
+}
+
+.movements[data-count='1'] .movement svg {
+  grid-area: 1 / 2 / 3 / 3;
+}
+
+.movements[data-count='1'] .movement__facts {
+  align-self: end;
+}
+
+.movements[data-count='1'] .movement__caption {
+  align-self: start;
+}
+
+/* ---------- Overall pattern, for the therapist ---------- */
+
+.pattern {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-4);
+}
+
+.pattern > .answer__head {
+  grid-column: 1 / -1;
+}
+
+/* The dial is open at the bottom: what follows it moves up into that gap. */
+.pattern .index-arc {
+  justify-self: center;
+  width: 200px;
+  margin-bottom: -28px;
+}
+
+.pattern__body {
+  display: contents;
+  color: var(--text-soft);
+}
+
+.pattern__body > p {
+  align-self: center;
+  color: var(--text-soft);
+}
+
+.pattern__body > .pattern__made {
+  margin-bottom: calc(var(--s-2) * -1);
+  font-size: 15px;
+  color: var(--text-dim);
+}
+
+.pattern__parts {
+  display: grid;
+  gap: var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each part's bar is as long as its weight. */
+.pattern__parts li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding-bottom: 12px;
+  background: linear-gradient(90deg, var(--sky), var(--aqua)) left bottom / calc(var(--weight) * 1%) 6px no-repeat;
+}
+
+/* ---------- What opens ---------- */
+
+.more summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 24px;
+  background: var(--surface-flat);
   color: var(--text);
-  background: rgba(255, 255, 255, 0.1);
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
 }
 
-.data-table__scroll {
-  width: 100%;
+.more summary::-webkit-details-marker {
+  display: none;
+}
+
+.more summary::after {
+  content: '';
+  width: 9px;
+  height: 9px;
+  margin-top: -5px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  transition: transform var(--t-fast) var(--ease);
+}
+
+.more[open] > summary::after {
+  margin-top: 5px;
+  transform: rotate(225deg);
+}
+
+.more > p {
+  max-width: 68ch;
+  margin-top: var(--s-4);
+  color: var(--text-soft);
+}
+
+.pattern dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--s-4) var(--s-6);
+  margin: var(--s-4) 0 0;
+}
+
+.pattern dt {
+  font-size: 15px;
+  color: var(--text-dim);
+}
+
+.pattern dd {
+  margin: 2px 0 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.entries__table {
+  margin-top: var(--s-6);
   overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
 }
 
-.data-table table {
-  width: max-content;
-  min-width: 100%;
+.entries table {
+  width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: 15px;
 }
 
-.data-table th,
-.data-table td {
-  padding: 10px 12px;
+.entries caption {
+  padding-bottom: var(--s-2);
+  font-size: 18px;
+  font-weight: 700;
+  text-align: left;
+}
+
+/* The caption stays in view, whole, while its table scrolls sideways. */
+.entries caption > span {
+  display: block;
+  position: sticky;
+  left: 0;
+  width: fit-content;
+  max-width: 100cqw;
+}
+
+.entries :is(th, td) {
+  padding: 11px var(--s-4) 11px 0;
   border-bottom: 1px solid var(--line);
   text-align: left;
   vertical-align: top;
 }
 
-.data-table tbody tr:last-child > * {
-  border-bottom: 0;
+/* Room for its words: a phone scrolls the table instead of stacking one word per line. */
+.entries td:not(:first-of-type) {
+  min-width: 10em;
 }
 
-.data-table thead th {
+.entries thead th {
+  font-size: 14px;
+  font-weight: 600;
   color: var(--text-dim);
-  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.entries tbody th {
   font-weight: 600;
   white-space: nowrap;
 }
 
-.data-table tbody th {
-  font-weight: 500;
-  white-space: nowrap;
+.progress-private {
+  display: grid;
+  gap: var(--s-2);
+  max-width: 640px;
 }
 
-.data-table td {
+.progress-private p {
   color: var(--text-soft);
-  max-width: 20em;
+}
+
+/* ---------- The smallest phones ---------- */
+
+@container progress (max-width: 300px) {
+  /* Its icon alone, still named, so the curve does not lose a row to it. */
+  .journey-hero__bar > .button {
+    justify-content: center;
+    gap: 0;
+    width: 44px;
+    padding: 0;
+    font-size: 0;
+  }
+
+  /* Too narrow for words and picture side by side. */
+  .split {
+    grid-template: auto / minmax(0, 1fr);
+  }
+
+  .split > .chart > .chart__reading,
+  .split > .chart > div {
+    grid-area: auto;
+    min-height: 1.35em;
+  }
+}
+
+/* ---------- Tablet ---------- */
+
+@media (min-width: 760px) {
+  .progress {
+    gap: var(--s-4);
+  }
+}
+
+@container progress (min-width: 640px) {
+  .journey-hero {
+    grid-template-columns: 32% minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+      'figure head'
+      'figure bar'
+      'figure curve';
+    gap: var(--s-4) var(--s-5);
+    padding: var(--s-6);
+  }
+
+  .journey-hero--quiet {
+    grid-template-rows: none;
+    grid-template-areas: 'figure head';
+    align-items: center;
+  }
+
+  .journey-hero--quiet .journey-hero__figure {
+    min-height: 440px;
+  }
+
+  .journey-hero__figure {
+    --zoom: 1;
+    margin: calc(var(--s-6) * -1) 0 calc(var(--s-6) * -1) calc(var(--s-6) * -1);
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .journey-hero__figure .body-stage {
+    left: 0;
+    width: 100%;
+  }
+
+  .journey-hero__bar > .button {
+    padding-inline: 16px;
+    font-size: 15px;
+  }
+
+  /* A row of their own, so the range and the replay button always share the next one. */
+  .journey-hero__areas {
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    gap: var(--s-2);
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .journey-area {
+    min-height: 48px;
+    padding: 6px 8px 6px 16px;
+    border-radius: 24px;
+    font-size: 15px;
+  }
+
+  .journey-hero .segmented button {
+    padding-inline: 14px;
+    font-size: 15px;
+  }
+
+  .progress__answers {
+    gap: var(--s-4);
+  }
+
+  .answer {
+    gap: var(--s-5);
+    padding: var(--s-6);
+  }
+
+  .progress__answers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .progress__wide {
+    grid-column: 1 / -1;
+  }
+
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    row-gap: 6px;
+  }
+
+  .split > .chart > .chart__reading,
+  .split > .answer__quiet {
+    min-height: 1.35em;
+    font-size: 16px;
+  }
+
+  .split > .chart > .chart__reading[data-active] strong {
+    display: inline;
+  }
+
+  .split > .chart > div {
+    grid-area: auto;
+    padding-top: var(--s-4);
+  }
+
+  .answer__head :is(h2, h3),
+  .split .answer__head :is(h2, h3) {
+    font-size: 23px;
+  }
+
+  .answer--wide.split,
+  .answer--wide > .split {
+    grid-template-columns: minmax(0, 0.42fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: var(--s-8);
+  }
+
+  :is(.answer--wide.split, .answer--wide > .split) > .chart > div {
+    grid-area: 1 / 2 / 3 / 3;
+    padding-top: 0;
+  }
+
+  .progress .comets__change {
+    display: grid;
+  }
+
+  .progress .comets__list {
+    gap: var(--s-4);
+  }
+
+  /* Alone in its row there is no neighbour to match. */
+  .answer--wide.answer--tracks {
+    grid-template-rows: none;
+  }
+
+  .answer--wide.answer--tracks .comets {
+    display: block;
+  }
+
+  /* The dates a pressed row tells take their room when they are told. */
+  .progress .comets__change > span:not([data-shown]) {
+    display: none;
+  }
+
+  .progress .comets__row {
+    gap: 2px var(--s-6);
+  }
+
+  .progress .comets__label {
+    font-size: 18px;
+  }
+
+  .progress .comets__values {
+    font-size: 17px;
+  }
+
+  .progress .comets__was {
+    font-size: 20px;
+  }
+
+  .progress .comets__values strong {
+    font-size: 30px;
+  }
+
+  .movements .movement__degrees {
+    font-size: 56px;
+  }
+
+  .movements[data-shared] .movement__caption {
+    display: block;
+  }
+
+  /* One or two: the picture beside its numbers, one under the other. */
+  .movements[data-count='2'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .movements:not([data-count='3']) section {
+    grid-row: auto;
+    grid-template: auto / minmax(0, 1fr);
+  }
+
+  /* The title stands over its own number, and the picture has the whole height beside them. */
+  .movements:not([data-count='3']) section > * {
+    grid-area: 1 / 1;
+  }
+
+  .movements:not([data-count='3']) :is(h3, h4) {
+    max-width: 38%;
+    font-size: 18px;
+  }
+
+  .movements:not([data-count='3']) .movement {
+    align-content: stretch;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 60%);
+    grid-template-rows: 1fr auto;
+    gap: var(--s-2) var(--s-6);
+    min-height: 300px;
+  }
+
+  .movements:not([data-count='3']) .movement svg {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+
+  .movements:not([data-count='3']) .movement__facts {
+    align-self: end;
+  }
+
+  .movements:not([data-count='3']) .movement__caption {
+    align-self: start;
+  }
+
+  .answer--wide .movements[data-count='1'] {
+    max-width: 760px;
+  }
+
+  .movements[data-count='3'] {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    column-gap: var(--s-8);
+  }
+
+  .pattern {
+    grid-template-columns: 240px minmax(0, 1fr);
+    column-gap: var(--s-8);
+  }
+
+  .pattern .index-arc {
+    width: 240px;
+    margin-bottom: 0;
+  }
+
+  .pattern__body {
+    display: grid;
+    gap: var(--s-5);
+  }
+
+  /* With room, the three weights share one bar. */
+  .pattern__parts {
+    display: flex;
+    gap: 4px;
+  }
+
+  .pattern__parts li {
+    display: block;
+    flex: var(--weight) 1 0;
+    min-width: 0;
+    padding: 18px 0 0;
+    background: linear-gradient(90deg, var(--sky), var(--aqua)) top / 100% 8px no-repeat;
+  }
+
+  .pattern__parts li > * {
+    display: block;
+  }
+}
+
+@container progress (min-width: 900px) {
+  .journey-hero__answer {
+    font-size: 42px;
+  }
+
+  .journey-hero:not(.journey-hero--quiet) .journey-hero__head {
+    padding-right: 150px;
+  }
+
+  .journey-hero__areas {
+    flex: none;
+  }
+
+  .journey-hero__bar > .button {
+    position: absolute;
+    top: var(--s-6);
+    right: var(--s-6);
+  }
+
+  .journey-entry strong {
+    display: inline;
+  }
+}
+
+@media (forced-colors: active) {
+  .journey-area[aria-pressed='true'] {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+
+  .journey-area b {
+    forced-color-adjust: none;
+  }
 }

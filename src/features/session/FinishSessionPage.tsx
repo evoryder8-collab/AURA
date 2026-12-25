@@ -1,8 +1,9 @@
 import { ArrowLeft, Check, Minus, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/design-system/Button'
 import { Input, Select, Textarea } from '@/components/design-system/FormField'
+import { Ranges } from '@/components/ui/Ranges'
 import { ScoreScale } from '@/components/ui/ScoreScale'
 import { Segmented } from '@/components/ui/Segmented'
 import {
@@ -25,15 +26,16 @@ import {
   type RomMovement,
 } from '@/domain/care'
 import { suggestBonusCareMinutes } from '@/domain/rules'
-import { getAppointment, getClient, getTherapist, sessionPointsFor } from '@/data/demo/selectors'
+import { getAppointment, getClient, getTherapist } from '@/data/demo/selectors'
 import { useDemoStore } from '@/data/demo/store'
 import { useAuth } from '@/features/auth/auth-context'
 import { bonusSentence, latestBonusCredit } from '@/features/client-home/bonusSentence'
-import { addDays, clockTime, zonedParts, zonedTimeToUtc } from '@/features/visits/slots'
+import { addDays, clockTime, serviceName, zonedParts, zonedTimeToUtc } from '@/features/visits/slots'
 import { fmtDay, fmtTime, minutesLabel, PRACTICE_TIME_ZONE, spanLabel } from '@/lib/formatting/time'
-import { canRunSession } from './sessionAccess'
-import './session.css'
+import { canRunSession, visibleSessionPoints } from './sessionAccess'
 import './finish.css'
+
+const list = new Intl.ListFormat('en-GB', { type: 'conjunction' })
 
 const CORRECTION_PROBLEM: Record<FinishCorrectionProblem, string> = {
   before_start: 'Enter a time after the session started.',
@@ -97,7 +99,7 @@ export function FinishSessionPage() {
   }
   if (!summary) return <Navigate to={`/therapist/session/${appointment.id}`} replace />
 
-  const points = sessionPointsFor(state, appointment)
+  const points = visibleSessionPoints(state, appointment)
   // The client's home sentence, built by the same calls from the ledger as it will be once confirmed.
   const draft: BonusCredit = {
     id: bonusCreditId(appointment.id),
@@ -169,141 +171,190 @@ export function FinishSessionPage() {
     setSaved(done)
   }
 
+  const startedAt = session?.startedAt ?? appointment.startsAt
+  const finishedAt = session?.finishedAt ?? Date.now()
+  const short = summary.bookedMinutes - summary.actualMinutes
+  const turn = ROM_MOVEMENTS[rom.movement]
+
   return (
     <div className="page finish">
-      <Link to="/therapist/today" className="back-link">
-        <ArrowLeft size={18} aria-hidden="true" /> Today
-      </Link>
       <header>
-        <p className="eyebrow">
-          {client?.displayName} ·{' '}
-          {abandoned
-            ? `started ${fmtDay(appointment.session?.startedAt ?? appointment.startsAt)} at ${fmtTime(appointment.session?.startedAt ?? appointment.startsAt)}`
-            : `${fmtTime(appointment.session?.startedAt ?? appointment.startsAt)}–${fmtTime(appointment.session?.finishedAt ?? Date.now())}`}
-        </p>
+        <Link to="/therapist/today" className="back-link">
+          <ArrowLeft size={18} aria-hidden="true" /> Today
+        </Link>
         <h1 className="title-lg">Session time</h1>
+        <p>
+          {client?.displayName}, {serviceName(appointment.sessionType).toLocaleLowerCase()},{' '}
+          <span className="num">
+            <Ranges text={abandoned ? `started ${fmtDay(startedAt)} at ${fmtTime(startedAt)}` : `${fmtTime(startedAt)}–${fmtTime(finishedAt)}`} />
+          </span>
+        </p>
       </header>
 
-      <section className="finish__times" aria-label="Session time">
-        <div>
-          <span className="eyebrow">Booked</span>
-          <strong className="num">{summary.bookedMinutes}</strong>
-          <span>minutes</span>
-        </div>
-        {abandoned ? (
-          // Not session time: shown as how long the timer ran, with no extra minutes until it is corrected.
-          <>
+      <div className="finish__main">
+        <section className="finish__time card card--hero" aria-label="Session time">
+          {abandoned ? null : (
+            <>
+              <h2 className="finish__answer">
+                {summary.extraMinutes ? (
+                  <>
+                    <em>{minutesLabel(summary.extraMinutes)}</em> more than booked
+                  </>
+                ) : short > 0 ? (
+                  `${minutesLabel(short)} shorter than booked`
+                ) : (
+                  'Finished as booked'
+                )}
+              </h2>
+              <div
+                className="finish__bar"
+                style={
+                  {
+                    '--given': Math.min(summary.actualMinutes, summary.bookedMinutes) / Math.max(summary.actualMinutes, summary.bookedMinutes),
+                    '--extra': summary.extraMinutes / Math.max(summary.actualMinutes, summary.bookedMinutes),
+                  } as CSSProperties
+                }
+                aria-hidden="true"
+              >
+                <i />
+                {summary.extraMinutes ? <i className="is-extra" /> : null}
+              </div>
+            </>
+          )}
+          <div className="finish__times">
             <div>
-              <span className="eyebrow">Timer ran</span>
-              <strong className="num">{spanLabel(summary.actualMinutes).split(/\s/)[0]}</strong>
-              <span>{spanLabel(summary.actualMinutes).split(/\s/)[1]}</span>
-            </div>
-            <div className="is-extra">
-              <span className="eyebrow">Extra</span>
-              <strong className="num" aria-label="not set">
-                –
-              </strong>
-              <span>set the end time</span>
-            </div>
-          </>
-        ) : (
-          <>
-            <div>
-              <span className="eyebrow">Actual</span>
-              <strong className="num">{summary.actualMinutes}</strong>
+              <span>Booked</span>
+              <strong className="num">{summary.bookedMinutes}</strong>
               <span>minutes</span>
             </div>
-            <div className="is-extra">
-              <span className="eyebrow">Extra</span>
-              <strong className="num">{summary.extraMinutes}</strong>
-              <span>minutes</span>
-            </div>
-          </>
-        )}
-      </section>
-
-      {confirmed ? null : abandoned ? (
-        <section className="card card--concern finish__correct" aria-labelledby="correct-title">
-          <h2 id="correct-title" className="title-md">
-            This timer was left running
-          </h2>
-          <p>
-            It ran for {spanLabel(summary.actualMinutes)} and was stopped on {fmtDay(session?.finishedAt ?? Date.now())} at{' '}
-            {fmtTime(session?.finishedAt ?? Date.now())}. Set when the session really ended. {client?.preferredName} sees no session time
-            or extra care from this visit until you do, and the correction is recorded in the activity log.
-          </p>
-          {endForm}
-        </section>
-      ) : (
-        <details className="finish__correct">
-          <summary>Stopped the timer late? Correct the end time</summary>
-          <p className="small muted">The corrected time replaces the timer’s, and the correction is recorded in the activity log.</p>
-          {endForm}
-        </details>
-      )}
-      <p role="status" className="finish__saved">
-        {endSaved}
-      </p>
-
-      <section className="finish__bonus card card--gold" aria-labelledby="bonus-title">
-        <h2 id="bonus-title" className="title-md">
-          Bonus Care minutes
-        </h2>
-        {confirmed ? (
-          <p className="finish__confirmed" role="status">
-            <Check size={18} aria-hidden="true" /> {minutesLabel(confirmed.minutes)} confirmed for {client?.preferredName}. This visit counts once.
-          </p>
-        ) : abandoned ? (
-          <p className="muted">Set when the session really ended, above, before confirming extra care.</p>
-        ) : (
-          <>
-            <p className="muted">Confirm the extra time you gave, or adjust it.</p>
-            <div className="finish__stepper">
-              <button type="button" className="icon-button" aria-label="One minute less" onClick={() => setMinutes(Math.max(0, minutes - 1))}>
-                <Minus size={20} aria-hidden="true" />
-              </button>
-              <label>
-                <span className="visually-hidden">Bonus Care minutes</span>
-                <input
-                  className="input num"
-                  inputMode="numeric"
-                  value={minutes}
-                  onChange={(event) => {
-                    const value = Number(event.target.value.replace(/\D/g, ''))
-                    setMinutes(Number.isFinite(value) ? Math.min(limit, value) : 0)
-                  }}
-                />
-              </label>
-              <button type="button" className="icon-button" aria-label="One minute more" onClick={() => setMinutes(Math.min(limit, minutes + 1))}>
-                <Plus size={20} aria-hidden="true" />
-              </button>
-            </div>
-            <Button size="lg" fullWidth onClick={() => state.confirmBonus(appointment.id, minutes)}>
-              Confirm {minutesLabel(minutes)}
-            </Button>
-            <Button variant="ghost" fullWidth onClick={() => {
-                state.resumeSession(appointment.id)
-                navigate(`/therapist/session/${appointment.id}`)
-              }}>
-              Finished by mistake? Resume the session
-            </Button>
-          </>
-        )}
-        {preview && !abandoned ? (
-          <div className="finish__preview">
-            <span className="eyebrow">{confirmed ? `${client?.preferredName} sees` : `${client?.preferredName} will see`}</span>
-            <p>{preview}</p>
+            {abandoned ? (
+              // Not session time: shown as how long the timer ran, with no extra minutes until it is corrected.
+              <>
+                <div>
+                  <span>Timer ran</span>
+                  <strong className="num">{spanLabel(summary.actualMinutes).split(/\s/)[0]}</strong>
+                  <span>{spanLabel(summary.actualMinutes).split(/\s/)[1]}</span>
+                </div>
+                <div className="is-extra">
+                  <span>Extra</span>
+                  <strong className="num" aria-label="not set">
+                    –
+                  </strong>
+                  <span>set the end time</span>
+                </div>
+              </>
+            ) : (
+              <>
+                <div>
+                  <span>Actual</span>
+                  <strong className="num">{summary.actualMinutes}</strong>
+                  <span>minutes</span>
+                </div>
+                <div className="is-extra">
+                  <span>Extra</span>
+                  <strong className="num">{summary.extraMinutes}</strong>
+                  <span>minutes</span>
+                </div>
+              </>
+            )}
           </div>
+          {confirmed || abandoned ? null : (
+            <details className="finish__late">
+              <summary>Stopped the timer late? Correct the end time</summary>
+              <p>The corrected time replaces the timer’s, and the correction is recorded in the activity log.</p>
+              {endForm}
+            </details>
+          )}
+          <p role="status" className="finish__saved">
+            {endSaved}
+          </p>
+        </section>
+
+        {!confirmed && abandoned ? (
+          <section className="card card--concern finish__correct" aria-labelledby="correct-title">
+            <h2 id="correct-title" className="title-md">
+              This timer was left running
+            </h2>
+            <p>
+              It ran for {spanLabel(summary.actualMinutes)} and was stopped on {fmtDay(finishedAt)} at {fmtTime(finishedAt)}. Set when the
+              session really ended. {client?.preferredName} sees no session time or extra care from this visit until you do, and the
+              correction is recorded in the activity log.
+            </p>
+            {endForm}
+          </section>
         ) : null}
-      </section>
+
+        <section className="finish__bonus card card--gold" aria-labelledby="bonus-title">
+          <h2 id="bonus-title" className="title-md">
+            Extra care to give
+          </h2>
+          {confirmed ? (
+            <p className="finish__confirmed" role="status">
+              <Check size={22} aria-hidden="true" /> {minutesLabel(confirmed.minutes)} confirmed for {client?.preferredName}. This visit counts once.
+            </p>
+          ) : abandoned ? (
+            <p>Set when the session really ended, above, before confirming extra care.</p>
+          ) : (
+            <>
+              <p>Confirm the extra time you gave, or adjust it.</p>
+              <div className="finish__stepper">
+                <button type="button" className="icon-button" aria-label="One minute less" onClick={() => setMinutes(Math.max(0, minutes - 1))}>
+                  <Minus size={24} aria-hidden="true" />
+                </button>
+                <label>
+                  <span className="visually-hidden">Extra care in minutes</span>
+                  <input
+                    className="input num"
+                    inputMode="numeric"
+                    value={minutes}
+                    onChange={(event) => {
+                      const value = Number(event.target.value.replace(/\D/g, ''))
+                      setMinutes(Number.isFinite(value) ? Math.min(limit, value) : 0)
+                    }}
+                  />
+                </label>
+                <button type="button" className="icon-button" aria-label="One minute more" onClick={() => setMinutes(Math.min(limit, minutes + 1))}>
+                  <Plus size={24} aria-hidden="true" />
+                </button>
+              </div>
+            </>
+          )}
+          {preview && !abandoned ? (
+            <div className="finish__preview">
+              <span>{confirmed ? `${client?.preferredName} sees` : `${client?.preferredName} will see`}</span>
+              <p>{preview}</p>
+            </div>
+          ) : null}
+          {confirmed || abandoned ? null : (
+            <>
+              <Button size="lg" fullWidth onClick={() => state.confirmBonus(appointment.id, minutes)}>
+                Confirm {minutesLabel(minutes)}
+              </Button>
+              <p className="finish__resume">
+                Finished by mistake?{' '}
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => {
+                    state.resumeSession(appointment.id)
+                    navigate(`/therapist/session/${appointment.id}`)
+                  }}
+                >
+                  Resume the session
+                </button>
+              </p>
+            </>
+          )}
+        </section>
+      </div>
 
       <section className="card finish__measures" aria-labelledby="measures-title">
         <h2 id="measures-title" className="title-md">
-          Quick measures <span className="muted small">optional</span>
+          Quick measures, if you took any
         </h2>
         {points.map((point) => (
-          <div key={point.area} className="field">
-            <span className="field__label">{areaLabel(point.region, point.side)} — stiffness by palpation</span>
+          <div key={point.area} className="finish__measure">
+            <h3>{areaLabel(point.region, point.side)}, stiffness by touch</h3>
             <ScoreScale
               label={`${areaLabel(point.region, point.side)} stiffness, 0 to 10`}
               value={stiffness[point.area] ?? null}
@@ -314,61 +365,79 @@ export function FinishSessionPage() {
             />
           </div>
         ))}
-        <fieldset className="finish__rom">
-          <legend className="field__label">Range of motion</legend>
-          <Select value={rom.movement} onChange={(event) => setRom((current) => ({ ...current, movement: event.target.value as RomMovement }))} aria-label="Movement">
-            {(Object.keys(ROM_MOVEMENTS) as RomMovement[]).map((movement) => (
-              <option key={movement} value={movement}>
-                {ROM_MOVEMENTS[movement].label}
-              </option>
-            ))}
-          </Select>
-          {rom.movement === 'trunk_flexion' ? null : (
-            <Segmented label="Side measured" value={rom.side} onChange={(side) => setRom((current) => ({ ...current, side }))} options={[{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]} />
-          )}
-          <label className="finish__degrees">
-            <Input inputMode="numeric" value={rom.degrees} placeholder="e.g. 55" aria-label="Degrees" onChange={(event) => setRom((current) => ({ ...current, degrees: event.target.value.replace(/[^\d]/g, '').slice(0, 3) }))} />
-            <span aria-hidden="true">°</span>
-          </label>
-          <Select value={rom.method} onChange={(event) => setRom((current) => ({ ...current, method: event.target.value as RomMethod }))} aria-label="Measurement method">
-            {(Object.keys(ROM_METHOD_LABEL) as RomMethod[]).map((method) => (
-              <option key={method} value={method}>
-                {ROM_METHOD_LABEL[method]}
-              </option>
-            ))}
-          </Select>
+        <fieldset className="finish__measure finish__rom">
+          <legend>Range of motion</legend>
+          <div className="finish__movement">
+            <Select value={rom.movement} onChange={(event) => setRom((current) => ({ ...current, movement: event.target.value as RomMovement }))} aria-label="Movement">
+              {(Object.keys(ROM_MOVEMENTS) as RomMovement[]).map((movement) => (
+                <option key={movement} value={movement}>
+                  {ROM_MOVEMENTS[movement].label}
+                </option>
+              ))}
+            </Select>
+            {rom.movement === 'trunk_flexion' ? null : (
+              <Segmented label="Side measured" value={rom.side} onChange={(side) => setRom((current) => ({ ...current, side }))} options={[{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]} />
+            )}
+          </div>
+          <div className="finish__degrees">
+            <label>
+              <Input className="input num" inputMode="numeric" value={rom.degrees} placeholder="0" aria-label="Degrees" onChange={(event) => setRom((current) => ({ ...current, degrees: event.target.value.replace(/[^\d]/g, '').slice(0, 3) }))} />
+              <span aria-hidden="true">°</span>
+            </label>
+            {/* The same number under a thumb. Nothing is recorded until it is moved or typed. */}
+            <input
+              type="range"
+              min={0}
+              max={turn.typicalDegrees}
+              value={rom.degrees === '' ? 0 : Math.min(turn.typicalDegrees, Number(rom.degrees))}
+              aria-label="Slide to set the degrees"
+              aria-valuetext={rom.degrees === '' ? 'Not measured' : `${rom.degrees} degrees`}
+              onChange={(event) => setRom((current) => ({ ...current, degrees: event.target.value }))}
+            />
+            <p>
+              {rom.degrees === '' ? 'Not measured yet. ' : ''}Typical range reaches <span className="num">{turn.typicalDegrees}°</span>
+            </p>
+          </div>
+          <Segmented
+            label="Measurement method"
+            value={rom.method}
+            onChange={(method) => setRom((current) => ({ ...current, method }))}
+            options={(Object.keys(ROM_METHOD_LABEL) as RomMethod[]).map((method) => ({ value: method, label: ROM_METHOD_LABEL[method] }))}
+          />
         </fieldset>
-        <div className="field">
-          <span className="field__label">Session note</span>
+        <div className="finish__measure">
+          <h3>Session note</h3>
           <Segmented
             label="Who the note is for"
             value={visibility}
             onChange={setVisibility}
             options={[
-              { value: 'private', label: 'Private working note' },
-              { value: 'report', label: 'For a doctor’s report' },
+              { value: 'private', label: 'Private' },
+              { value: 'report', label: 'For a report' },
             ]}
           />
           <Textarea value={note} rows={3} maxLength={1200} onChange={(event) => setNote(event.target.value)} aria-label="Session note" />
-          <span className="field__hint">
+          <p>
             {visibility === 'private'
               ? 'Private notes stay inside the practice and never appear in a report.'
               : 'Notes for a report can be chosen and edited when you prepare one; nothing is shared without the client’s consent.'}
-          </span>
+          </p>
         </div>
-        <Button variant="secondary" onClick={saveMeasures}>
+        <Button variant="secondary" size="lg" onClick={saveMeasures}>
           Save measures and note
         </Button>
-        {saved.length ? (
-          <p className="finish__saved" role="status">
-            Saved: {saved.join(' · ')}
-          </p>
-        ) : null}
+        <p className="finish__saved" role="status">
+          {saved.length ? `Saved: ${list.format(saved)}.` : ''}
+        </p>
       </section>
 
-      <Button size="lg" variant={confirmed ? 'primary' : 'ghost'} onClick={() => navigate('/therapist/today')} disabled={!confirmed}>
-        {confirmed ? 'Done' : 'Confirm Bonus Care minutes to finish'}
-      </Button>
+      {confirmed ? (
+        <Button size="lg" onClick={() => navigate('/therapist/today')}>
+          Done
+        </Button>
+      ) : (
+        <p className="finish__left">The visit is finished once its extra care is confirmed.</p>
+      )}
     </div>
   )
 }

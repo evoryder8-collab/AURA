@@ -211,16 +211,18 @@ export function entryWhen(at: number, latest: boolean, now: number): string {
 export type AnswerKey = 'tracks' | 'response' | 'goals' | 'movement' | 'stiffness'
 
 /**
- * The answers in reading order, for one column on a phone and two equal ones beside each other. Tracks and
- * movement stand tall, the rest are of one height, so like pairs with like; whoever is left over takes a row.
+ * The answers in reading order, for one column on a phone and two equal ones beside each other. A person moving
+ * stands tall, so one movement goes beside the tracks, whose rows can spread, and several share a row of their own.
+ * The rest are of one height and pair up; whoever is left over takes a row.
  */
 export function arrange(present: ReadonlySet<AnswerKey>, movements = 1): Array<{ readonly key: AnswerKey; readonly wide: boolean }> {
   const rest = (['response', 'stiffness', 'goals', 'movement'] as const).filter((key) => present.has(key))
-  const odd = rest.length % 2 === 1
   const pair = (keys: readonly AnswerKey[]) => keys.map((key, index) => ({ key, wide: keys.length % 2 === 1 && index === keys.length - 1 }))
   if (!present.has('tracks')) return pair(rest)
-  if (present.has('movement') && movements > 2) return [{ key: 'tracks', wide: true }, ...pair(rest.filter((key) => key !== 'movement')), { key: 'movement', wide: true }]
-  if (present.has('movement') && (odd || movements > 1)) return pair(['tracks', 'movement', ...rest.filter((key) => key !== 'movement')])
+  if (present.has('movement')) {
+    const others = rest.filter((key) => key !== 'movement')
+    return movements > 1 ? [{ key: 'tracks', wide: true }, { key: 'movement', wide: true }, ...pair(others)] : pair(['tracks', 'movement', ...others])
+  }
   if (rest.length === 1) return pair(['tracks', ...rest])
   return [{ key: 'tracks', wide: true }, ...pair(rest)]
 }

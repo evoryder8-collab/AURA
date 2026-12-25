@@ -184,4 +184,10 @@ describe('arrange', () => {
       }
     }
   })
+
+  it('stands one movement beside the tracks and gives several a row of their own', () => {
+    const all = new Set(keys)
+    expect(arrange(all, 1).slice(0, 2)).toEqual([{ key: 'tracks', wide: false }, { key: 'movement', wide: false }])
+    expect(arrange(all, 2).slice(0, 2)).toEqual([{ key: 'tracks', wide: true }, { key: 'movement', wide: true }])
+  })
 })

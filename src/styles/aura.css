@@ -754,7 +754,7 @@ h3 {
 .pain-chip small {
   font-size: max(13px, 0.74em);
   font-weight: 700;
-  opacity: 0.72;
+  color: #2f2349;
 }
 
 /* ---------- Forms ---------- */

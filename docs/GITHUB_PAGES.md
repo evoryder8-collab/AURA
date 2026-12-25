@@ -66,7 +66,7 @@ The Pages build reads GitHub **Variables** with safe demo defaults. Configure th
 
 Every `VITE_` value is public in the JavaScript bundle. Use Variables rather than Secrets to make that public nature explicit. Never add a service-role key, AI/transcription key, token pepper, messaging credential, password, or deploy token to the Vite environment.
 
-The credential-free defaults deliberately produce a usable synthetic build and persistent `TEST BUILD — SYNTHETIC DATA ONLY` presentation.
+The credential-free defaults deliberately produce a usable synthetic build and persistent `Demo with fictional data` presentation.
 
 ## First deployment
 

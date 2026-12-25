@@ -1,0 +1,22 @@
+{
+  "width": 1240,
+  "height": 3000,
+  "units": "metres, axes of body-male.glb (+Y up, figure faces +Z, anatomical left +X)",
+  "mapping": "imageX = (x - left) / (right - left) * width; imageY = (top - y) / (top - bottom) * height; pixel (0,0) is the top-left corner",
+  "front": {
+    "left": -0.36402,
+    "right": 0.36402,
+    "bottom": -0.03091,
+    "top": 1.73045
+  },
+  "back": {
+    "left": 0.36402,
+    "right": -0.36402,
+    "bottom": -0.03091,
+    "top": 1.73045
+  },
+  "size": {
+    "width": 0.67055,
+    "height": 1.69972
+  }
+}

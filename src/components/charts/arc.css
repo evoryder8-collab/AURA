@@ -1,0 +1,104 @@
+.index-arc {
+  container-type: inline-size;
+  width: min(100%, 240px);
+  justify-items: center;
+  border-radius: 28px;
+}
+
+.index-arc svg {
+  width: 100%;
+  overflow: visible;
+}
+
+.index-arc path {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.index-arc__track {
+  stroke: rgba(196, 208, 255, 0.11);
+  stroke-width: 16;
+}
+
+.index-arc__fill,
+.index-arc__glow {
+  stroke: url(#index-arc-light);
+  stroke-width: 16;
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: calc(1 - var(--share));
+  transition: stroke-dashoffset 1300ms var(--glide);
+}
+
+.index-arc__glow {
+  stroke-width: 34;
+  stroke-opacity: 0.14;
+}
+
+.index-arc[data-phase='waiting'] .index-arc__fill,
+.index-arc[data-phase='waiting'] .index-arc__glow {
+  stroke-dashoffset: calc(1 - var(--from));
+}
+
+.index-arc__first,
+.index-arc__turner i {
+  position: absolute;
+  border-radius: 50%;
+}
+
+.index-arc__first {
+  width: 10px;
+  height: 10px;
+  margin: -5px;
+  background: rgba(240, 243, 255, 0.85);
+}
+
+/* The head rides the arc: it is placed at its end and turned back to the first value. The turning
+   point has no size, so nothing sweeps outside the chart's box. */
+.index-arc__turner {
+  position: absolute;
+  top: 50cqw;
+  left: 50cqw;
+  width: 0;
+  height: 0;
+  transition: transform 1300ms var(--glide);
+}
+
+.index-arc__turner i {
+  width: 24px;
+  height: 24px;
+  margin: -12px;
+  background: radial-gradient(circle at 38% 32%, #fff 24%, #c9fff5 60%, #7af0dc);
+}
+
+.index-arc[data-phase='waiting'] .index-arc__turner {
+  transform: rotate(var(--turn));
+}
+
+.index-arc__figure {
+  position: absolute;
+  inset: 0 0 auto;
+  aspect-ratio: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  font-size: 15px;
+  color: var(--text-dim);
+}
+
+.index-arc__number {
+  font-family: var(--font-display);
+  font-size: 68px;
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  color: var(--text);
+}
+
+.index-arc__caption {
+  margin-top: -26px;
+  font-size: 15.5px;
+  color: var(--text-soft);
+  text-align: center;
+  text-wrap: balance;
+}

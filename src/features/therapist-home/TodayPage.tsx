@@ -160,6 +160,7 @@ function Delta({ change }: { change: Change }) {
 function NextBrief({ appointment, state, now }: { appointment: DemoAppointment; state: DemoState; now: number }) {
   const wide = useMediaQuery('(min-width: 1100px)')
   const client = getClient(state, appointment.clientId)
+  if (!client) return null
   const previous = previousVisit(state, appointment)
   const previousTherapist = getTherapist(state, previous?.therapistId)
   const updates = preVisitUpdates(state, appointment)
@@ -169,12 +170,11 @@ function NextBrief({ appointment, state, now }: { appointment: DemoAppointment; 
   const points = sessionPointsFor(state, appointment)
   const started = Boolean(appointment.session?.startedAt && !appointment.session.finishedAt)
   const markers: BodyMarker[] = points.map((point) => ({ area: point.area, pain: point.pain, label: areaLabel(point.region, point.side) }))
-  const face = markers.length > 0 && markers.every((marker) => anchorFor(marker.area)?.surface === 'back') ? 'back' : 'front'
+  const face = markers.length > 0 && markers.every((marker) => anchorFor(client.figure, marker.area)?.surface === 'back') ? 'back' : 'front'
   const latest = updates[0]
   const headline = latest ? changesIn(latest, before)[0] : undefined
   const others = latest ? changesIn(latest, before).slice(1) : []
 
-  if (!client) return null
   return (
     <section className="next edge-light rise" aria-labelledby="next-name">
       <div className="next__top">
@@ -248,9 +248,9 @@ function NextBrief({ appointment, state, now }: { appointment: DemoAppointment; 
         </div>
         <div className="next__figure">
           {wide ? (
-            <BodyStage face={face} variant="compact" markers={markers} label={`${client.preferredName}'s reported areas`} />
+            <BodyStage figure={client.figure} face={face} variant="compact" markers={markers} label={`${client.preferredName}'s reported areas`} />
           ) : (
-            <BodyThumb face={face} markers={markers} label={`${client.preferredName}'s reported areas`} />
+            <BodyThumb figure={client.figure} face={face} markers={markers} label={`${client.preferredName}'s reported areas`} />
           )}
         </div>
       </div>

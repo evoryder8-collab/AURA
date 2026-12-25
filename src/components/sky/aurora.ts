@@ -1,9 +1,9 @@
 import { isSoftwareRenderer } from '@/lib/webgl/renderer'
 
 /**
- * The living sky: aurora ribbons with curtain streaks and silk-bright crests, drifting orbs of
- * light and fine dither, drawn at low resolution (soft light needs few pixels) and upscaled.
- * Kept dark overall so white type stays readable; the ribbons are the light.
+ * The living sky: broad, soft light that seems to come from beyond the top of the screen and
+ * drifts slowly over deep indigo. It has no crest lines and no bands, so type can sit anywhere.
+ * Drawn at low resolution (soft light needs few pixels) and upscaled.
  */
 const vertexSource = `
 attribute vec2 aPosition;
@@ -42,57 +42,54 @@ float noise(vec2 p) {
 
 float fbm(vec2 p) {
   float value = 0.0;
-  float amplitude = 0.5;
-  for (int i = 0; i < 4; i++) {
+  float amplitude = 0.55;
+  for (int i = 0; i < 3; i++) {
     value += amplitude * noise(p);
-    p *= 2.03;
-    amplitude *= 0.5;
+    p = p * 2.02 + 17.3;
+    amplitude *= 0.45;
   }
   return value;
 }
 
-vec3 ribbon(vec2 p, float t, float base, float amp, float freq, float speed, float width, vec3 colour, float phase) {
-  float y = base
-    + amp * sin(p.x * freq + t * speed + phase)
-    + amp * 0.5 * sin(p.x * freq * 2.3 - t * speed * 1.6 + phase * 1.7)
-    + (fbm(vec2(p.x * 1.4 + t * 0.06, phase)) - 0.5) * 0.22;
-  float d = p.y - y;
-  float glow = exp(-(d * d) / (width * width));
-  // Aurora curtains rise from the crest and fade upwards, combed into vertical streaks.
-  float curtain = smoothstep(-0.035, 0.015, d) * exp(-max(d, 0.0) * 9.0);
-  float streaks = 0.5 + 0.5 * fbm(vec2(p.x * 9.0 + t * 0.3, t * 0.12 + phase));
-  float silk = exp(-(d * d) / 0.0012);
-  return colour * (glow * 0.42 + curtain * 0.26) * streaks + mix(colour, vec3(1.0), 0.35) * silk * 0.3;
+/* A wide pool of light with a very long falloff. */
+float pool(vec2 p, vec2 at, vec2 spread) {
+  vec2 d = (p - at) / spread;
+  return exp(-dot(d, d));
 }
 
 void main() {
   vec2 uv = vUv;
   float aspect = uRes.x / uRes.y;
-  vec2 p = vec2(uv.x * aspect, uv.y);
-  float t = uTime * mix(1.0, 0.4, uCalm);
-  p.y += uScroll * 0.18;
+  float wide = max(aspect, 0.62);
+  float t = uTime * mix(1.0, 0.45, uCalm);
+  vec2 p = vec2((uv.x - 0.5) * wide, uv.y + uScroll * 0.05);
 
-  vec2 warp = vec2(fbm(p * 1.25 + t * 0.04), fbm(p * 1.25 - t * 0.035 + 7.3));
-  p += (warp - 0.5) * 0.38;
+  vec2 warp = vec2(fbm(p * 1.1 + vec2(t * 0.022, 0.0)), fbm(p * 1.1 + vec2(4.7, -t * 0.019)));
+  vec2 q = p + (warp - 0.5) * 0.55;
 
-  vec3 colour = mix(vec3(0.016, 0.02, 0.055), vec3(0.055, 0.07, 0.19), smoothstep(-0.1, 1.1, uv.y));
-  colour += ribbon(p, t, 0.80, 0.07, 1.5, 0.42, 0.07, vec3(0.18, 0.92, 0.78), 0.0);
-  colour += ribbon(p, t, 0.55, 0.09, 1.15, -0.33, 0.085, vec3(0.52, 0.38, 1.0), 2.1) * 0.9;
-  colour += ribbon(p, t, 0.26, 0.06, 1.9, 0.27, 0.065, vec3(1.0, 0.58, 0.32), 4.3) * 0.85;
+  vec3 colour = mix(vec3(0.018, 0.021, 0.055), vec3(0.036, 0.046, 0.125), smoothstep(0.0, 1.0, uv.y));
 
-  vec2 o1 = vec2(aspect * (0.82 + 0.12 * sin(t * 0.16)), 0.92 + 0.07 * cos(t * 0.13));
-  colour += vec3(0.16, 0.78, 0.70) * 0.2 * exp(-dot(p - o1, p - o1) * 3.2);
-  vec2 o2 = vec2(aspect * (0.14 + 0.14 * cos(t * 0.11)), 0.12 + 0.09 * sin(t * 0.15));
-  colour += vec3(1.0, 0.48, 0.42) * 0.17 * exp(-dot(p - o2, p - o2) * 3.6);
-  vec2 o3 = vec2(aspect * (0.5 + 0.3 * sin(t * 0.07 + 1.0)), 0.45 + 0.1 * cos(t * 0.09));
-  colour += vec3(0.45, 0.35, 1.0) * 0.1 * exp(-dot(p - o3, p - o3) * 4.0);
+  // Three sources above the screen, each wandering on its own slow path.
+  float s1 = pool(q, vec2(wide * (-0.42 + 0.10 * sin(t * 0.11)), 1.20 + 0.05 * sin(t * 0.17)), vec2(0.62 * wide + 0.12, 0.56));
+  float s2 = pool(q, vec2(wide * (0.10 + 0.14 * sin(t * 0.083 + 1.7)), 1.26), vec2(0.60 * wide + 0.12, 0.66));
+  float s3 = pool(q, vec2(wide * (0.52 + 0.09 * cos(t * 0.097)), 1.14 + 0.06 * cos(t * 0.13)), vec2(0.52 * wide + 0.12, 0.50));
+  colour += vec3(0.060, 0.560, 0.520) * s1 * 0.50;
+  colour += vec3(0.130, 0.230, 0.780) * s2 * 0.40;
+  colour += vec3(0.440, 0.260, 0.920) * s3 * 0.40;
+
+  // Broad shafts falling from far above: the angle to a point high over the screen, softly mottled.
+  vec2 v = p - vec2(0.12 * wide, 2.1);
+  float angle = atan(v.x, -v.y);
+  float shafts = smoothstep(0.30, 0.86, fbm(vec2(angle * 5.5 + t * 0.028, t * 0.036)));
+  float reach = smoothstep(0.05, 1.05, uv.y + (warp.x - 0.5) * 0.35);
+  colour += mix(vec3(0.16, 0.50, 0.78), vec3(0.40, 0.42, 0.98), warp.y) * shafts * reach * reach * 0.21;
+
+  // The last of dusk, low and far away: rose-violet, never orange (orange over indigo turns brown).
+  colour += vec3(0.330, 0.130, 0.420) * pool(q, vec2(wide * (0.30 + 0.12 * sin(t * 0.07)), -0.22), vec2(0.70 * wide + 0.1, 0.40)) * 0.42;
 
   colour *= mix(1.0, 0.5, uCalm);
-  // smoothstep needs edge0 < edge1 (reversed edges are undefined and give 0 on ANGLE/Metal).
-  float vignette = 1.0 - smoothstep(0.25, 1.3, length((uv - 0.5) * vec2(aspect * 0.85, 1.0)));
-  colour *= mix(0.45, 0.6, vignette);
-  colour = 1.0 - exp(-colour * 1.15);
-  colour += (hash(mod(gl_FragCoord.xy, 64.0) + fract(t)) - 0.5) * (3.0 / 255.0);
+  colour = 1.0 - exp(-colour * 1.08);
+  colour += (hash(mod(gl_FragCoord.xy, 64.0) + fract(t)) - 0.5) * (2.6 / 255.0);
   gl_FragColor = vec4(colour, 1.0);
 }
 `

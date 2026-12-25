@@ -1,6 +1,6 @@
-"""Draw every anchor onto the print renders through views.json, to check alignment by eye.
+"""Draw every anchor of both figures onto the print renders through views.json, to check alignment by eye.
 
-  python3 scripts/body/proof.py <output dir>      (needs Pillow; writes front.png and back.png there)
+  python3 scripts/body/proof.py <output dir>      (needs Pillow; writes <figure>-front.png and <figure>-back.png there)
 """
 
 import json
@@ -19,11 +19,10 @@ def project(view, x, y, width, height):
     return px, py
 
 
-def main(out_dir):
-    os.makedirs(out_dir, exist_ok=True)
-    with open(os.path.join(ROOT, "public", "body", "views.json")) as fh:
+def draw_figure(figure, out_dir):
+    with open(os.path.join(ROOT, "public", "body", figure, "views.json")) as fh:
         views = json.load(fh)
-    with open(os.path.join(ROOT, "src", "features", "body", "anchors.json")) as fh:
+    with open(os.path.join(ROOT, "src", "features", "body", f"anchors-{figure}.json")) as fh:
         anchors = json.load(fh)
     try:
         font = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 26)
@@ -31,7 +30,7 @@ def main(out_dir):
         font = ImageFont.load_default()
     colours = {"front": (214, 40, 57), "back": (36, 99, 235), "edge": (16, 150, 72)}
     for name in ("front", "back"):
-        img = Image.open(os.path.join(ROOT, "public", "body", f"{name}.png")).convert("RGBA")
+        img = Image.open(os.path.join(ROOT, "public", "body", figure, f"{name}.png")).convert("RGBA")
         bg = Image.new("RGBA", img.size, (255, 255, 255, 255))
         bg.alpha_composite(img)
         draw = ImageDraw.Draw(bg)
@@ -48,10 +47,14 @@ def main(out_dir):
             else:
                 tx, ty = (x + 16 if x > views["width"] / 2 else x - 16 - width), y - 15
             draw.text((tx, ty), label, fill=(20, 20, 20), font=font, stroke_width=3, stroke_fill=(255, 255, 255))
-        draw.text((20, 20), f"{name.upper()}  (L = anatomical left, +X)", fill=(20, 20, 20), font=font)
-        bg.convert("RGB").save(os.path.join(out_dir, f"{name}.png"))
-        print(os.path.join(out_dir, f"{name}.png"))
+        draw.text((20, 20), f"{figure.upper()}, {name.upper()}  (L = anatomical left, +X)", fill=(20, 20, 20), font=font)
+        path = os.path.join(out_dir, f"{figure}-{name}.png")
+        bg.convert("RGB").save(path)
+        print(path)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else ".")
+    folder = sys.argv[1] if len(sys.argv) > 1 else "."
+    os.makedirs(folder, exist_ok=True)
+    for each in ("female", "male"):
+        draw_figure(each, folder)

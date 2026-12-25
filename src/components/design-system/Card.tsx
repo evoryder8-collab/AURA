@@ -3,7 +3,8 @@ import type { HTMLAttributes, ReactNode } from 'react'
 
 type CardProps = HTMLAttributes<HTMLElement> & {
   as?: 'article' | 'section' | 'div'
-  tone?: 'default' | 'dark' | 'soft' | 'gold' | 'concern'
+  /** hero = the one surface per screen that carries the answer; flat (or soft) = quiet grouping; gold = gifted extra care. */
+  tone?: 'default' | 'hero' | 'flat' | 'soft' | 'gold' | 'concern'
   interactive?: boolean
   eyebrow?: string
   title?: string

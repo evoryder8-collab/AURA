@@ -16,7 +16,7 @@ import {
   latestByArea,
   type NoteVisibility,
 } from '@/domain/care'
-import type { DemoState } from '@/data/demo/model'
+import type { DemoClient, DemoState } from '@/data/demo/model'
 import type { DemoStore } from '@/data/demo/store'
 import {
   clientAppointments,
@@ -122,7 +122,7 @@ export function ClientProfilePage() {
 
       {tab === 'overview' ? (
         <>
-          <Overview clientId={client.id} state={state} onTab={setTab} />
+          <Overview client={client} state={state} onTab={setTab} />
           <ProgressPhotos client={client} />
         </>
       ) : null}
@@ -136,14 +136,15 @@ export function ClientProfilePage() {
 }
 
 function Overview({
-  clientId,
+  client,
   state,
   onTab,
 }: {
-  clientId: string
+  client: DemoClient
   state: DemoState
   onTab: (tab: Tab) => void
 }) {
+  const clientId = client.id
   const now = Date.now()
   const observations = clientObservations(state, clientId)
   // Recent means recorded or confirmed as still accurate in the last 30 days; the score keeps its own date.
@@ -161,7 +162,7 @@ function Overview({
     detail: relativeDay(point.observedAt, now),
   }))
   const face =
-    markers.length && markers.every((marker) => anchorFor(marker.area)?.surface === 'back')
+    markers.length && markers.every((marker) => anchorFor(client.figure, marker.area)?.surface === 'back')
       ? 'back'
       : 'front'
   const reports = state.reports.filter((report) => report.clientId === clientId)
@@ -169,7 +170,7 @@ function Overview({
   return (
     <div className="profile__overview">
       <section className="profile__figure card" aria-label="Latest reported areas">
-        <BodyStage face={face} variant="compact" markers={markers} label="Latest reported areas" />
+        <BodyStage figure={client.figure} face={face} variant="compact" markers={markers} label="Latest reported areas" />
       </section>
       <div className="stack">
         <section className="card" aria-labelledby="latest-areas">

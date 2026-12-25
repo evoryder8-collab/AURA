@@ -3,8 +3,8 @@ import { useId, type CSSProperties, type KeyboardEvent } from 'react'
 import { painColor } from './pain'
 
 /**
- * A 0–10 picker built as a radio group: one tap per score, arrow keys to move,
- * and zero is as easy to reach as any other number.
+ * A 0 to 10 picker built as a radio group: one tap per score, arrow keys to move. The keys keep a
+ * thumb-sized target at every width (see `.score-scale` for how they fold).
  */
 export function ScoreScale({
   label,
@@ -61,8 +61,8 @@ export function ScoreScale({
         })}
       </div>
       <div className="score-scale__ends" aria-hidden="true">
-        <span>0 · {lowLabel}</span>
-        <span>{highLabel} · 10</span>
+        <span>{lowLabel}</span>
+        <span>{highLabel}</span>
       </div>
     </div>
   )

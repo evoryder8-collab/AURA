@@ -2,7 +2,7 @@
 
 AURA connects what a massage client feels between appointments, what their therapist needs to know before they arrive, what happens at the table, and what deserves professional review afterwards. It serves independent massage therapists, small practices with several therapists, and their clients, in one React application with a therapist portal and a client portal.
 
-> **Synthetic-data test build:** this repository is not approved for real client or health data. Outside an explicitly approved production configuration, the interface displays `TEST BUILD — SYNTHETIC DATA ONLY` and uses clearly fictional records.
+> **Synthetic-data test build:** this repository is not approved for real client or health data. Outside an explicitly approved production configuration, the interface displays `Demo with fictional data` and uses clearly fictional records.
 
 Published demo: [https://evoryder8-collab.github.io/AURA/](https://evoryder8-collab.github.io/AURA/)
 
@@ -103,7 +103,7 @@ To reset local demo state, use the in-application reset action. `npm run seed:de
 
 Therapist portraits live in `public/portraits/` as a transparent `*-hero.webp` (reveal) and a head-and-shoulders `*-avatar.webp` (lists, bookings, signed-in rail), referenced from `portrait` in `src/data/demo/people.ts`; people without one get a monogram. Connected client portraits are never looked up before authentication.
 
-The anatomical body is built from CC0 MakeHuman data by `scripts/body/` in Blender (see its README and `public/models/CREDITS.md`). It produces `public/models/aura-body.glb`, the print renders `public/body/front.png` and `back.png` with their exact frames in `views.json`, and the surface anchors in `src/features/body/anchors.json`.
+The female and male figures are built from CC0 Blender Studio base meshes by `scripts/body/` in Blender (see its README and `public/models/CREDITS.md`). It produces `public/models/body-<figure>.glb`, the pictures and their frames in `public/body/<figure>/`, and the surface anchors in `src/features/body/anchors-<figure>.json`. Which figure a client sees comes from the `figure` field of their record.
 
 ## Environment variables
 

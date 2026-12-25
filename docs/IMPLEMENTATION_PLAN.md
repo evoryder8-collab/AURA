@@ -17,7 +17,7 @@ Exit gate: a credential-free production build opens in synthetic demo mode and t
 ## Phase 1 — synthetic application shell
 
 - [x] Premium animated role entrance with reduced-motion behavior and remembered visual preference
-- [x] Explicit persistent `TEST BUILD — SYNTHETIC DATA ONLY` indicator outside production
+- [x] Explicit persistent `Demo with fictional data` indicator outside production
 - [x] Responsive therapist and client layouts with accessible navigation
 - [x] Synthetic repository with at least three labelled fictional client records and reset action
 - [x] Therapist Today, Clients, Client dashboard, Session, Calendar, and Settings routes

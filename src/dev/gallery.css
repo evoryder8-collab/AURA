@@ -1,0 +1,32 @@
+.gallery {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 64px;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 40px 16px 120px;
+}
+
+.gallery__section,
+.gallery__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.gallery__section {
+  flex-direction: column;
+}
+
+.gallery__row {
+  width: 100%;
+}
+
+.gallery__row > .card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-content: start;
+  max-width: 100%;
+}

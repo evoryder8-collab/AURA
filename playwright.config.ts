@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test'
 
+// Checkouts of this repository can run their suites side by side, each on its own port.
+const origin = `http://127.0.0.1:${process.env.E2E_PORT ?? 4173}`
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
@@ -10,7 +13,7 @@ export default defineConfig({
   workers: process.env.CI ? 1 : undefined,
   reporter: process.env.CI ? [['html', { open: 'never' }], ['github']] : 'list',
   use: {
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL: origin,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },
@@ -18,9 +21,9 @@ export default defineConfig({
   webServer: {
     // CI tests the production bundle it just built; locally the dev server keeps feedback fast.
     command: process.env.CI
-      ? 'npx vite preview --host 127.0.0.1 --port 4173 --strictPort'
-      : 'npm run dev -- --host 127.0.0.1 --port 4173',
-    url: 'http://127.0.0.1:4173/AURA/',
+      ? `npx vite preview --host 127.0.0.1 --port ${new URL(origin).port} --strictPort`
+      : `npm run dev -- --host 127.0.0.1 --port ${new URL(origin).port} --strictPort`,
+    url: `${origin}/AURA/`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     env: {

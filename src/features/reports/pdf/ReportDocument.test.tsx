@@ -6,7 +6,7 @@
  * (both areas, front and back, every section).
  */
 import { renderToBuffer, renderToFile } from '@react-pdf/renderer'
-import type { DoctorReport } from '@/domain/care'
+import type { BodyFigure, DoctorReport } from '@/domain/care'
 import { createDemoState, DEMO_CLIENT_IDS, DEMO_THERAPIST_IDS } from '@/data/demo/fixtures'
 import type { DemoState } from '@/data/demo/model'
 import { parseBodyViews } from '../body'
@@ -66,22 +66,26 @@ function consentedReport(state: DemoState, patch: Partial<DoctorReport> = {}): D
 
 // No Node typings in the app project: read the environment through globalThis.
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {}
-const views = Object.values(import.meta.glob('/public/body/views.json', { eager: true, import: 'default' }))[0]
+const views = import.meta.glob('/public/body/*/views.json', { eager: true, import: 'default' })
 const publicBody = decodeURIComponent(new URL('../../../../public/body/', import.meta.url).pathname)
 
 /** The real print renders from public/body; without them the document says the figure is unavailable. */
-const bodyAssets = () => (views ? parseBodyViews(views, (file) => publicBody + file) : null)
+const bodyAssets = (figure: BodyFigure) => parseBodyViews(figure, views[`/public/body/${figure}/views.json`], (file) => `${publicBody}${figure}/${file}`)
 
 async function render(report: DoctorReport, state: DemoState, name: string) {
   const view = buildReportView(reportInputs(state, report))
-  const document = <ReportDocument view={view} body={bodyAssets()} />
+  const document = <ReportDocument view={view} body={bodyAssets(view.figure)} />
   if (env.REPORT_PDF_OUT) await renderToFile(document, `${env.REPORT_PDF_OUT}/${name}`)
   return { view, buffer: await renderToBuffer(document) }
 }
 
 describe('doctor report PDF', () => {
-  it('finds the anatomical model’s print renders', () => {
-    expect(bodyAssets()?.views.front.width).toBeGreaterThan(0)
+  it('finds the print renders of both figures', () => {
+    for (const figure of ['female', 'male'] as const) {
+      const body = bodyAssets(figure)
+      expect(body?.views.front.src).toContain(`/${figure}/front.png`)
+      expect(body?.anchors.get('shoulder:left')?.[0]).toBeGreaterThan(0)
+    }
   })
 
   it('renders the report with the builder defaults', async () => {

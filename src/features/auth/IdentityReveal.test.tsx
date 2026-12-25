@@ -7,7 +7,7 @@ const pratana: EntranceIdentity = {
   id: 'demo-therapist-amara',
   name: 'Pratana Halstrick',
   firstName: 'Pratana',
-  subtitle: 'Massage therapist · practice lead',
+  subtitle: 'Massage therapist, practice lead',
   portrait: { hero: 'portraits/pratana-hero.webp', avatar: 'portraits/pratana-avatar.webp' },
 }
 
@@ -42,7 +42,7 @@ describe('IdentityReveal', () => {
 
     const region = screen.getByRole('region', { name: 'Pratana Halstrick' })
     expect(screen.getByRole('heading', { level: 1, name: 'Pratana Halstrick' })).toBeInTheDocument()
-    expect(screen.getByText('Massage therapist · practice lead')).toBeInTheDocument()
+    expect(screen.getByText('Massage therapist, practice lead')).toBeInTheDocument()
     const portrait = container.querySelector('img.reveal__portrait')
     expect(portrait).toHaveAttribute('src', '/portraits/pratana-hero.webp')
     expect(portrait).toHaveAttribute('alt', '')

@@ -21,8 +21,16 @@ export type AttentionReason =
   | { readonly kind: 'high_at_each_visit'; readonly area: AreaKey; readonly visits: number }
   | { readonly kind: 'quiet_before_visit'; readonly days: number }
 
-/** Most pressing first; `practiceOverview` lists clients in this order. */
-export const ATTENTION_ORDER: readonly AttentionReason['kind'][] = ['higher_since_visit', 'worse_next_day', 'high_at_each_visit', 'quiet_before_visit']
+/**
+ * Reasons to look at a client first, most pressing first. A quiet stretch is not one of them: most clients are
+ * quiet between visits, so it stands with the client's coming visit instead.
+ */
+const LOOK_FIRST: readonly AttentionReason['kind'][] = ['higher_since_visit', 'worse_next_day', 'high_at_each_visit']
+
+/** Where a client stands in the therapist's lists: the smaller, the sooner. Equal ranks go by next visit. */
+export const attentionRank = (reason: AttentionReason | null) => (reason && looksFirst(reason) ? LOOK_FIRST.indexOf(reason.kind) : LOOK_FIRST.length)
+
+export const looksFirst = (reason: AttentionReason | null) => reason !== null && LOOK_FIRST.includes(reason.kind)
 
 /** The first reason that holds, by fixed rules over recorded entries, or null. */
 export function attentionReason(input: {

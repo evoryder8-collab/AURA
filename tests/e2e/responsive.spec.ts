@@ -64,6 +64,7 @@ test('the check-in save button stays reachable with the on-screen keyboard open'
   await signInAs(page, 'client', IDS.mira, '/client/log')
   await page.getByRole('button', { name: 'Choose from a list' }).click()
   await page.getByRole('button', { name: 'Shoulder', exact: true }).click()
+  await page.getByRole('button', { name: 'Add a note or time' }).click()
   await page.getByLabel(/Anything to add/).focus()
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeInViewport()
 })

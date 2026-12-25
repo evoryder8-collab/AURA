@@ -212,6 +212,10 @@
   overflow-wrap: break-word;
 }
 
+.cal-block__name--short {
+  display: none;
+}
+
 .cal-block__time {
   display: flex;
   align-items: center;
@@ -239,9 +243,20 @@
     padding-inline: 6px 4px;
   }
 
-  .cal-block__name {
-    font-size: 14.5px;
+  /* A long surname does not fit here in one piece; the full name stays for a screen reader. */
+  .cal-block__name:not(.cal-block__name--short) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .cal-block__name--short {
+    display: block;
+    font-size: 14px;
     letter-spacing: -0.02em;
+    white-space: nowrap;
   }
 }
 

@@ -32,3 +32,11 @@ export const healthDataShared = (client: DemoClient): boolean =>
     consents: demoConsentRecords(client),
     freshAuthenticationAt: null,
   }).allowed
+
+/** Why no report for a doctor can be prepared or opened for this client, or null when it can. */
+export const reportRefusal = (client: DemoClient): string | null =>
+  !healthDataShared(client)
+    ? `${client.preferredName} keeps health details private, so there is nothing to put in a report.`
+    : client.consents.handoff
+      ? null
+      : `${client.preferredName} has turned off reports for a doctor. That choice is on their own page, under Me.`

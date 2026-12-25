@@ -76,7 +76,6 @@ export function IdentityForm({
   const [matchError, setMatchError] = useState('')
   const nameRef = useRef<HTMLInputElement>(null)
   const ageRef = useRef<HTMLInputElement>(null)
-  const peopleId = useId()
   const today = useMemo(() => new Date(), [])
 
   useEffect(() => nameRef.current?.focus({ preventScroll: true }), [])
@@ -156,27 +155,50 @@ export function IdentityForm({
         </Button>
       </form>
       {demo && candidates.length > 0 ? (
-        <div className="signin__people" role="group" aria-labelledby={peopleId}>
-          <p id={peopleId} className="signin__people-label">
-            Fictional demo people
-          </p>
-          <div className="signin__chips">
-            {candidates.filter((candidate) => candidate.suggested).map((candidate) => (
+        <DemoPeople candidates={candidates} today={today} onPick={onFound} />
+      ) : null}
+    </>
+  )
+}
+
+/** Fictional people to sign in as without typing: the therapists, or the clients with a story. */
+function DemoPeople({
+  candidates,
+  today,
+  onPick,
+}: {
+  candidates: readonly EntranceIdentity[]
+  today: Date
+  onPick: (identity: EntranceIdentity) => void
+}) {
+  const labelId = useId()
+  return (
+    <div className="signin__people" role="group" aria-labelledby={labelId}>
+      <p id={labelId} className="signin__people-label">
+        Fictional demo people
+      </p>
+      <div className="signin__chips">
+        {candidates
+          .filter((candidate) => candidate.suggested)
+          .map((candidate) => {
+            const [first, ...rest] = candidate.name.split(' ')
+            return (
               <button
                 key={candidate.id}
                 type="button"
                 className="signin__chip"
-                onClick={() => onFound(candidate)}
+                onClick={() => onPick(candidate)}
               >
-                {candidate.name}
-                <span className="visually-hidden">, age</span>{' '}
-                <span className="signin__chip-age">{getIdentityAge(candidate, today)}</span>
+                <span className="signin__chip-name">{first}</span>{' '}
+                <span className="signin__chip-rest">
+                  {rest.join(' ')}, <span className="visually-hidden">age</span>{' '}
+                  {getIdentityAge(candidate, today)}
+                </span>
               </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
-    </>
+            )
+          })}
+      </div>
+    </div>
   )
 }
 
@@ -278,7 +300,7 @@ export function CredentialsForm({
       {account ? (
         <div className="signin__note">
           <p>
-            Synthetic demo: any password of 8 or more characters works; nothing is sent anywhere.
+            Synthetic demo: any password of 8 or more characters works. Nothing is sent anywhere.
           </p>
           <Button variant="secondary" size="sm" onClick={fillDemo}>
             Fill demo sign-in

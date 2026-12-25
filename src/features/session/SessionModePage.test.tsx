@@ -63,6 +63,15 @@ describe('Session Mode timing', () => {
     expect(screen.getByRole('timer')).toHaveTextContent('+05:00')
   })
 
+  it('moves on to Finish when Start is used, so the keyboard keeps its place', async () => {
+    vi.useRealTimers()
+    renderPage(<SessionModePage />, { path: '/therapist/session/:appointmentId', url: `/therapist/session/${bookNinety()}`, auth: demoAuth('therapist', pratana) })
+    const user = userEvent.setup()
+    screen.getByRole('button', { name: 'Start session' }).focus()
+    await user.keyboard('{Enter}')
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Finish' })).toHaveFocus())
+  })
+
   it('keeps sessions of other therapists’ unassigned clients closed', () => {
     renderPage(<SessionModePage />, {
       path: '/therapist/session/:appointmentId',
@@ -118,6 +127,22 @@ describe('The body in Session Mode', () => {
     act(() => void useDemoStore.getState().completeArrival({ appointmentId: id, confirm: [], updates: [{ region: 'knee', side: 'left', pain: 4 }] }))
     expect(view.container).toHaveTextContent(/left knee/i)
     expect(view.container).not.toHaveTextContent('Neck')
+  })
+
+  it('keeps a score confirmed at arrival, but not the words written at home, once health details are private', () => {
+    const id = book()
+    let observationId = ''
+    act(() => {
+      observationId = useDemoStore.getState().logObservation({ clientId: DEMO_CLIENT_IDS.jonas, source: 'home', selections: [{ region: 'neck', side: 'centre', pain: 7 }], note: 'Argued at home and slept badly.' })
+      useDemoStore.getState().completeArrival({ appointmentId: id, confirm: [{ observationId, area: 'neck:centre' }], updates: [], note: 'Please avoid scented oil.' })
+    })
+    const view = open(id)
+    expect(view.container).toHaveTextContent('Argued at home and slept badly.')
+    expect(view.container).toHaveTextContent('Please avoid scented oil.')
+    act(() => void useDemoStore.getState().updateConsent(DEMO_CLIENT_IDS.jonas, 'healthData', false))
+    expect(view.container).toHaveTextContent('Neck')
+    expect(view.container).not.toHaveTextContent('Argued at home and slept badly.')
+    expect(view.container).toHaveTextContent('Please avoid scented oil.')
   })
 })
 

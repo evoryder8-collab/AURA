@@ -1,112 +1,139 @@
-/* Client "Me" page. */
-
-.me-hero {
+.me__hero {
   display: grid;
-  gap: var(--s-3);
+  gap: var(--s-2);
 }
 
-.me-hero h1 {
+.me__hero h1 {
+  font-size: clamp(32px, 7.4vw, 46px);
+  line-height: 1.05;
   overflow-wrap: anywhere;
 }
 
-.me-columns {
-  display: grid;
-  gap: var(--s-4);
-  align-items: start;
-}
-
-.me-column {
-  display: grid;
-  gap: var(--s-4);
-  min-width: 0;
-}
-
-@media (min-width: 900px) {
-  .me-columns {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-}
-
-.me-section-lead {
-  margin-top: calc(var(--s-2) * -1);
-  margin-bottom: var(--s-3);
-}
-
-.me-team__member {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: var(--s-3);
-  padding: var(--s-3) 0;
-}
-
-.me-team__member:first-child {
-  padding-top: 0;
-}
-
-.me-team__copy {
-  display: grid;
-  gap: 1px;
-  min-width: 0;
-}
-
-.me-team__copy .small:last-child {
+.me__hero p {
   color: var(--text-soft);
 }
 
-.me-team__visits {
-  grid-column: 2;
-  color: var(--aqua);
-  font-weight: 600;
+.me__columns,
+.me__column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--s-4);
 }
 
-@media (min-width: 520px) {
-  .me-team__member {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-
-  .me-team__visits {
-    grid-column: auto;
-    text-align: right;
-  }
+.me__team {
+  display: grid;
+  gap: var(--s-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.me-bonus__total {
+.me__team li {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
-  font-family: var(--font-display);
-  font-size: clamp(40px, 9vw, 54px);
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.03em;
-  color: var(--lantern);
+  align-items: center;
+  gap: var(--s-4);
 }
 
-.me-bonus__unit {
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: 0;
+.me__team p {
+  display: grid;
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.me__team strong {
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.me__team span {
+  color: var(--text-dim);
+  font-size: 15.5px;
+}
+
+.me__team .me__shared {
   color: var(--text-soft);
 }
 
-.me-bonus__list {
+.me__shared b {
+  color: var(--lantern);
+  font-weight: 650;
+}
+
+/* ---------- Body shown ---------- */
+
+.me__figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-3);
+  max-width: 340px;
   margin-top: var(--s-4);
 }
 
-.me-bonus__row {
+.me__figures button {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  justify-items: center;
+  gap: 6px;
+  padding: 14px 8px 12px;
+  border: 0;
+  border-radius: 20px;
+  background: rgba(206, 218, 255, 0.07);
+  color: var(--text-soft);
+  font-size: 16px;
+  font-weight: 650;
+  touch-action: manipulation;
+}
+
+.me__figures button[aria-pressed='true'] {
+  background: rgba(206, 218, 255, 0.18);
+  color: var(--text);
+}
+
+.me__figures img {
+  height: 148px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.me__figures button[aria-pressed='false'] img {
+  opacity: 0.55;
+}
+
+.me__figures span {
+  display: inline-flex;
   align-items: center;
+  gap: 6px;
+}
+
+.me__figures svg {
+  color: var(--aqua);
+}
+
+.me__account {
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--s-3);
-  padding: var(--s-2) 0;
+  margin-bottom: var(--s-5);
 }
 
-.me-bonus__name {
-  min-width: 0;
-  overflow-wrap: anywhere;
+/* The line that announces a reset stays in the page for screen readers, and takes no room while empty. */
+.me .settings-done:empty {
+  margin-top: calc(-1 * var(--s-4));
 }
 
-.me-divider {
-  margin: 0;
+@media (min-width: 720px) {
+  .me__columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 900px) {
+  .me__columns {
+    gap: var(--s-5);
+  }
+
+  .me__column {
+    gap: var(--s-5);
+  }
 }

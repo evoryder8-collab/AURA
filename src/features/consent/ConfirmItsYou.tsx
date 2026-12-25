@@ -1,4 +1,3 @@
-import { ShieldCheck } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Button } from '@/components/design-system/Button'
 import { Field, Input } from '@/components/design-system/FormField'
@@ -47,15 +46,11 @@ export function ConfirmItsYou({
         onConfirmed?.()
       }}
     >
-      <span className="confirm-you__icon" aria-hidden="true">
-        <ShieldCheck size={22} />
-      </span>
       <h3 id={headingId} className="title-md">
         Confirm it’s you
       </h3>
       <p className="muted">
-        {reason} In the connected app you would sign in again. In this synthetic demo, type{' '}
-        <strong>{PHRASE}</strong>.
+        {reason} In the connected app you would sign in again. In this demo, type <strong>{PHRASE}</strong>.
       </p>
       <Field label={`Type ${PHRASE} to confirm`} error={error}>
         <Input

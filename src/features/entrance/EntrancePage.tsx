@@ -8,7 +8,7 @@ const roles = [
   {
     role: 'therapist',
     label: 'I’m a therapist',
-    detail: 'Your day, your clients and each session',
+    detail: 'Your day, clients and sessions',
   },
 ] as const
 

@@ -102,7 +102,7 @@
 }
 
 .day__block[data-state='next'] {
-  --light: linear-gradient(100deg, rgba(111, 168, 255, 0.72), rgba(150, 134, 255, 0.66));
+  --light: linear-gradient(100deg, rgba(84, 134, 255, 0.5), rgba(128, 104, 255, 0.5));
 }
 
 .day[data-phase='waiting'] .day__block {

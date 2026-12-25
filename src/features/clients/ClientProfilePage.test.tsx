@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEMO_CLIENT_IDS, DEMO_THERAPIST_IDS } from '@/data/demo/fixtures'
@@ -60,6 +60,7 @@ describe('ClientProfilePage', () => {
     const user = userEvent.setup()
     open(noa)
     expect(screen.getByRole('link', { name: 'Begin arrival' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Prepare report for a doctor' })).toBeNull()
     for (const tab of ['Overview', 'History', 'Progress']) {
       await user.click(screen.getByRole('button', { name: tab }))
       const page = document.body.textContent ?? ''
@@ -67,6 +68,37 @@ describe('ClientProfilePage', () => {
       expect(page).not.toContain(goal.wording)
       for (const quote of quotes) expect(page).not.toContain(quote)
     }
+  })
+
+  it('offers a report for a doctor only while the client allows them', () => {
+    const view = open(DEMO_CLIENT_IDS.noa)
+    expect(screen.getByRole('link', { name: 'Prepare report for a doctor' })).toBeInTheDocument()
+    act(() => void useDemoStore.getState().updateConsent(DEMO_CLIENT_IDS.noa, 'handoff', false))
+    expect(screen.queryByRole('link', { name: 'Prepare report for a doctor' })).toBeNull()
+    expect(view.container).toHaveTextContent('out of 10')
+  })
+
+  it('says how far back it looked when a client with past visits has recorded nothing lately', () => {
+    const elias = DEMO_CLIENT_IDS.elias
+    useDemoStore.setState((state) => ({
+      observations: state.observations.filter((item) => item.clientId !== elias),
+      confirmations: state.confirmations.filter((item) => item.clientId !== elias),
+    }))
+    open(elias, DEMO_THERAPIST_IDS.sora)
+    expect(document.body).toHaveTextContent('Elias has not marked anything in the last 90 days.')
+  })
+
+  it('gives a goal score that moved by one point no colour of its own', () => {
+    const goal = useDemoStore.getState().goals.find((item) => item.clientId === DEMO_CLIENT_IDS.noa)!
+    const score = (id: string, value: number, day: number) => {
+      const at = new Date(TEST_NOW.getTime() - day * 86_400_000).toISOString()
+      return { ...useDemoStore.getState().goalScores[0]!, id, goalId: goal.id, clientId: goal.clientId, score: value, recordedAt: at }
+    }
+    useDemoStore.setState({ goalScores: [score('before', 4, 9), score('after', 5, 2)] })
+    open(DEMO_CLIENT_IDS.noa)
+    const row = screen.getByText(goal.wording).closest('li')
+    expect(row).toHaveTextContent('4 to 5')
+    expect(row).toHaveAttribute('data-direction', 'same')
   })
 
   it('offers the step that comes next: arrival first, then the table, and nothing on a colleague’s visit', () => {

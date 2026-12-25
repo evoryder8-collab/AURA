@@ -42,7 +42,7 @@ export function ClientReportsList({ clientId }: { clientId: string }) {
                   <span className="report-link__text">
                     <strong>For {report.recipient}</strong>
                     <span>
-                      {preparer ? `${preparer.displayName} · ` : ''}
+                      {preparer ? `${preparer.displayName}, ` : ''}
                       {fmtMed(report.updatedAt)}
                     </span>
                   </span>

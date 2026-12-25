@@ -3,7 +3,7 @@ import {
   areaKeyLabel,
   areaPoints,
   areaSeries,
-  ATTENTION_ORDER,
+  attentionRank,
   attentionReason,
   bonusSummary,
   CHANGE_POINTS,
@@ -132,6 +132,9 @@ export function sessionPointsFor(state: DemoState, appointment: DemoAppointment)
   }).filter((point) => point.pain > 0)
 }
 
+/** What the client wrote for their therapist at this arrival, with or without a score. */
+export const arrivalWords = ({ arrival }: DemoAppointment) => (arrival?.note ? { note: arrival.note, observedAt: arrival.completedAt } : undefined)
+
 export function clientBonus(state: Pick<DemoState, 'bonusCredits'>, clientId: string) {
   return bonusSummary(state.bonusCredits, clientId)
 }
@@ -176,8 +179,7 @@ export type ClientSummary = {
   readonly areaLabel: string | null
   /** Then and now for `area` over the last `SUMMARY_DAYS`. */
   readonly trend: ThenNow | null
-  /** The scores behind `trend`, oldest first, as the charts take them: milliseconds and a score, no notes. */
-  readonly series: ReadonlyArray<{ readonly at: number; readonly value: number }>
+  readonly series: AreaStory['series']
   /** `area` when the last visit ended against its latest entry since; null when nothing came after that visit. */
   readonly sinceVisit: ThenNow | null
   readonly lastRecordedAt: string | null
@@ -225,6 +227,35 @@ function clientStory(state: DemoState, clientId: string, now: number) {
 /** The area the client's own screens lead with: the same one `clientSummary` gives their therapist. */
 export const mainArea = (state: DemoState, clientId: string, now: number): AreaKey | null => clientStory(state, clientId, now).area
 
+/** One area, how it went, and the scores behind it: what the client's screens and their therapist's both open with. */
+export type AreaStory = {
+  /** Both sides when every score was alike. */
+  readonly areas: readonly AreaKey[]
+  /** "Lower back", or "Ankles and feet" for both sides. */
+  readonly label: string
+  /** Then and now over the last `SUMMARY_DAYS`. */
+  readonly trend: ThenNow
+  /** The scores behind `trend`, oldest first, as the charts take them: milliseconds and a score, no notes. */
+  readonly series: ReadonlyArray<{ readonly at: number; readonly value: number }>
+}
+
+function storyOf({ observations, confirmations, area }: ReturnType<typeof clientStory>, now: number): AreaStory | null {
+  const parsed = area && parseAreaKey(area)
+  if (!area || !parsed) return null
+  const range = { from: new Date(practiceDayStart(now, -SUMMARY_DAYS)).toISOString(), to: new Date(now).toISOString() }
+  const pointsOf = (key: AreaKey) => areaSeries(observations, confirmations, key, range)
+  const seriesOf = (key: AreaKey) => pointsOf(key).map((point) => ({ at: time(point.observedAt), value: point.pain }))
+  const trend = painTrend(pointsOf(area))
+  if (!trend) return null
+  const series = seriesOf(area)
+  const twin = parsed.side === 'centre' ? null : areaKey(parsed.region, parsed.side === 'left' ? 'right' : 'left')
+  const both = twin && JSON.stringify(seriesOf(twin)) === JSON.stringify(series)
+  return { areas: both ? [area, twin] : [area], label: both ? getRegion(parsed.region).plural : areaKeyLabel(area), trend, series }
+}
+
+/** The client's own story. It is their record, so whether they share it plays no part here; `clientSummary` checks that. */
+export const areaStory = (state: DemoState, clientId: string, now: number): AreaStory | null => storyOf(clientStory(state, clientId, now), now)
+
 /**
  * One client at a glance, for the therapist's screens. It holds scores, dates and rule-based reasons only,
  * never a note, and nothing recorded while the client keeps health details private.
@@ -243,32 +274,22 @@ export function clientSummary(state: DemoState, clientId: string, now: number): 
   if (!healthDataShared(client)) {
     return { ...base, healthShared: false, area: null, areaLabel: null, trend: null, series: [], sinceVisit: null, lastRecordedAt: null, attention: null }
   }
-  const { observations, confirmations, points, attention, area } = clientStory(state, clientId, now)
-  const range = { from: new Date(practiceDayStart(now, -SUMMARY_DAYS)).toISOString() }
-  const seriesOf = (key: AreaKey) => areaSeries(observations, confirmations, key, range)
-  const trendOf = (key: AreaKey) => painTrend(seriesOf(key))
-  const series = area ? seriesOf(area) : []
+  const found = clientStory(state, clientId, now)
+  const { observations, confirmations, points, attention, area } = found
+  const story = storyOf(found, now)
   const before = area && lastVisit && latestByArea(observations, confirmations, lastVisit.endedAt).get(area)
-  const after = lastVisit && series.findLast((point) => time(point.observedAt) > time(lastVisit.endedAt))
+  const after = area && story && lastVisit && areaSeries(observations, confirmations, area).findLast((point) => time(point.observedAt) > time(lastVisit.endedAt))
   return {
     ...base,
     healthShared: true,
     area,
-    areaLabel: area && sharedLabel(area, trendOf),
-    trend: painTrend(series),
-    series: series.map((point) => ({ at: time(point.observedAt), value: point.pain })),
+    areaLabel: story?.label ?? (area && areaKeyLabel(area)),
+    trend: story?.trend ?? null,
+    series: story?.series ?? [],
     sinceVisit: before && after ? painTrend([before, after]) : null,
     lastRecordedAt: points.at(-1)?.observedAt ?? null,
     attention,
   }
-}
-
-/** Both sides under one name when they were scored alike from first to last. */
-function sharedLabel(area: AreaKey, trendOf: (key: AreaKey) => ThenNow | null): string {
-  const parsed = parseAreaKey(area)
-  if (!parsed || parsed.side === 'centre') return areaKeyLabel(area)
-  const other = trendOf(areaKey(parsed.region, parsed.side === 'left' ? 'right' : 'left'))
-  return other && JSON.stringify(other) === JSON.stringify(trendOf(area)) ? getRegion(parsed.region).plural : areaKeyLabel(area)
 }
 
 export type PracticeOverview = {
@@ -293,7 +314,6 @@ export function practiceWords({ better, same, higher, noComparison }: PracticeOv
   }
 }
 
-const attentionRank = ({ attention }: ClientSummary) => (attention ? ATTENTION_ORDER.indexOf(attention.kind) : ATTENTION_ORDER.length)
 const nextVisitTime = ({ nextVisit }: ClientSummary) => (nextVisit ? time(nextVisit.startsAt) : Number.MAX_SAFE_INTEGER)
 
 /** The therapist's clients, ordered by attention reason, then by who comes next, then by name. */
@@ -302,7 +322,7 @@ export function practiceOverview(state: DemoState, therapistId: string, now: num
     .flatMap((client) => clientSummary(state, client.id, now) ?? [])
     .sort(
       (a, b) =>
-        attentionRank(a) - attentionRank(b) || nextVisitTime(a) - nextVisitTime(b) || a.client.displayName.localeCompare(b.client.displayName),
+        attentionRank(a.attention) - attentionRank(b.attention) || nextVisitTime(a) - nextVisitTime(b) || a.client.displayName.localeCompare(b.client.displayName),
     )
   const counts = { better: 0, same: 0, higher: 0, noComparison: 0 }
   for (const { trend } of clients) {

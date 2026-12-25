@@ -1,5 +1,5 @@
 import { ArrowLeft, FlipVertical2, Play, RotateCcw, RotateCw, Square, TimerOff, TimerReset } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/design-system/Button'
 import { Modal } from '@/components/design-system/Modal'
@@ -93,6 +93,14 @@ export function SessionModePage() {
   useLayoutEffect(() => {
     if (document.scrollingElement) document.scrollingElement.scrollTop = 0
   }, [])
+
+  const controls = useRef<HTMLDivElement>(null)
+  /** Start gives way to Finish and Reset, so the keyboard goes on there instead of losing its place. */
+  const begin = () => {
+    if (!appointment) return
+    state.startSession(appointment.id)
+    requestAnimationFrame(() => controls.current?.querySelector('button')?.focus({ preventScroll: true }))
+  }
 
   /** Remembered on this device only once the therapist has chosen it. */
   const turnTable = (direction: 1 | -1) =>
@@ -259,9 +267,9 @@ export function SessionModePage() {
           </button>
         </div>
 
-        <div className="session__controls">
+        <div ref={controls} className="session__controls">
           {!startedAt ? (
-            <Button size="lg" fullWidth icon={<Play size={20} />} onClick={() => state.startSession(appointment.id)}>
+            <Button size="lg" fullWidth icon={<Play size={20} />} onClick={begin}>
               Start session
             </Button>
           ) : (
@@ -291,7 +299,7 @@ export function SessionModePage() {
         </div>
       </div>
 
-      <TableNotes appointment={appointment} points={points} state={state} now={now} />
+      <TableNotes appointment={appointment} points={points} state={state} now={Math.ceil(now / 60_000) * 60_000} />
 
       <Modal
         open={confirmFinish}

@@ -4,9 +4,12 @@ import { painRamp, painWord } from '@/components/ui/pain'
 import { splitAtGaps } from '@/domain/care'
 import { drawnCurve, samplePath } from './curve'
 import { useReveal } from './motion'
+import { RunFade } from './RunFade'
 import './spark.css'
 
 const RAMP = [10, 8, 5.5, 3, 1, 0]
+/** How far in from each end of a stretch the light under it reaches full strength, in hundredths of the width. */
+const FADE = 14
 
 /**
  * A pain curve small enough for a list row, always on the whole 0 to 10 scale. It fills whatever box it is given
@@ -70,11 +73,12 @@ export function Spark({
             </linearGradient>
             <linearGradient id={`${id}-fill`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="100">
               {RAMP.map((value) => (
-                <stop key={value} offset={1 - value / 10} stopColor={painRamp(value)} stopOpacity={Math.sqrt(value / 10) * 0.5} />
+                <stop key={value} offset={1 - value / 10} stopColor={painRamp(value)} stopOpacity={(value / 10) * 0.6} />
               ))}
             </linearGradient>
+            <RunFade id={`${id}-soft`} runs={runs} width={100} height={100} reach={FADE} />
           </defs>
-          <path d={fill} className="spark__fill" style={{ fill: `url(#${id}-fill)` }} />
+          <path d={fill} className="spark__fill" style={{ fill: `url(#${id}-fill)` }} mask={`url(#${id}-soft)`} />
           <path d={bridges} className="spark__bridge" />
           <path d={path} stroke={`url(#${id})`} />
         </svg>

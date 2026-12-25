@@ -384,6 +384,10 @@ export const JourneyCurve = memo(function JourneyCurve({
         onPointerMove={(event) => {
           if (event.pointerType === 'mouse' || event.buttons > 0) scrub(event)
         }}
+        // The finger turned out to be scrolling the page.
+        onPointerCancel={() => {
+          if (!playing) moveTo(null)
+        }}
         onPointerLeave={(event) => {
           if (event.pointerType === 'mouse' && !playing) moveTo(null)
         }}

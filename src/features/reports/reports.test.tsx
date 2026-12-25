@@ -78,6 +78,20 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('report builder', () => {
+  it.each([
+    ['healthData', 'Mira keeps health details private, so there is nothing to put in a report.'],
+    ['handoff', 'Mira has turned off reports for a doctor.'],
+  ] as const)('stays closed, saved reports included, while the client has turned off %s', (choice, reason) => {
+    const id = awaitingReport()
+    useDemoStore.getState().updateConsent(MIRA, choice, false)
+    for (const path of [`/therapist/clients/${MIRA}/report`, `/therapist/clients/${MIRA}/report/${id}`]) {
+      const view = renderAt(path, asWassana)
+      expect(screen.getByRole('status')).toHaveTextContent(reason)
+      expect(view.container).not.toHaveTextContent(/shoulder|out of 10/i)
+      view.unmount()
+    }
+  })
+
   it('offers only notes written for a report; private notes appear nowhere', () => {
     renderAt(`/therapist/clients/${MIRA}/report`, asWassana)
     const notes = screen.getByRole('radiogroup', { name: /choose a note/i })
@@ -118,7 +132,7 @@ describe('report builder', () => {
     expect(screen.queryByText(/must agree to share photographs specifically/)).not.toBeInTheDocument()
     await user.click(photos())
     expect(screen.getByRole('alert')).toHaveTextContent(/must agree to share photographs specifically/)
-    expect(screen.getByRole('img', { name: /back view · taken/i })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /back view, taken/i })).toBeInTheDocument()
   })
 
   it('says what every choice is set to without opening it, the note and the advice word for word', async () => {

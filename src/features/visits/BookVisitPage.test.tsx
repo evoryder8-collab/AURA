@@ -27,9 +27,9 @@ describe('Book a visit', () => {
   it('shows each therapist with availability and whether the client has seen them', () => {
     show()
     const pratanaCard = screen.getByRole('button', { name: /Pratana Halstrick/ })
-    expect(pratanaCard).toHaveTextContent('Seen before · 4 visits')
-    expect(pratanaCard).toHaveTextContent(/Next opening Mon 23 Nov, 10:30/)
-    expect(screen.getByRole('button', { name: /Wassana Schlaepfer/ })).toHaveTextContent('Seen before · 2 visits')
+    expect(pratanaCard).toHaveTextContent('4 visits with you')
+    expect(pratanaCard).toHaveTextContent('Next opening today at 10:30')
+    expect(screen.getByRole('button', { name: /Wassana Schlaepfer/ })).toHaveTextContent('2 visits with you')
   })
 
   it('books therapist → length → time → confirm as exactly one visit with the chosen therapist', async () => {
@@ -45,7 +45,10 @@ describe('Book a visit', () => {
     await user.click(first)
 
     expect(screen.getByRole('heading', { name: 'Check and book' })).toHaveFocus()
-    expect(screen.getByText('10:30–11:45')).toBeInTheDocument()
+    const check = screen.getByRole('region', { name: 'Your visit' })
+    expect(within(check).getByRole('heading', { name: 'Today at 10:30' })).toBeInTheDocument()
+    expect(check).toHaveTextContent('75 minutes with Pratana Halstrick')
+    expect(check).toHaveTextContent('Longer massage, until 11:45')
     await user.click(screen.getByRole('button', { name: 'Book this visit' }))
 
     const appointments = useDemoStore.getState().appointments
@@ -61,7 +64,7 @@ describe('Book a visit', () => {
       room: 'Garden room',
     })
     expect(new Date(booked.startsAt).getHours()).toBe(10)
-    expect(screen.getByRole('heading', { name: "You're booked with Pratana on Mon 23 Nov at 10:30" })).toHaveFocus()
+    expect(screen.getByRole('heading', { name: 'You’re booked with Pratana today at 10:30' })).toHaveFocus()
     expect(screen.getByRole('link', { name: 'See my visits' })).toHaveAttribute('href', '/client/visits')
     expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/client/home')
   })

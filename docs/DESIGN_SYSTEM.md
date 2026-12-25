@@ -32,12 +32,13 @@ Night backgrounds are `--ink-950 … --ink-600`. Lines are `--line` and `--line-
 
 System font. Nothing is smaller than 14px, except axis ticks at 13px. Sentence case everywhere: no tracked capitals, no small label above a heading, no facts strung together with middle dots, no em dashes in copy.
 
-`.figure` is the big answer as a number, `.figure--md` a smaller one. Headings are `.title-xl`, `.title-lg` and `.title-md`; running text is `.lead`, body, `.muted` and `.small`. Changing numbers use `.num` (tabular). `.gradient-text--dawn` is for the greeting name only. `.eyebrow` is retired: older screens still print it, new ones do not.
+`.figure` is the big answer as a number. Headings are `.title-lg` and `.title-md`; running text is `.lead`, body, `.muted` and `.small`. Changing numbers use `.num` (tabular). `.gradient-text--dawn` is for the greeting name only. `.eyebrow` is retired: older screens still print it, new ones do not.
 
 ## Primitives
 
 - `components/design-system`: `Card` (tones `default`, `hero`, `flat`, `soft`, `gold`, `concern`), `Button` (primary is sunset, one per screen; `secondary`, `ghost`, `danger`; sizes `sm`, `md`, `lg`; `fullWidth`), `Modal` (a sheet on phones, centred from 760px), `Field`, `Input`, `Select`, `Textarea`, `Badge`, `PageHeader`, `Spinner`.
-- `components/ui`: `Portrait` (falls back to initials), `PainChip`, `painRamp`, `painWord`, `ScoreScale` (0 to 10, arrow keys), `Ranges` (keeps "5–6/10" and "10:00–10:45" on one line), `Segmented` (labels wrap to two lines, then the choice stacks into fewer columns by itself).
+- `components/ui`: `Portrait` (falls back to initials), `PainChip`, `painRamp`, `painWord`, `ScoreScale` (0 to 10 as buttons, arrow keys; for scores taken with the therapist), `Ranges` (keeps "5–6/10" and "10:00–10:45" on one line), `Segmented` (labels wrap to two lines, then the choice stacks into fewer columns by itself).
+- `features/check-in/HeatScale`: the slider a client uses to say how strong it is, at home, when checking in and the day after.
 - Layout classes: `.page`, `.stack`, `.row`, `.row--between`, `.row--wrap`, `.grid-2`, `.list`, `.empty`, `.back-link`, `.divider`, `.visually-hidden`. `.icon-button` is the 44px round control.
 - Feature styles live in a CSS file beside the feature and use the tokens. Never hard-code a new palette.
 
@@ -57,7 +58,6 @@ Plain props in, no store access and no domain rules: the screen passes values fr
 | One index from 0 to 100 | `IndexArc` | `label`, `value`, `first?`, `caption?` |
 | What does today look like? | `DayRibbon` | `label`, `bookings` (`id, start, minutes, name, state, detail?, pain?`), `now`, `onSelect?` |
 | How is a whole practice doing? | `CometField` | `label`, `groups` (lists of `id, name, first, latest`) |
-| How much extra care was given? | `MinutesGift` | `parts` (`id, name, minutes, portrait?, detail?`), `unit?` |
 
 - In `CometTracks`, `place` runs from 0 to 1 and 1 is always better, so turn pain and stiffness around (`1 - value / 10`). Pain rows take `tone: 'pain'`. Take the words in `change` from `changeAmount()`, and `polarity` from the trend, so a difference too small to count has no colour of its own.
 - `JourneyCurve` prints its first and latest score by itself, so the heading above says what they mean ("Down from 7 to 2", from `changePhrase()`). With one entry it becomes a small composition without a plot, with none a sentence. `cursor` and `onCursor` keep a body map or a list on the same moment; `onTravel` gives the level under the light on every frame of the entrance, and `ready={false}` holds that entrance until the body map has loaded.

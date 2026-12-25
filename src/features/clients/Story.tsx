@@ -1,7 +1,7 @@
 import { clsx } from 'clsx'
 import type { ReactNode } from 'react'
 import { Spark } from '@/components/charts'
-import type { ClientSummary } from '@/data/demo/selectors'
+import { SUMMARY_DAYS, type ClientSummary } from '@/data/demo/selectors'
 import { areaLabel, attentionText, changeAmount, getRegion, parseAreaKey, type AreaPoint, type CareObservation } from '@/domain/care'
 import { dayPhrase, fmtShortDate, relativeDay, unbroken, whenPhrase } from '@/lib/formatting/time'
 import { ThenNowFigure } from './ThenNowFigure'
@@ -34,7 +34,7 @@ export function Story({
         <h3>{healthShared ? (lastVisit ? 'Nothing recorded lately' : 'First visit') : 'Health details are private'}</h3>
         <p className="story__since">
           {healthShared
-            ? `${client.preferredName} has not marked anything yet. Arrival starts with a clear body map.`
+            ? `${client.preferredName} has not marked anything ${lastVisit ? `in the last ${SUMMARY_DAYS} days` : 'yet'}. Arrival starts with a clear body map.`
             : `${client.preferredName} has not agreed to share them. Ask in person before you begin.`}
         </p>
       </div>

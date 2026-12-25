@@ -1,72 +1,204 @@
 .follow {
-  min-height: 100dvh;
-  width: min(100%, 640px);
-  margin: 0 auto;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--s-6);
-  padding: calc(34px + var(--safe-top)) var(--gutter) 0;
+  width: min(100%, 560px);
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: calc(44px + var(--safe-top)) var(--gutter) 0;
 }
 
-.follow__choices {
+.follow__top {
   display: grid;
+  justify-items: start;
   gap: var(--s-2);
 }
 
-.follow__choice {
-  min-height: 56px;
-  padding: 0 var(--s-5);
-  border-radius: var(--r-md);
-  border: 1px solid var(--line-strong);
-  background: rgba(255, 255, 255, 0.035);
-  text-align: left;
-  font-weight: 650;
-  font-size: 16.5px;
+.follow__top .icon-button {
+  margin-bottom: var(--s-2);
 }
 
-.follow__choice[aria-checked='true'] {
-  border-color: transparent;
-  background: var(--aqua);
-  color: #0c2420;
+.follow__top h1 {
+  font-size: clamp(27px, 7.4vw, 36px);
+  line-height: 1.12;
+  text-wrap: balance;
 }
 
-.follow__choice--down[aria-checked='true'] {
-  background: var(--rose);
-  color: #2a0c0c;
+.follow__top p {
+  color: var(--text-soft);
 }
 
-.follow__choice--same[aria-checked='true'] {
-  background: var(--lantern);
-  color: #1d1406;
+.follow__ask {
+  display: grid;
+  gap: var(--s-6);
+}
+
+/* ---------- Five faces ---------- */
+
+.follow__faces {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.follow__faces label {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 10px;
+  padding: 10px 0;
+  font-size: 15px;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--text-soft);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.follow__faces input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.follow__faces .feeling {
+  width: min(60px, 90%);
+  height: auto;
+  border-radius: 50%;
+  transition:
+    transform 340ms cubic-bezier(0.3, 1.6, 0.5, 1),
+    opacity var(--t-fast) var(--ease);
+}
+
+.follow__faces[data-chosen] .feeling {
+  opacity: 0.5;
+  transform: scale(0.8);
+}
+
+.follow__faces input:checked + .feeling {
+  opacity: 1;
+  transform: scale(1.12);
+}
+
+.follow__faces input:checked ~ span {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.follow__faces label:has(:focus-visible) {
+  border-radius: 18px;
+  outline: 3px solid var(--lantern);
+  outline-offset: 2px;
+}
+
+.follow__faces input:focus-visible {
+  outline: none;
+}
+
+/* ---------- More, for who wants to ---------- */
+
+.follow__more,
+.follow__areas {
+  display: grid;
+  gap: var(--s-6);
+}
+
+.follow__areas h2 {
+  font-size: 21px;
+  line-height: 1.2;
+}
+
+.follow__areas small {
+  margin-left: 6px;
+  color: var(--text-dim);
+  font-size: 15.5px;
+  font-weight: 450;
+  letter-spacing: 0;
+  white-space: nowrap;
 }
 
 .follow__save {
   position: sticky;
   bottom: 0;
+  z-index: 1;
   display: grid;
   gap: var(--s-2);
-  padding: var(--s-3) 0 calc(var(--s-3) + var(--safe-bottom));
-  background: linear-gradient(180deg, transparent, rgba(5, 13, 15, 0.94) 30%);
+  margin-inline: calc(var(--gutter) * -1);
+  padding: var(--s-6) var(--gutter) calc(var(--s-4) + var(--safe-bottom));
+  background: linear-gradient(transparent, rgba(9, 12, 29, 0.94) 36%);
 }
 
+/* ---------- Answered ---------- */
+
 .follow--done {
-  place-items: center;
   align-content: center;
+  padding-bottom: 44px;
 }
 
 .follow__done {
   display: grid;
-  gap: var(--s-4);
   justify-items: center;
+  gap: var(--s-4);
   text-align: center;
+  outline: none;
 }
 
-.follow__mark {
-  display: grid;
-  place-items: center;
-  width: 68px;
-  height: 68px;
-  border-radius: 50%;
-  color: #0e231f;
-  background: radial-gradient(circle at 35% 30%, #c9fff4, var(--aqua) 55%, var(--aqua-deep));
+.follow__done h1 {
+  font-size: clamp(32px, 9vw, 44px);
+  line-height: 1.05;
+}
+
+.follow__done p {
+  max-width: 34ch;
+  color: var(--text-soft);
+  text-wrap: balance;
+}
+
+.follow__done .button {
+  width: min(100%, 320px);
+  margin-top: var(--s-3);
+}
+
+/* Wider than a phone the button simply follows the note. */
+@media (min-width: 600px) {
+  .follow__save {
+    position: static;
+    margin: 0;
+    padding: 0 0 var(--s-6);
+    background: none;
+  }
+}
+
+/* A wide screen: the question and the faces on the left, the spots and the note on the right. */
+@media (min-width: 1000px) {
+  .follow:not(.follow--done) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-content: center;
+    column-gap: 72px;
+    width: min(100%, 1160px);
+    padding-block: 72px;
+  }
+
+  .follow__top h1 {
+    font-size: 42px;
+  }
+
+  .follow__more {
+    padding-top: 60px;
+  }
+
+  .follow__faces .feeling {
+    width: 72px;
+  }
+
+  .follow__save {
+    grid-column: 2;
+    padding: 0;
+  }
 }

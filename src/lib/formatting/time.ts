@@ -54,10 +54,6 @@ export function relativeDay(value: string | number | Date, now: string | number 
   return fmtDay(value)
 }
 
-/** "Yesterday · 18:40" */
-export const relativeWhen = (value: string | number | Date, now: string | number | Date = Date.now()) =>
-  `${relativeDay(value, now)} · ${fmtTime(value)}`
-
 /** Someone up at 04:00 is starting a day; at 01:00 they are still ending one. */
 export function greeting(now: number | Date = Date.now()) {
   const hour = Number(formatter({ hour: '2-digit', hourCycle: 'h23' }).format(toDate(now)))

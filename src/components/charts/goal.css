@@ -35,6 +35,15 @@
   transform: translateX(100%);
 }
 
+/* More than eight days without a rating: dots lead over, as in every small curve. */
+.goal-path__bridge {
+  fill: none;
+  stroke: rgba(214, 222, 255, 0.5);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 0 8;
+}
+
 .goal-path__light {
   position: absolute;
   width: 24px;

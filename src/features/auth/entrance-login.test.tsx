@@ -117,7 +117,7 @@ describe('LoginPage in the synthetic demo', () => {
     expect(screen.getByRole('heading', { name: 'Your sign-in details' })).toBeInTheDocument()
     expect(
       screen.getByText(
-        'Synthetic demo: any password of 8 or more characters works; nothing is sent anywhere.',
+        'Synthetic demo: any password of 8 or more characters works. Nothing is sent anywhere.',
       ),
     ).toBeInTheDocument()
     expect(screen.getByLabelText('Username or email')).toHaveFocus()

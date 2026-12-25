@@ -8,6 +8,11 @@
   overflow-x: clip;
 }
 
+/* On dark glass the empty fields need an edge of their own to be found. */
+.signin .input:not(:focus, [aria-invalid='true']) {
+  border-color: rgba(214, 222, 255, 0.42);
+}
+
 .signin .input:focus-visible {
   outline: none; /* the input's own lantern border and glow already mark focus */
 }
@@ -37,7 +42,7 @@
   border-radius: var(--r-pill);
   background: transparent;
   color: var(--text-soft);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   text-decoration: none;
   touch-action: manipulation;
@@ -60,7 +65,7 @@
 .signin__intro p {
   margin-top: var(--s-3);
   color: var(--text-soft);
-  font-size: 17px;
+  font-size: clamp(17px, 1.6vw, 21px);
 }
 
 /* ---------- Glass panel ---------- */
@@ -118,7 +123,7 @@
 }
 
 .signin__label {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--text-soft);
 }
@@ -137,12 +142,8 @@
   display: grid;
   justify-items: start;
   gap: var(--s-3);
-  padding: 14px 16px 16px;
-  border: 1px solid rgba(138, 230, 214, 0.22);
-  border-radius: var(--r-md);
-  background: linear-gradient(135deg, rgba(138, 230, 214, 0.1), rgba(138, 230, 214, 0.03));
   color: var(--text-soft);
-  font-size: 14.5px;
+  font-size: 16px;
   line-height: 1.45;
 }
 
@@ -152,7 +153,7 @@
 
 .signin__status {
   color: var(--aqua);
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .signin__confirm {
@@ -166,52 +167,68 @@
 /* ---------- Fictional demo people ---------- */
 
 .signin__people {
-  margin-top: var(--s-5);
-  padding-top: var(--s-4);
-  border-top: 1px solid var(--line);
+  margin-top: var(--s-6);
 }
 
 .signin__people-label {
   margin-bottom: 10px;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
-  color: var(--text-dim);
+  color: var(--text-soft);
 }
 
 .signin__chips {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
 .signin__chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 100%;
-  min-height: var(--touch);
-  padding: 0 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-pill);
-  background: rgba(255, 255, 255, 0.05);
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  min-height: 60px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 18px;
+  background: rgba(214, 222, 255, 0.09);
   color: var(--text);
-  font-size: 14.5px;
-  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  overflow-wrap: anywhere;
   touch-action: manipulation;
-  transition:
-    background var(--t-fast) var(--ease),
-    border-color var(--t-fast) var(--ease);
+  transition: background var(--t-fast) var(--ease);
 }
 
 .signin__chip:hover {
-  border-color: rgba(243, 207, 142, 0.5);
-  background: rgba(243, 207, 142, 0.08);
+  background: rgba(243, 207, 142, 0.2);
 }
 
-.signin__chip-age {
-  color: var(--text-dim);
-  font-weight: 500;
+.signin__chip-name {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.signin__chip-rest {
+  font-size: 14.5px;
+  color: var(--text-soft);
   font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 360px) {
+  .signin__chip {
+    padding: 8px 10px;
+  }
+
+  .signin__chip-rest {
+    font-size: 14px;
+  }
+}
+
+@media (forced-colors: active) {
+  .signin__chip {
+    border: 1px solid;
+  }
 }
 
 /* ---------- Phones: the identity tucks in beside the form while typing ---------- */
@@ -228,7 +245,6 @@
 
   .signin[data-step='credentials'] .signin__note {
     gap: 10px;
-    padding: 12px 14px 14px;
   }
 
   .signin[data-step='credentials'] .reveal,
@@ -259,7 +275,7 @@
 
   .signin[data-step='credentials'] .reveal__subtitle,
   .signin[data-step='mfa'] .reveal__subtitle {
-    font-size: 14px;
+    font-size: 15px;
   }
 
   .signin[data-step='credentials'] .reveal__monogram,

@@ -251,9 +251,9 @@
 
 .portal__line {
   max-width: 24ch;
-  font-size: clamp(17px, 2.2vw, 21px);
-  line-height: 1.4;
-  color: var(--text-soft);
+  font-size: clamp(19px, 2.9vw, 26px);
+  line-height: 1.35;
+  color: var(--text);
   text-wrap: balance;
 }
 
@@ -278,6 +278,7 @@
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
   align-items: center;
   column-gap: var(--s-3);
   min-width: 0;
@@ -332,7 +333,7 @@
 
 .role-tile__label {
   font-family: var(--font-display);
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.2;
@@ -341,9 +342,10 @@
 .role-tile__detail {
   grid-column: 1;
   margin-top: 3px;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.35;
-  color: var(--text-dim);
+  text-wrap: balance;
+  color: var(--text-soft);
 }
 
 .role-tile__go {
@@ -382,7 +384,7 @@
   }
 
   .role-tile__detail {
-    font-size: 15px;
+    font-size: 16px;
   }
 }
 

@@ -5,6 +5,7 @@ import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDemoState, DEMO_CLIENT_IDS, DEMO_THERAPIST_IDS } from '@/data/demo/fixtures'
 import type { DemoAppointment } from '@/data/demo/model'
+import { SUMMARY_DAYS } from '@/data/demo/selectors'
 import { useDemoStore } from '@/data/demo/store'
 import {
   buildReportContent,
@@ -127,15 +128,15 @@ describe('report and cross-screen audit', () => {
     expect(screen.getByText(/passed without an entry, the curve is left open/).textContent?.replace(/ /g, ' ')).toContain(`more than ${GAP_DAYS} days`)
   })
 
-  it('[F3, any TZ] the client home six-week trend line breaks across a gap the progress chart breaks', () => {
+  it('[F3, any TZ] the client home curve breaks across a gap the progress chart breaks', () => {
     seedDemo()
     renderAs({ clientId: MIRA }, '/client/home', createElement(ClientHomePage))
     // Mira's shoulder: home log on day -24, next entry at the day -14 visit, 10 days apart.
-    const path = document.querySelector('.trend__chart path')?.getAttribute('d') ?? ''
+    const path = document.querySelector('.home-hero .spark path[stroke]')?.getAttribute('d') ?? ''
     const trendRuns = (path.match(/M/g) ?? []).length
 
     const state = useDemoStore.getState()
-    const window = { from: TEST_NOW.getTime() - 42 * 86_400_000, to: TEST_NOW.getTime(), startsAtFirstEntry: false }
+    const window = { from: TEST_NOW.getTime() - SUMMARY_DAYS * 86_400_000, to: TEST_NOW.getTime(), startsAtFirstEntry: false }
     const points = painSeries(state.observations.filter((item) => item.clientId === MIRA), [], 'shoulder:left', window, [])
     const progressRuns = curveRuns(points)
     expect({ trendRuns }).toEqual({ trendRuns: progressRuns })

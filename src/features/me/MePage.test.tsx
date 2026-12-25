@@ -49,24 +49,35 @@ describe('MePage', () => {
   it('shows who you are, your care team and extra care from the shared bonus ledger', () => {
     renderMe()
     expect(screen.getByRole('heading', { level: 1, name: 'Mira Ellison' })).toBeInTheDocument()
-    expect(screen.getByText('Synthetic demo client')).toBeInTheDocument()
+    expect(screen.getByText(/^Fictional demo client, with AURA since/)).toBeInTheDocument()
 
     const team = within(screen.getByRole('region', { name: /your care team/i }))
     expect(team.getByText('Pratana Halstrick').closest('li')).toHaveTextContent(
-      /4\s+visits together/,
+      /4\s+visits,/,
     )
     expect(team.getByText('Wassana Schlaepfer').closest('li')).toHaveTextContent(
-      /2\s+visits together/,
+      /2\s+visits,/,
     )
 
-    const bonus = clientBonus(useDemoStore.getState(), MIRA)
-    const extra = within(screen.getByRole('region', { name: /extra care/i }))
-    expect(extra.getByText(`+${bonus.lifetimeMinutes}`)).toBeInTheDocument()
-    expect(extra.getByText(/^free minutes?$/)).toBeInTheDocument()
-    for (const item of bonus.byTherapist) {
-      expect(extra.getByText(new RegExp(`^${item.minutes}\\s+min$`))).toBeInTheDocument()
+    const { byTherapist } = clientBonus(useDemoStore.getState(), MIRA)
+    expect(byTherapist).toHaveLength(2)
+    for (const item of byTherapist) {
+      const name = useDemoStore.getState().therapists.find((therapist) => therapist.id === item.therapistId)!.displayName
+      expect(team.getByText(name).closest('li')).toHaveTextContent(`${item.minutes} free extra minutes`)
     }
     expect(screen.getByRole('region', { name: /reports for/i })).toBeInTheDocument()
+  })
+
+  it('changes which body is drawn, and nothing else', async () => {
+    const user = userEvent.setup()
+    renderMe()
+    const before = useDemoStore.getState().clients.find((client) => client.id === MIRA)!
+    const shown = within(screen.getByRole('group', { name: 'Body shown' }))
+    expect(shown.getByRole('button', { name: 'Female' })).toHaveAttribute('aria-pressed', String(before.figure === 'female'))
+    const other = before.figure === 'female' ? 'male' : 'female'
+    await user.click(shown.getByRole('button', { name: other === 'male' ? 'Male' : 'Female' }))
+    expect(useDemoStore.getState().clients.find((client) => client.id === MIRA)).toEqual({ ...before, figure: other })
+    expect(shown.getByRole('button', { pressed: true })).toHaveTextContent(new RegExp(`^${other}$`, 'i'))
   })
 
   it('asks the client to confirm before the first consent change, then applies it', async () => {

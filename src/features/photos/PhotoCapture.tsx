@@ -22,7 +22,7 @@ const VIEWS: ReadonlyArray<{ value: View; label: string }> = [
   { value: 'back', label: 'Back' },
 ]
 const TIMER_SECONDS = 3
-const STORED_LOCALLY = 'Stored only in this browser for the synthetic demo.'
+const STORED_LOCALLY = 'Kept only in this browser.'
 
 /**
  * Progress-photo camera flow: explain → permission → live viewfinder (optional timer) →
@@ -229,7 +229,7 @@ function CaptureFlow({ client, onClose }: { client: DemoClient; onClose: () => v
     return (
       <Blocked icon={<Lock size={22} />} heading={heading('Progress photos are off')}>
         {isOwn
-          ? 'Your consent choices have photography turned off, so the camera stays closed. Turn on Progress photos under Consent on your Me page to take one.'
+          ? 'Photography is off in your consent choices, so the camera stays closed. To take one, turn on Progress photos under Consent on your Me page.'
           : `${client.preferredName} has photography turned off, so the camera stays closed. Only ${client.preferredName} can turn it back on.`}
       </Blocked>
     )
@@ -310,18 +310,15 @@ function CaptureFlow({ client, onClose }: { client: DemoClient; onClose: () => v
         {step === 'explain' ? (
           <>
             {heading('Before you start')}
-            <p className="muted">
-              Photos taken the same way each time make posture easier to compare between visits.
-            </p>
-            <ul className="capture__tips small">
-              <li>Stand about two metres from the camera, in even light.</li>
-              <li>Line up with the guide: head on the centre line, feet on the floor marks.</li>
-              <li>On your own? Prop the phone up and use the timer.</li>
+            <ul className="capture__tips">
+              <li>Stand two metres away, in even light.</li>
+              <li>Head on the centre line, feet on the marks.</li>
+              <li>On your own? Prop up the phone and use the timer.</li>
             </ul>
             <ViewAndTimer view={view} onView={setView} timerOn={timerOn} onTimer={setTimerOn} />
-            <p className="capture__note small">
-              <Lock size={14} aria-hidden="true" /> {STORED_LOCALLY} Your browser will ask before
-              the camera turns on.
+            <p className="capture__note">
+              <Lock size={14} aria-hidden="true" /> {STORED_LOCALLY} It will ask before the
+              camera turns on.
             </p>
             {alert}
             <div className="capture__actions">
@@ -433,7 +430,7 @@ function CaptureFlow({ client, onClose }: { client: DemoClient; onClose: () => v
                   : 'The camera may be busy in another app. Try again, or take or choose a photo below.'}
             </p>
             <ViewAndTimer view={view} onView={setView} />
-            <p className="capture__note small">
+            <p className="capture__note">
               <Lock size={14} aria-hidden="true" /> {STORED_LOCALLY}
             </p>
             {alert}

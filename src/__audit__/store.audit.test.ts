@@ -173,9 +173,17 @@ describe('audit: log how I feel', () => {
     })
     const user = userEvent.setup()
     open()
-    await user.click(recentChip(/^Right shoulder/))
-    await user.click(recentChip(/^Left shoulder/))
     const card = (name: string) => screen.getByRole('heading', { name }).closest('article') as HTMLElement
+    const score = async (area: string, digit: string) => {
+      screen.getByRole('slider', { name: `Pain in ${area}, 0 to 10` }).focus()
+      await user.keyboard(digit)
+    }
+    await user.click(recentChip(/^Right shoulder/))
+    await score('Right shoulder', '3')
+    await user.click(screen.getByRole('button', { name: 'Another spot' }))
+    await user.click(recentChip(/^Left shoulder/))
+    await score('Left shoulder', '8')
+    await user.click(screen.getByRole('button', { name: 'Change Right shoulder' }))
     const toLeft = within(card('Right shoulder')).getByRole('button', { name: 'Left' })
     expect(toLeft).toHaveAttribute('aria-disabled', 'true')
     expect(toLeft).toHaveAccessibleDescription('Left shoulder is already added')
@@ -183,8 +191,7 @@ describe('audit: log how I feel', () => {
     await user.click(toLeft)
     expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['Right shoulder', 'Left shoulder'])
 
-    await user.click(within(card('Right shoulder')).getByRole('radio', { name: '2 out of 10' }))
-    await user.click(within(card('Left shoulder')).getByRole('radio', { name: '8 out of 10' }))
+    await score('Right shoulder', '2')
     await user.click(screen.getByRole('button', { name: /^Save/ }))
 
     const stored = (useDemoStore.getState().observations.at(-1)?.entries ?? []).map(
@@ -202,11 +209,12 @@ describe('audit: log how I feel', () => {
     open()
     await user.click(screen.getByRole('button', { name: 'Choose from a list' }))
     await user.click(screen.getByRole('button', { name: 'Shoulder' }))
-    const card = screen.getByRole('heading', { name: 'Left shoulder' }).closest('article') as HTMLElement
-    await user.click(within(card).getByRole('button', { name: 'Both' }))
-    await user.click(within(card).getByRole('radio', { name: '6 out of 10' }))
-    const leftChip = recentChip(/^Left shoulder/).closest('.log__chip') as HTMLElement
-    await user.click(within(leftChip).getByRole('button', { name: 'Feels fine now' }))
+    await user.click(screen.getByRole('button', { name: 'Both' }))
+    screen.getByRole('slider', { name: 'Pain in Shoulders, 0 to 10' }).focus()
+    await user.keyboard('6')
+    await user.click(screen.getByRole('button', { name: 'Another spot' }))
+    await user.click(recentChip(/^Left shoulder/))
+    await user.click(screen.getByRole('button', { name: 'Feels fine now' }))
     await user.click(screen.getByRole('button', { name: /^Save/ }))
 
     expect(useDemoStore.getState().observations.at(-1)?.entries).toEqual([

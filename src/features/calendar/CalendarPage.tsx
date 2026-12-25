@@ -33,6 +33,8 @@ function statusCue(appointment: DemoAppointment, now: number): Cue {
 
 const endOf = (appointment: DemoAppointment) => new Date(appointment.startsAt).getTime() + appointment.durationMinutes * 60_000
 const timeRange = (appointment: DemoAppointment) => `${fmtTime(appointment.startsAt)}–${fmtTime(endOf(appointment))}`
+/** "Clara M." where a column is too narrow for a surname in one piece. */
+const shortName = (name: string) => name.replace(/\s+(\S)\S*$/, '\u00a0$1.')
 const visitCount = (count: number) => `${count} ${count === 1 ? 'visit' : 'visits'}`
 
 /** Opening hours, stretched only by a visit booked outside them: looking at night never adds empty hours to the day. */
@@ -209,6 +211,7 @@ function WeekGrid({ days, byDay, today, now, clientOf, onOpen, workingDays }: Vi
                   {list.map((appointment) => {
                     const cue = statusCue(appointment, now)
                     const Icon = cue.icon
+                    const name = clientOf(appointment)?.displayName ?? 'Client'
                     return (
                       <li key={appointment.id} style={placeOf(appointment, first)}>
                         <button
@@ -217,7 +220,10 @@ function WeekGrid({ days, byDay, today, now, clientOf, onOpen, workingDays }: Vi
                           data-room={appointment.durationMinutes >= 75 ? 'tall' : appointment.durationMinutes >= 60 ? 'hour' : undefined}
                           onClick={() => onOpen(appointment.id)}
                         >
-                          <span className="cal-block__name">{clientOf(appointment)?.displayName ?? 'Client'}</span>{' '}
+                          <span className="cal-block__name">{name}</span>
+                          <span className="cal-block__name cal-block__name--short" aria-hidden="true">
+                            {shortName(name)}
+                          </span>{' '}
                           <span className="cal-block__time num">
                             {cue.tone === 'confirmed' ? null : <Icon size={14} aria-hidden="true" />}
                             {fmtTime(appointment.startsAt)}

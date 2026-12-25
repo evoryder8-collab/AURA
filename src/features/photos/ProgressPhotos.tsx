@@ -40,28 +40,17 @@ export function ProgressPhotos({ client }: { client: DemoClient }) {
       as="section"
       title="Progress photos"
       aria-label="Progress photos"
-      action={
-        guard.allowed || guard.reason === 'fresh_authentication_required' ? (
-          <Button
-            size="sm"
-            icon={<Camera size={16} aria-hidden="true" />}
-            onClick={() => setCameraOpen(true)}
-          >
-            Take a photo
-          </Button>
-        ) : null
-      }
     >
       {consentOff ? (
         <div className="stack">
           <p className="muted">
             {isOwn
-              ? 'Photography is off in your consent choices, so the camera stays closed. Turn on Progress photos under Consent to take one.'
+              ? 'Photography is off in your consent choices, so the camera stays closed. You can turn it on under Consent.'
               : `${client.preferredName} has photography turned off, so the camera stays closed.`}
           </p>
           {photos.length ? (
             <p className="small muted">
-              {count} {photos.length === 1 ? 'stays' : 'stay'} hidden while it is off.
+              {count} {photos.length === 1 ? 'stays' : 'stay'} hidden while it is off, kept only in this browser.
             </p>
           ) : null}
         </div>
@@ -70,7 +59,7 @@ export function ProgressPhotos({ client }: { client: DemoClient }) {
           <p className="muted">
             {photos.length
               ? `${count}. Confirm it’s you to see them.`
-              : 'No photos yet. Photos taken the same way each time make posture easier to compare between visits.'}
+              : 'No photos yet. Taken the same way each time, they are easier to compare.'}
           </p>
           {photos.length ? (
             <div>
@@ -90,8 +79,7 @@ export function ProgressPhotos({ client }: { client: DemoClient }) {
         </p>
       ) : photos.length === 0 ? (
         <p className="muted">
-          No photos yet. Photos taken the same way each time make posture easier to compare between
-          visits.
+          No photos yet. Taken the same way each time, they are easier to compare.
         </p>
       ) : (
         <ul
@@ -103,7 +91,7 @@ export function ProgressPhotos({ client }: { client: DemoClient }) {
               <img src={photo.dataUrl} alt={describe(photo)} loading="lazy" decoding="async" />
               <div className="photo-tile__meta">
                 <span>
-                  {VIEW_LABEL[photo.view]} · {fmtShortDate(photo.capturedAt)}
+                  {VIEW_LABEL[photo.view]}, {fmtShortDate(photo.capturedAt)}
                 </span>
                 <button
                   type="button"
@@ -118,9 +106,12 @@ export function ProgressPhotos({ client }: { client: DemoClient }) {
           ))}
         </ul>
       )}
-      <p className="small muted photos-local">
-        Stored only in this browser for the synthetic demo.
-      </p>
+      {consentOff ? null : <p className="muted photos-local">Kept only in this browser.</p>}
+      {guard.allowed || guard.reason === 'fresh_authentication_required' ? (
+        <Button variant="secondary" icon={<Camera size={18} aria-hidden="true" />} onClick={() => setCameraOpen(true)}>
+          Take a photo
+        </Button>
+      ) : null}
       <p className="visually-hidden" role="status" aria-live="polite">
         {announcement}
       </p>

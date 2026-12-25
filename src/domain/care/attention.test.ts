@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { attentionReason, attentionText, type CareObservation, type FollowUpResponse, type SessionResponse } from './index'
+import { attentionRank, attentionReason, attentionText, looksFirst, type CareObservation, type FollowUpResponse, type SessionResponse } from './index'
 
 const DAY = 86_400_000
 const NOW = Date.UTC(2026, 10, 23, 8)
@@ -59,6 +59,15 @@ describe('who deserves attention first', () => {
     expect(reason({ visits: [-12], observations })).toBeNull()
     expect(reason({ visits: [-8], observations: [arrival(-8, 3)], next: 1 })).toBeNull()
     expect(reason({ observations: [], next: 1 })).toBeNull()
+  })
+
+  it('puts a quiet stretch behind every change, level with having no reason at all', () => {
+    const quiet = { kind: 'quiet_before_visit', days: 12 } as const
+    const high = { kind: 'high_at_each_visit', area: 'shoulder:left', visits: 4 } as const
+    expect(looksFirst(high)).toBe(true)
+    expect(looksFirst(quiet)).toBe(false)
+    expect(attentionRank(high)).toBeLessThan(attentionRank(quiet))
+    expect(attentionRank(quiet)).toBe(attentionRank(null))
   })
 
   it('states facts in plain words and never a cause or a diagnosis', () => {

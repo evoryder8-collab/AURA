@@ -1,0 +1,162 @@
+/* One thumb, one line of heat. The knob is as wide as KNOB in HeatScale.tsx. */
+.heat-scale {
+  --knob: 56px;
+  --ramp: linear-gradient(90deg, var(--pain-0), var(--pain-low) 30%, var(--pain-mid) 55%, var(--pain-high) 80%, var(--pain-max));
+  --x: calc(var(--knob) / 2 + (100% - var(--knob)) * var(--at) / 10);
+  display: grid;
+  gap: 10px;
+}
+
+.heat-scale--ease {
+  --ramp: linear-gradient(90deg, #a48bff, #6fa8ff 45%, #7af7df);
+}
+
+.heat-scale__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+.heat-scale__head strong {
+  flex: none;
+  font-weight: 700;
+}
+
+.heat-scale__track {
+  position: relative;
+  height: var(--knob);
+  border-radius: calc(var(--knob) / 2);
+  background: var(--well);
+  box-shadow: 0 1px 0 rgba(214, 222, 255, 0.1);
+  cursor: pointer;
+  /* The page still scrolls under a finger that moves up or down. */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.heat-scale__track input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.heat-scale__track:focus-within:has(input:focus-visible) {
+  outline: 3px solid var(--lantern);
+  outline-offset: 4px;
+}
+
+/* The whole ramp is always there, faint; it burns up to the knob. */
+.heat-scale__light,
+.heat-scale__track::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--ramp);
+}
+
+.heat-scale__track::before {
+  opacity: 0.24;
+  transition: opacity var(--t-med) var(--ease);
+}
+
+.heat-scale[data-empty] .heat-scale__track::before {
+  opacity: 0.88;
+}
+
+.heat-scale__light {
+  clip-path: inset(0 calc(100% - var(--x) - var(--knob) / 2) 0 0 round calc(var(--knob) / 2));
+  opacity: 0.9;
+}
+
+.heat-scale[data-empty] :is(.heat-scale__light, .heat-scale__knob) {
+  opacity: 0;
+}
+
+.heat-scale__steps {
+  position: absolute;
+  inset: 0 calc(var(--knob) / 2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.heat-scale__steps i {
+  width: 5px;
+  height: 5px;
+  margin: 0 -2.5px;
+  border-radius: 50%;
+  background: rgba(10, 12, 32, 0.42);
+}
+
+/* Last time. */
+.heat-scale__steps i[data-last] {
+  width: 18px;
+  height: 18px;
+  margin: 0 -9px;
+  background: none;
+  box-shadow: 0 0 0 2.5px rgba(255, 255, 255, 0.92), 0 0 0 4px rgba(10, 12, 32, 0.3);
+}
+
+.heat-scale__knob {
+  position: absolute;
+  top: 0;
+  left: var(--x);
+  display: grid;
+  place-items: center;
+  width: var(--knob);
+  height: var(--knob);
+  margin-left: calc(var(--knob) / -2);
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 28%, #fff 8%, color-mix(in srgb, var(--heat) 34%, #fff) 68%, color-mix(in srgb, var(--heat) 70%, #fff));
+  color: #160f2b;
+  font-size: 26px;
+  font-weight: 780;
+  letter-spacing: -0.03em;
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--heat) 30%, transparent),
+    0 8px 26px 2px color-mix(in srgb, var(--heat) 62%, transparent);
+}
+
+/* Under the finger it follows at once; let go, and it settles on the whole score. */
+.heat-scale:not([data-sliding]) :is(.heat-scale__knob, .heat-scale__light) {
+  transition:
+    left 260ms var(--ease),
+    clip-path 260ms var(--ease),
+    opacity var(--t-fast) var(--ease);
+}
+
+.heat-scale__ends {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-3);
+  font-size: 14.5px;
+  line-height: 1.2;
+  color: var(--text-soft);
+}
+
+.heat-scale__hint {
+  color: var(--text-dim);
+}
+
+@media (forced-colors: active) {
+  .heat-scale__track {
+    border: 1px solid;
+  }
+
+  .heat-scale__knob {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

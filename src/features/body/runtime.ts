@@ -9,6 +9,8 @@ import { loadBodyModel } from './model'
 import { createSkin } from './skin'
 
 export type BodyRuntime = {
+  /** False while the browser has taken the graphics away: nothing would be drawn. */
+  available: () => boolean
   update: (state: BodyState) => void
   dispose: () => void
 }
@@ -342,6 +344,7 @@ export async function createBodyRuntime(
   resize()
 
   return {
+    available: gpu.available,
     update(next) {
       const moved = next.face !== state.face || next.rotation !== state.rotation
       state = next

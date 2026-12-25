@@ -1,0 +1,34 @@
+/* Not the heat ramp: this is a feeling, not a pain score. Shape says it, light only helps. */
+.feeling {
+  --lit: #bfc9ee;
+  flex: none;
+}
+
+.feeling[data-way='up'] {
+  --lit: #7af7df;
+}
+
+.feeling[data-way='down'] {
+  --lit: #b8a4ff;
+}
+
+.feeling circle {
+  fill: var(--lit);
+}
+
+.feeling path {
+  fill: none;
+  stroke: #10142f;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+}
+
+.feeling path[data-open] {
+  fill: #10142f;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.feeling ellipse {
+  fill: #10142f;
+}

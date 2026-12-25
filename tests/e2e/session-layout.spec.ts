@@ -87,6 +87,31 @@ for (const size of SIZES) {
   })
 }
 
+for (const size of [
+  { name: 'small tablet upright', width: 768, height: 1024 },
+  { name: 'tablet upright', width: 820, height: 1180 },
+  { name: 'tablet on its side', width: 1180, height: 820 },
+]) {
+  test(`with the table turned, a label stands past the client’s hand, not on it · ${size.name}`, async ({ page }) => {
+    await page.setViewportSize({ width: size.width, height: size.height })
+    await freshDemo(page)
+    await page.evaluate(() => localStorage.setItem('aura-table-orientation-v1', '90'))
+    await signInAs(page, 'therapist', IDS.pratana, '/therapist/session/appointment-noa-today')
+    const figure = page.getByRole('region', { name: 'Pain points on the body' }).getByRole('figure')
+    const label = figure.locator('.body-label').first()
+    await expect(label).toBeVisible({ timeout: 20_000 })
+    await expect(async () => {
+      const [labelBox, picture, stage] = await Promise.all([boxOf(label), boxOf(figure.locator('.body-stage__picture')), boxOf(figure)])
+      // The picture carries a narrow empty margin outside the hands, and the label may stand in it.
+      const middle = picture.y + picture.height / 2
+      const gap = Math.abs(labelBox.y + labelBox.height / 2 - middle) - labelBox.height / 2
+      expect(gap).toBeGreaterThanOrEqual(picture.height * 0.42)
+      expect(labelBox.y).toBeGreaterThanOrEqual(stage.y)
+      expect(labelBox.y + labelBox.height).toBeLessThanOrEqual(stage.y + stage.height)
+    }).toPass({ timeout: 10_000 })
+  })
+}
+
 test('a visit that cannot be opened says so in the middle of the screen, clear of the test-build banner', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await freshDemo(page)

@@ -55,7 +55,9 @@ test('a timer left running for a week is corrected before any of it reaches the 
   const past = page.getByRole('region', { name: 'Past visits' })
   await expect(past).toBeVisible()
   await expect(past).not.toContainText('10080')
-  await expect(past.getByRole('listitem').first()).not.toContainText('Lasted')
+  // Only what was booked, and no minutes on top.
+  await expect(past.getByRole('listitem').first()).toContainText('Booked 90 minutes with Pratana')
+  await expect(past.getByRole('listitem').first()).not.toContainText('+')
 
   // The session started at 08:30 and really ended at 10:05: 95 minutes on a 90-minute booking.
   await signInAs(page, 'therapist', IDS.pratana, `/therapist/session/${visit}/finish`)
@@ -69,7 +71,7 @@ test('a timer left running for a week is corrected before any of it reaches the 
 
   // Noa sees the corrected visit and five free minutes; the owner sees who corrected it.
   await signInAs(page, 'client', 'demo-client-noa', '/client/visits')
-  await expect(past.getByRole('listitem').first()).toContainText('Lasted 95 min')
+  await expect(past.getByRole('listitem').first()).toContainText('95 minutes with Pratana+5 min')
   await expect(past).not.toContainText('10080')
   await signInAs(page, 'therapist', IDS.pratana, '/therapist/settings')
   const log = page.getByRole('region', { name: 'Activity log' })

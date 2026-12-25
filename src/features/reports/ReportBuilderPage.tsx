@@ -31,6 +31,7 @@ import {
 import { useAuth } from '@/features/auth/auth-context'
 import { ConfirmItsYou } from '@/features/consent/ConfirmItsYou'
 import { useConsentGuard } from '@/features/consent/freshAuth'
+import { reportRefusal } from '@/lib/security/demoConsent'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { photosInPeriod, reportInputs } from './inputs'
 import {
@@ -153,18 +154,20 @@ export function ReportBuilderPage() {
   // Defaults are worked out once, so they wait for the saved demo record to load.
   const hydrated = useDemoStore((state) => state.hydrated)
   if (!hydrated) return <Spinner label="Opening the report" fullPage />
-  const allowed =
+  const theirs =
     client !== undefined &&
     demoTherapistId &&
     therapistCanAccessClient({ therapists }, demoTherapistId, clientId) &&
     (!reportId || saved?.clientId === clientId)
 
-  if (!allowed || !client || !demoTherapistId) {
+  const refusal = theirs ? reportRefusal(client) : 'Only a therapist who works with this client can prepare or open a report for them.'
+
+  if (!theirs || !client || !demoTherapistId || refusal) {
     return (
       <div className="page report-page">
         <div className="empty" role="status">
           <h1 className="title-md">This report isn’t available</h1>
-          <p>Only a therapist who works with this client can prepare or open a report for them.</p>
+          <p>{refusal}</p>
           <Link to="/therapist/clients" className="back-link">
             <ChevronLeft size={18} aria-hidden="true" /> Clients
           </Link>

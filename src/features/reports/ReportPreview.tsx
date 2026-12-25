@@ -160,7 +160,7 @@ export function ReportPreview({ view, body, label = 'Report preview', topOnly = 
     <article className={clsx('paper', topOnly && 'paper--top')} aria-label={label} style={paperColours}>
       <header className="paper__brand">
         <span className="paper__wordmark">AURA</span>
-        <span className="paper__eyebrow">Report for a doctor · {view.preparedOn}</span>
+        <span className="paper__eyebrow">Report for a doctor, {view.preparedOn}</span>
       </header>
       <div className="paper__rule" aria-hidden="true" />
       <h2 className="paper__name">{view.clientName}</h2>
@@ -380,7 +380,7 @@ function Rest({ view, body }: PaperProps) {
           </p>
         ))}
       </section>
-      <footer className="paper__footer">Prepared with AURA · synthetic demo data</footer>
+      <footer className="paper__footer">Prepared with AURA, synthetic demo data</footer>
     </>
   )
 }

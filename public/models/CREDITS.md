@@ -1,6 +1,6 @@
 # Credits: the AURA figures
 
-Applies to `public/models/body-female.glb`, `public/models/body-male.glb`, every picture in `public/body/` and `src/features/body/anchors-*.json`.
+Applies to `public/models/body-*.glb`, `public/models/move-*.bin`, every picture in `public/body/`, and `anchors-*.json` and `joints-*.json` in `src/features/body/`.
 
 ## Source
 
@@ -15,10 +15,11 @@ CC0 requires no attribution and imposes no share-alike terms, so these derived f
 
 Built by `scripts/body/` (see its README):
 
-- Pose: standing straight, arms close to the body with the hands clear of the thighs, legs slightly apart, eyes closed.
+- Pose: standing straight, arms close to the body with the hands hanging loose beside the thighs, legs slightly apart, eyes closed.
 - Shape: the sculpted muscle relief is raised so it reads at phone size; eyeballs and eye sockets are removed.
 - Added: fitted shorts for both, a racer-back sports top for the female figure, hair, brows and lash line.
 - Web model: decimated, with normals and occlusion baked from the sculpt.
+- Movement: a skeleton of 55 joints with weights, and settled shapes and shade for the five measured movements.
 
 ## Kept for one release
 

@@ -50,7 +50,7 @@ Plain props in, no store access and no domain rules: the screen passes values fr
 | --- | --- | --- |
 | How has pain gone? One per screen, the hero | `JourneyCurve` | `label`, `entries` (`id, at, value, source?, note?`), `visits` (`id, at, name, portrait?`), `from`, `to`, `now`, `cursor`, `onCursor`, `playing`, `onPlayEnd`, `onTravel`, `ready` |
 | What was it then, what is it now, across measures? | `CometTracks` | `label`, `rows` (`id, label, latest, first?, change?, detail?, tone?, polarity?`), `ends` |
-| How far does a joint move? | `MovementArc` | `movement`, `side`, `label`, `latest`, `first?`, `typical`, `caption?` |
+| How far does a joint move? Shown by the client's own figure | `MovementArc` | `figure`, `movement`, `side`, `label`, `latest`, `first?`, `typical`, `caption?` |
 | How did it feel after each visit? | `ResponseStrip` | `label`, `visits` (`id, at, value` from -2 to 2 or `null`, `word, who, portrait?`), `summary?` |
 | How did one 0 to 10 measure change by visit? | `LevelBars` | `label`, `points` (`id, at, value, who?`), `ends`, `max?`, `format?`, `summary?` |
 | How near is a goal? Higher is easier | `GoalPath` | `label`, `points` (`id, at, value`), `summary?` |

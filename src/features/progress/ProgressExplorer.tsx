@@ -126,7 +126,7 @@ function Explorer({ client, audience }: { client: DemoClient; audience: Audience
     tracks: (wide: boolean) => <ThenAndNow {...card} wide={wide} tracks={tracks} since={Math.min(...tracks.map(({ trend }) => Date.parse(trend.first.at)))} />,
     response: (wide: boolean) => <DayAfterAnswer {...card} wide={wide} rows={responses} therapists={state.therapists} />,
     goals: (wide: boolean) => <GoalsAnswer {...card} wide={wide} series={goals} audience={audience} name={name} />,
-    movement: (wide: boolean) => <MovementAnswer {...card} wide={wide} groups={movements} audience={audience} therapistName={therapistName} />,
+    movement: (wide: boolean) => <MovementAnswer {...card} wide={wide} figure={client.figure} groups={movements} audience={audience} therapistName={therapistName} />,
     stiffness: (wide: boolean) => (stiffness ? <StiffnessAnswer {...card} {...stiffness} wide={wide} therapistName={therapistName} /> : null),
   }
 

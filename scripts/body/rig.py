@@ -53,6 +53,11 @@ MARKS = {
 }
 
 
+def solver(K):
+    """Solves for a symmetric matrix, many times over."""
+    return splu(K.tocsc(), permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options={"SymmetricMode": True}).solve
+
+
 def ease(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1)
     return t * t * (3 - 2 * t)
@@ -150,7 +155,7 @@ class Surface:
             area += np.bincount(i, cross / 6, n)
         out = np.stack([np.bincount(self.of, N[:, c], n) for c in range(3)], 1)
         out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-9)
-        cloth = np.bincount(self.of, worn, n) / np.bincount(self.of, minlength=n) > 0.5
+        self.cloth = cloth = np.bincount(self.of, worn, n) / np.bincount(self.of, minlength=n) > 0.5
         for one, other in ((cloth, ~cloth), (~cloth, cloth)):
             here, there = np.nonzero(one)[0], np.nonzero(other)[0]
             near, at = cKDTree(self.P[there]).query(self.P[here], 4, distance_upper_bound=0.009)
@@ -171,16 +176,12 @@ class Surface:
         K = (self.L @ diags(1 / self.M) @ self.L + stiff / self.M.mean() * self.L).tocsc()
         out = np.where(held, value, 0.0)
         rhs = -(K[free][:, held] @ out[held])
-        out[free] = splu(K[free][:, free].tocsc() + diags(np.full(free.sum(), 1e-12))).solve(rhs)
+        out[free] = solver(K[free][:, free] + diags(np.full(free.sum(), 1e-12)))(rhs)
         return np.clip(out, 0, 1)
 
-    def softener(self, metres):
-        """Smooths values over about that distance."""
-        solve = splu((diags(self.M) + metres ** 2 / 2 * self.L).tocsc()).solve
-        return lambda value: solve((self.M * value.T).T)
-
     def soften(self, value, metres):
-        return self.softener(metres)(value)
+        """Smooths values over about that distance."""
+        return solver(diags(self.M) + metres ** 2 / 2 * self.L)(self.M * value)
 
 
 # ------------------------------------------------------------------ weights
@@ -214,7 +215,8 @@ def girdle_and_arm(S, limb, m, reach):
 
     x, y = P[:, 0], P[:, 1]
     low = m["shoulder"][1] - 0.115 - 0.075 * ease(0.02, -0.05, P[:, 2])          # the blade reaches further down the back
-    fixed = (x < 0.035) | (y < low) | (y > m["levels"][2] + 0.06) | (limb < -0.01)
+    band = S.cloth & (y < m["shoulder"][1] - 0.1)                                  # the top's band sits on the ribs
+    fixed = (x < 0.035) | (y < low) | band | (y > m["levels"][2] + 0.06) | (limb < -0.01)
     girdle = S.bend((~fixed).astype(float), fixed | own | (on_arm & (down > 0.4 * reach)))
     return np.maximum(girdle, share), share
 
@@ -235,7 +237,7 @@ def weights(S, limb, m, figure):
         flip = np.array([sign, 1, 1])
         Q = S.P * flip
         half = Surface.__new__(Surface)
-        half.P, half.L, half.M, half.of = Q, S.L, S.M, S.of
+        half.P, half.L, half.M, half.of, half.cloth = Q, S.L, S.M, S.of, S.cloth
         girdle, share = girdle_and_arm(half, arms * sign, m, reach)
         inner = Q[:, 0] > 0
         girdle, share = girdle * inner, share * inner
@@ -306,33 +308,94 @@ def posed(P, W, M):
     return np.einsum("vrc,vc->vr", B[:, :, :3], P) + B[:, :, 3], B[:, :, :3]
 
 
-# Metres by which the body may leave the plain blend of its joints: bones hold, flesh around a joint finds its own shape.
-LOOSE = {"girdle1": 0.05, "girdle": 0.05, "shoulder1": 0.25, "shoulder2": 0.25, "shoulder3": 0.25, "arm": 0.006, "arm1": 0.006, "elbow": 0.02,
-         "hip1": 0.06, "hip2": 0.06, "lumbar1": 0.03, "lumbar2": 0.03, "lumbar3": 0.03, "lumbar4": 0.03, "thorax1": 0.02, "thorax2": 0.015,
-         "neck1": 0.03, "neck2": 0.03, "neck3": 0.03, "neck4": 0.02}
 BOUND = 0.002
-IRON = 0.03                # metres: folds narrower than this are pressed out
+# Metres by which the body may leave the plain blend of its joints: bones hold, flesh around a joint finds its own shape.
+LOOSE = {"girdle1": 0.05, "girdle": 0.05, "shoulder1": 0.25, "shoulder2": 0.25, "shoulder3": 0.25, "arm": BOUND, "arm1": 0.006, "elbow": 0.02,
+         "hip1": 0.06, "hip2": 0.06, "lumbar1": 0.03, "lumbar2": 0.03, "lumbar3": 0.03, "lumbar4": 0.03, "thorax1": 0.01, "thorax2": 0.006,
+         "neck1": 0.03, "neck2": 0.03, "neck3": 0.03, "neck4": 0.02}
+CELL = 0.014               # metres between the points inside the body
+BONE = 0.02                # metres: what turns with the upper arm's bone as one piece
+FIRM = 0.6                 # how strongly they hold together, beside the skin's 1
+
+
+def filling(S, N):
+    """A lattice of points inside the body and the links between them and to the skin: vertices first, then the lattice."""
+    skin = cKDTree(S.P)
+    normal = np.stack([np.bincount(S.of, N[:, c], len(S.P)) for c in range(3)], 1)
+
+    def inside(p, deep):
+        far, near = skin.query(p)
+        return ((S.P[near] - p) * normal[near]).sum(1) > deep * np.maximum(far, 1e-9)
+
+    low = S.P.min(0) - CELL
+    shape = np.ceil((S.P.max(0) + CELL - low) / CELL).astype(int)
+    cells = np.stack(np.meshgrid(*map(np.arange, shape), indexing="ij"), -1).reshape(-1, 3)
+    far = skin.query(low + cells * CELL)[0]
+    cells = cells[far > 0.4 * CELL]
+    cells = cells[inside(low + cells * CELL, 0.5)]
+    P = low + cells * CELL
+    number = np.full(shape + 2, -1)
+    number[tuple(cells.T)] = np.arange(len(cells))
+    i, j, w = [], [], []
+    for step in [(a, b, c) for a in (0, 1) for b in (-1, 0, 1) for c in (-1, 0, 1) if (a, b, c) > (0, 0, 0) and abs(a) + abs(b) + abs(c) < 3]:
+        there = number[tuple((cells + step).T)]
+        here = np.nonzero(there >= 0)[0]
+        here = here[inside((P[here] + P[there[here]]) / 2, 0.0)]                  # not across the gap between arm and chest
+        i.append(here + len(S.P))
+        j.append(there[here] + len(S.P))
+        w.append(np.full(len(here), FIRM / np.abs(step).sum()))
+    far, near = cKDTree(P).query(S.P, 4, distance_upper_bound=2.2 * CELL)
+    here, k = np.nonzero(np.isfinite(far))
+    there = near[here, k]
+    ok = ((S.P[here] - P[there]) * normal[here]).sum(1) > 0
+    i.append(here[ok])
+    j.append(there[ok] + len(S.P))
+    w.append(np.full(ok.sum(), FIRM / 4))
+    return P, np.concatenate(i), np.concatenate(j), np.concatenate(w)
 
 
 class Flesh:
     """Lets skin and cloth around a joint keep their own lengths while the bones turn ("as rigid as possible", with
-    rotations that change smoothly over `even` metres), so an armpit opens and a fold closes instead of shearing."""
+    rotations that change smoothly over `even` metres), so an armpit opens and a fold closes instead of shearing. The
+    lattice inside keeps its lengths, too: a skin alone is hollow, and a raised shoulder would pinch. Around the upper arm's
+    bone (`m`) the lattice turns with the arm as one piece, right up into the shoulder."""
 
-    def __init__(self, S, T, W, even=0.018):
+    def __init__(self, S, T, N, W, m, even=0.018):
         self.S, self.T, self.even = S, S.of[T], even
-        slack = np.array([LOOSE.get(name.split(".")[0], BOUND) for name in NAMES])
-        self.slack = np.exp(W @ np.log(slack))
         E = (-S.L).tocoo()
         keep = E.row != E.col
-        self.i, self.j, self.w = E.row[keep], E.col[keep], E.data[keep]
-        self.smooth = S.softener(IRON)
-        self.relief = S.P - self.smooth(S.P)
+        self.skin = E.row[keep], E.col[keep], E.data[keep]
+        inner, i, j, w = filling(S, N)
+        count, n = len(S.P), len(S.P) + len(inner)
+        self.i, self.j = np.concatenate([self.skin[0], i, j]), np.concatenate([self.skin[1], j, i])
+        self.w = np.concatenate([self.skin[2], w, w])
+        self.L = self.laplacian(self.i, self.j, self.w, n)
+        self.P = np.concatenate([S.P, inner])
+        self.M = np.concatenate([S.M, np.full(len(inner), CELL ** 2 / 2)])
+        V = self.laplacian(np.concatenate([i, j]), np.concatenate([j, i]), np.concatenate([w, w]), n)[count:]
+        inside = solver(V[:, count:] + diags(np.full(len(inner), 1e-9)))(-(V[:, :count] @ W))
+        inside /= np.maximum(inside.sum(1, keepdims=True), 1e-9)
+        bone = m["elbow"] - m["shoulder"]
+        for side, sign in (("L", 1), ("R", -1)):
+            Q = inner * [sign, 1, 1]
+            t = np.clip(along(Q, m["shoulder"], m["elbow"]), 0, 0.5)[:, None]
+            core = np.linalg.norm(Q - m["shoulder"] - t * bone, axis=1) < BONE
+            inside[core] = np.eye(len(NAMES))[AT[f"arm.{side}"]]
+        self.W = np.concatenate([W, inside])
+        print(f"  {len(inner):,} points inside")
 
-    def region(self, touched):
-        """Prepares for a movement that can change only these vertices."""
-        self.free = touched & (self.slack > 1.3 * BOUND)
-        self.K = (self.S.L + diags(self.S.M / self.slack ** 2)).tocsr()
-        self.solve = splu(self.K[self.free][:, self.free].tocsc()).solve
+    @staticmethod
+    def laplacian(i, j, w, n):
+        W = coo_matrix((w, (i, j)), (n, n)).tocsr()
+        return (diags(np.asarray(W.sum(1)).ravel()) - W).tocsr()
+
+    def region(self, joints):
+        """Prepares for a movement of these joints: every other one holds what it carries."""
+        slack = np.array([LOOSE.get(name.split(".")[0], BOUND) if i in joints else BOUND for i, name in enumerate(NAMES)])
+        self.slack = np.exp(self.W @ np.log(slack))
+        self.free = (self.W[:, list(joints)].sum(1) > 0) & (self.slack > 1.3 * BOUND)
+        self.K = (self.L + diags(self.M / self.slack ** 2)).tocsr()
+        self.solve = solver(self.K[self.free][:, self.free])
         self.edge = self.K[self.free][:, ~self.free]
         near = self.free.copy()
         near[self.j[self.free[self.i]]] = True                  # rotations are needed one step outside, too
@@ -342,15 +405,14 @@ class Flesh:
         self.place[self.near] = np.arange(len(self.near))
         self.ei, self.ej, self.ew = self.i[inside], self.j[inside], self.w[inside]
         self.both = near[self.ej]
-        self.rest = self.S.P[self.ej] - self.S.P[self.ei]
-        self.ironed = np.clip(self.S.soften(self.free * ease(BOUND, 0.02, self.slack), 0.012), 0, 1)
+        self.rest = self.P[self.ej] - self.P[self.ei]
 
     def settle(self, X, start, turns, rounds):
         """From `start`, the shape that keeps its lengths best while staying near the blended body X."""
         free, at, n = self.free, self.place, len(self.near)
         Y = np.where(free[:, None], start, X)
         i, j, w = at[self.ei], at[self.ej], self.ew
-        hold = (self.S.M / self.slack ** 2)[:, None] * X
+        hold = (self.M / self.slack ** 2)[:, None] * X
         for _ in range(rounds):
             d = Y[self.ej] - Y[self.ei]
             F = self.gather(i, w[:, None, None] * d[:, :, None] * self.rest[:, None, :], n)
@@ -366,12 +428,6 @@ class Flesh:
             Y[free] = self.solve(b[free] - self.edge @ Y[~free])
         return Y, turns
 
-    def iron(self, Y, turns):
-        """Presses out the ridges and points in which squeezed skin buckles: the body's own relief, turned along, laid over the smoothed shape."""
-        full = np.tile(np.eye(3), (len(Y), 1, 1))
-        full[self.near] = turns
-        return Y + self.ironed[:, None] * (self.smooth(Y) + np.einsum("vrc,vc->vr", full, self.relief) - Y)
-
     @staticmethod
     def gather(i, values, n):
         return np.stack([np.stack([np.bincount(i, values[:, r, c], n) for c in range(3)], 1) for r in range(3)], 1)
@@ -384,10 +440,11 @@ class Flesh:
 
     def turns(self, B):
         """How the surface around each vertex has turned from rest to B."""
-        a, b = self.S.P[self.j] - self.S.P[self.i], B[self.j] - B[self.i]
+        i, j, w = self.skin
+        a, b = self.S.P[j] - self.S.P[i], B[j] - B[i]
         n = len(B)
-        F = self.gather(self.i, self.w[:, None, None] * b[:, :, None] * a[:, None, :], n)
-        size = np.bincount(self.i, self.w * (a * a).sum(1), n)
+        F = self.gather(i, w[:, None, None] * b[:, :, None] * a[:, None, :], n)
+        size = np.bincount(i, w * (a * a).sum(1), n)
         F += np.einsum("v,vr,vc->vrc", size, self.normals(B), self.normals(self.S.P))
         U, _, V = np.linalg.svd(F)
         U[:, :, 2] *= np.sign(np.linalg.det(U @ V))[:, None]
@@ -402,7 +459,7 @@ KEYS = {
     "shoulder_flexion": [50, 100, 150, 200],
     "shoulder_external_rotation": [50, 110],
 }
-REACH = 0.08               # metres a vertex can be moved: the range of one signed byte
+REACH = 0.1               # metres a vertex can be moved: the range of one signed byte
 BLENDER = "/Applications/Blender.app/Contents/MacOS/Blender"
 
 
@@ -440,17 +497,17 @@ def rig(figure, draft):
     W = np.zeros((len(P), len(NAMES)))
     np.add.at(W, (np.arange(len(P))[:, None], joints), shares / 255)
     first = np.unique(S.of, return_index=True)[1]
-    P0, W0 = S.P, W[first]
-    flesh = Flesh(S, T, W0)
-    before = flesh.normals(P0)
+    flesh = Flesh(S, T, N, W[first], m)
+    P0, W0 = flesh.P, flesh.W
+    before = flesh.normals(S.P)
     step = 25 if draft else 10
     ways = {name: sorted({*angles, *range(step, angles[-1], step)}) for name, angles in KEYS.items()}
     poses = json.loads(run("node", "scripts/body/poses.mjs", figure, json.dumps(ways)))
     arm = [i for i, name in enumerate(NAMES) if name.endswith(".L") and name.split(".")[0] in ARM]
     parts_of = {"trunk_flexion": range(len(NAMES)), "neck_rotation": range(AT["thorax"], AT["skull"] + 1)}
-    frames, bones = [P0], []
+    frames, bones = [S.P], []
     for name, angles in KEYS.items():
-        flesh.region(W0[:, parts_of.get(name, arm)].sum(1) > 0)
+        flesh.region(parts_of.get(name, arm))
         shift, turns = np.zeros_like(P0), None
         for angle, M in zip(ways[name], poses[name]):
             M = np.array(M).reshape(len(NAMES), 3, 4)
@@ -464,9 +521,9 @@ def rig(figure, draft):
             shift = np.einsum("vrc,vc->vr", np.linalg.inv(B), Y - X)
             if angle in angles:
                 X, B = posed(P, W, M)
-                frames.append(flesh.iron(Y, turns))
+                frames.append(Y[:len(S.P)])
                 bones.append((B, X))
-    shade = np.ones((len(frames), len(P0))) if draft else shades(np.array(frames), S.of[T])
+    shade = np.ones((len(frames), len(S.P))) if draft else shades(np.array(frames), S.of[T])
     shade = np.stack([S.soften(s, 0.006) for s in shade])
 
     planes, keys, count = [], {}, 0
@@ -482,6 +539,8 @@ def rig(figure, draft):
             normal = (np.einsum("vrc,vc->vr", turn[S.of], N) + (flesh.normals(Y) - normal)[S.of])
             normal = np.einsum("vrc,vc->vr", back, normal)
             normal = normal / np.linalg.norm(normal, axis=1, keepdims=True) - N
+            size = np.linalg.norm(shift, axis=1)
+            print(f"  {name}: moves {size.max() * 1000:.0f} mm at {P[size.argmax()].round(3)}, {(np.abs(shift) > REACH).any(1).sum()} clipped", flush=True)
             parts.append(np.concatenate([signed(shift, REACH), signed((shade[count + 1] - shade[0])[S.of, None], 1), signed(normal, 1)], 1))
             count += 1
         parts = np.stack(parts, 1)                                      # vertices, angles, 7

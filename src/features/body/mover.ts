@@ -72,7 +72,12 @@ function actorFor(figure: BodyFigure): Promise<Actor> {
   return making
 }
 
-export type Mover = { draw: (target: CanvasRenderingContext2D, shot: Shot) => void; release: () => void }
+export type Mover = {
+  /** False while the browser has taken the graphics away: nothing would be drawn. */
+  available: () => boolean
+  draw: (target: CanvasRenderingContext2D, shot: Shot) => void
+  release: () => void
+}
 
 export async function createMover(figure: BodyFigure, onContext: (available: boolean) => void): Promise<Mover> {
   const gpu = acquireGpu({ lost: () => onContext(false), restored: () => onContext(true) })
@@ -82,6 +87,7 @@ export async function createMover(figure: BodyFigure, onContext: (available: boo
   })
   const camera = new ThreeCamera()
   return {
+    available: gpu.available,
     draw(target, { movement, side, degrees, window, sharp = true, camera: view = cameraFor(movement, side) }) {
       const { joints } = poseBody(figure, movement, degrees)
       settle(movement, degrees)

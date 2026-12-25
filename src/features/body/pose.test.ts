@@ -58,6 +58,16 @@ describe.each(FIGURES)('the %s figure in motion', (figure) => {
     expect(moved(joints[HANDS[1]!]!, other)).toEqual(other.map((value) => expect.closeTo(value, 6)))
   })
 
+  it('raises the arm in even steps through half a turn, never the short way back', () => {
+    // The rungs between shoulder blade and upper arm share the swing; read backwards past 180 degrees they would twist the shoulder.
+    const middle = (degrees: number) => poseBody(figure, 'shoulder_flexion', degrees).joints[16]!.turn
+    for (let degrees = 150; degrees < 200; degrees += 5) {
+      const [from, to] = [middle(degrees), middle(degrees + 5)]
+      const cosine = (from.flat().reduce((sum, value, index) => sum + value * to.flat()[index]!, 0) - 1) / 2
+      expect((Math.acos(Math.min(1, cosine)) * 180) / Math.PI).toBeLessThan(6)
+    }
+  })
+
   it('bends the elbow to a right angle before the arm turns out', () => {
     const { joints } = poseBody(figure, 'shoulder_external_rotation', 45)
     const elbow = moved(joints[22]!, spot(left.elbow))

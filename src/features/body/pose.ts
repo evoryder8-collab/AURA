@@ -63,6 +63,8 @@ type Arm = {
   readonly girdle: Turn
   /** The whole arm, as it hangs at rest, turned in space. */
   readonly arm: Turn
+  /** The axis it is raised around: past half a turn the shortest way there would be backwards. */
+  readonly around?: Point3
   /** The upper arm turns outwards about its own length. */
   readonly twist?: number
   /** Degrees the elbow bends beyond the resting figure's slight bend. */
@@ -85,17 +87,18 @@ function hinge(rig: Rig): Point3 {
 const inLine = (from: Point3, to: Point3, share: number) => about(cross(from, to), share * degreesOf(Math.acos(Math.min(1, dot(unit(from), unit(to))))))
 
 /** The same turn, only part of the way. */
-function part(turn: Turn, share: number): Turn {
+function part(turn: Turn, share: number, around?: Point3): Turn {
   const { axis, degrees } = axisAngle(turn)
-  return about(axis, degrees * share)
+  const backwards = around && degrees > 90 && dot(axis, around) < 0
+  return about(axis, (backwards ? degrees - 360 : degrees) * share)
 }
 
-function armMoves(rig: Rig, ribs: Move, { girdle, arm, twist = 0, bend = 0, straight = 0, palm = 0, reach = 0 }: Arm): Move[] {
+function armMoves(rig: Rig, ribs: Move, { girdle, arm, around, twist = 0, bend = 0, straight = 0, palm = 0, reach = 0 }: Arm): Move[] {
   const { sternum, shoulder, elbow, wrist, fingers } = rig.left
   const held = [0.5, 1].map((share) => carried(ribs, part(girdle, share), sternum))
   const belt = held[1] as Move
   const swing = after(inverse(belt.turn), arm)
-  const swung = [0.25, 0.5, 0.75, 1].map((share) => carried(belt, part(swing, share), shoulder))
+  const swung = [0.25, 0.5, 0.75, 1].map((share) => carried(belt, part(swing, share, around), shoulder))
   const upperAxis = minus(elbow, shoulder)
   const upper = [0.5, 1].map((share) => carried(swung[3] as Move, about(upperAxis, -twist * share), shoulder))
   const low = upper[1] as Move
@@ -210,7 +213,7 @@ function raiseForward(rig: Rig, degrees: number): Pose {
   const inward = 9 * ease(20, 170, degrees)
   const arm = after(about(X, -(degrees - degreesOf(Math.atan2(line[2], -line[1])))), about(Z, -inward))
   const up = ease(45, 180, degrees)
-  const left: Arm = { girdle: after(about(Z, 32 * up), about(Y, -10 * ease(20, 90, degrees) * (1 - up))), arm, straight, reach: ease(15, 80, degrees) }
+  const left: Arm = { girdle: after(about(Z, 32 * up), about(Y, -10 * ease(20, 90, degrees) * (1 - up))), arm, around: [-1, 0, 0], straight, reach: ease(15, 80, degrees) }
   return raised(rig, left, [0, -Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)])
 }
 
@@ -289,6 +292,7 @@ export function silhouette(figure: BodyFigure, { joints }: Pose): Ball[] {
   }
   put(12, [0, crown[1] - 0.1, 0.015], 0.1)
   put(12, [0, crown[1] - 0.17, 0.05], 0.075)
+  put(12, [0, crown[1] - 0.16, 0.1], 0.045)
   if (figure === 'female') put(12, [0, crown[1] - 0.12, -0.12], 0.045)
   RIGS[figure].spine.forEach((at, rung) => {
     if (rung > RIBS) put(rung, at, 0.06)

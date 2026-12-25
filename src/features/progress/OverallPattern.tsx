@@ -1,7 +1,8 @@
 import { Fragment, useId, type CSSProperties } from 'react'
 import { IndexArc } from '@/components/charts'
 import { Badge } from '@/components/design-system/Badge'
-import type { clientRecovery } from '@/data/demo/selectors'
+import type { ClientSummary, clientRecovery } from '@/data/demo/selectors'
+import { changeAmount } from '@/domain/care'
 import { PROTOTYPE_V1_CONFIG, type EvidenceStream } from '@/domain/engine'
 import { AnswerCard, type SubHeading } from './Answers'
 import { lowerFirst, nb, outOf10, percentOfTypical, plural, round1, signed } from './model'
@@ -27,7 +28,7 @@ const percent = (weight: number) => nb(`${Math.round(weight * 100)}%`)
  * The prototype Recovery Index, for the therapist alone: the engine's output, unchanged, with its method one
  * tap away. The client's own page never mounts this.
  */
-export function OverallPattern({ result, newestEntryAt, Heading }: { result: Result; newestEntryAt: number; Heading: SubHeading }) {
+export function OverallPattern({ result, newestEntryAt, summary, Heading }: { result: Result; newestEntryAt: number; summary: ClientSummary | null; Heading: SubHeading }) {
   const { evidence, explanation, confidence } = result
   const partsId = useId()
   const first = evidence.includedPoints[0]
@@ -40,16 +41,19 @@ export function OverallPattern({ result, newestEntryAt, Heading }: { result: Res
   if (!first || !last) return null
   const visits = evidence.includedPoints.length
   const newer = newestEntryAt > Date.parse(last.observedAt)
+  // The index stops at the last visit, so whatever moved after it is said beside it.
+  const since = newer && summary?.sinceVisit ? `${summary.areaLabel} pain is ${nb(lowerFirst(changeAmount(summary.sinceVisit)))} since then. ` : ''
   // The change is read from the same rounded figures the table prints, so the two always agree.
   const indexChange = visits > 1 ? nb(`${signed(round1(round1(last.recoveryIndex) - round1(first.recoveryIndex)))} points`) : 'Not enough entries'
 
   return (
-    <AnswerCard Heading={Heading} wide className="pattern" title={`Overall pattern, ${lowerFirst(explanation.patternLabel).toLocaleLowerCase()}${newer ? ` ${nb('as of')} ${longDate(last.observedAt)}` : ''}`} detail={<Badge tone="attention">Prototype, not clinically validated</Badge>}>
+    <AnswerCard Heading={Heading} wide className="pattern" title={`Overall pattern, ${lowerFirst(explanation.patternLabel).toLocaleLowerCase()}${newer ? ` ${nb('up to')} ${longDate(last.observedAt)}` : ''}`} detail={<Badge tone="attention">Prototype, not clinically validated</Badge>}>
       <IndexArc label="Recovery Index, prototype" value={last.recoveryIndex} first={visits > 1 ? first.recoveryIndex : undefined} />
       <div className="pattern__body">
         <p>
           {visits > 1 ? `From ${round1(first.recoveryIndex)} to ${round1(last.recoveryIndex)} over ${plural(visits, 'visit')}.` : 'From one visit so far.'}{' '}
           {newer ? 'Entries since the last visit are not counted. ' : ''}
+          {since}
           A prompt for conversation that requires professional judgment.
         </p>
         <p id={partsId} className="pattern__made">

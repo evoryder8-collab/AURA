@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { DEMO_CLIENT_IDS } from '@/data/demo/fixtures'
+import { clientSummary } from '@/data/demo/selectors'
 import { useDemoStore } from '@/data/demo/store'
 import { demoAuth, renderPage, resetDemoStore } from '@/test/renderWithDemo'
 import { GAP_DAYS, type Audience } from './model'
@@ -191,10 +192,20 @@ describe('the overall pattern', () => {
     expect(within(panel).getByText('How this is worked out').closest('details')).not.toHaveAttribute('open')
   })
 
-  it('says that entries after the last visit are not in it', () => {
+  it('says where it stops and what has moved since, so it never argues with the headline', () => {
     show(lena, 'therapist')
-    // Her pain rose after the last visit, which the index cannot know.
-    expect(normal(screen.getByRole('region', { name: /^Overall pattern, .+\sas\sof\s\d+\s\w+$/ }).textContent)).toContain('Entries since the last visit are not counted')
+    // Lena’s pain rose after the last visit, which the index cannot know.
+    const panel = screen.getByRole('region', { name: /^Overall pattern, .+\sup\sto\s\d+\s\w+$/ })
+    expect(normal(panel.textContent)).toContain('Entries since the last visit are not counted. Right shoulder blade pain is 3 points higher since then.')
+  })
+
+  it('names no date and no change since when nothing was recorded after the last visit', () => {
+    const { lastVisit } = clientSummary(useDemoStore.getState(), lena, Date.now())!
+    useDemoStore.setState((state) => ({ observations: state.observations.filter((item) => item.clientId !== lena || Date.parse(item.observedAt) <= Date.parse(lastVisit!.startsAt)) }))
+    show(lena, 'therapist')
+    const panel = screen.getByRole('region', { name: /^Overall pattern, / })
+    expect(panel).not.toHaveAccessibleName(/up\sto/)
+    expect(panel.textContent).not.toMatch(/since/)
   })
 
   it.each([mira, noa, lena])('never reaches the client: no index, pattern, confidence, rule or version (%s)', (clientId) => {

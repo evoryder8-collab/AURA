@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Card } from '@/components/design-system/Card'
 import { Spinner } from '@/components/design-system/Spinner'
 import { Segmented } from '@/components/ui/Segmented'
-import { clientObservations, clientRecovery, getClient, getTherapist, mainArea } from '@/data/demo/selectors'
+import { clientObservations, clientRecovery, clientSummary, getClient, getTherapist, mainArea } from '@/data/demo/selectors'
 import { useDemoStore } from '@/data/demo/store'
 import type { DemoClient } from '@/data/demo/model'
 import { easeTrend, movementTrend, painTrend, recordedAreas, stiffnessTrend, type AreaKey } from '@/domain/care'
@@ -157,7 +157,7 @@ function Explorer({ client, audience }: { client: DemoClient; audience: Audience
           </div>
         ))}
       </div>
-      {pattern ? <OverallPattern result={pattern} newestEntryAt={Math.max(...stories.map(({ latest }) => latest.at))} Heading={Sub} /> : null}
+      {pattern ? <OverallPattern result={pattern} newestEntryAt={Math.max(...stories.map(({ latest }) => latest.at))} summary={clientSummary(state, client.id, now)} Heading={Sub} /> : null}
       <Entries
         stories={stories}
         stiffness={groupSides([...new Set(stiffnessItems.map((item) => item.area))], (area) => stiffnessItems.filter((item) => item.area === area).map((item) => `${item.recordedAt}=${item.stiffness}`).join()).map((group) => ({

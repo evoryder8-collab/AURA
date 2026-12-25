@@ -47,22 +47,24 @@ Plain props in, no store access and no domain rules: the screen passes values fr
 
 | To answer | Use | Main props |
 | --- | --- | --- |
-| How has pain gone? One per screen, the hero | `JourneyCurve` | `label`, `entries` (`id, at, value, source?, note?`), `visits` (`id, at, name, portrait?`), `from`, `to`, `now`, `cursor`, `onCursor`, `playing`, `onPlayEnd` |
-| What was it then, what is it now, across measures? | `CometTracks` | `label`, `rows` (`id, label, latest, first?, change?, detail?, tone?`), `ends` |
+| How has pain gone? One per screen, the hero | `JourneyCurve` | `label`, `entries` (`id, at, value, source?, note?`), `visits` (`id, at, name, portrait?`), `from`, `to`, `now`, `cursor`, `onCursor`, `playing`, `onPlayEnd`, `onTravel`, `ready` |
+| What was it then, what is it now, across measures? | `CometTracks` | `label`, `rows` (`id, label, latest, first?, change?, detail?, tone?, polarity?`), `ends` |
 | How far does a joint move? | `MovementArc` | `movement`, `side`, `label`, `latest`, `first?`, `typical`, `caption?` |
-| How did it feel after each visit? | `ResponseStrip` | `label`, `visits` (`id, at, value` from -2 to 2 or `null`, `word, who, portrait?`) |
-| How did one 0 to 10 measure change by visit? | `LevelBars` | `label`, `points` (`id, at, value, who?`), `ends`, `max?`, `format?` |
+| How did it feel after each visit? | `ResponseStrip` | `label`, `visits` (`id, at, value` from -2 to 2 or `null`, `word, who, portrait?`), `summary?` |
+| How did one 0 to 10 measure change by visit? | `LevelBars` | `label`, `points` (`id, at, value, who?`), `ends`, `max?`, `format?`, `summary?` |
+| How near is a goal? Higher is easier | `GoalPath` | `label`, `points` (`id, at, value`), `summary?` |
 | The shape of a series, in a row or a card | `Spark` | `label`, `points` (`at, value`), `from?`, `to?` |
 | One index from 0 to 100 | `IndexArc` | `label`, `value`, `first?`, `caption?` |
 | What does today look like? | `DayRibbon` | `label`, `bookings` (`id, start, minutes, name, state`), `now`, `onSelect?` |
 | How much extra care was given? | `MinutesGift` | `parts` (`id, name, minutes, portrait?, detail?`), `unit?` |
 
-- In `CometTracks`, `place` runs from 0 to 1 and 1 is always better, so turn pain and stiffness around (`1 - value / 10`). Pain rows take `tone: 'pain'`. Take the words in `change` from `changeAmount()`.
-- `JourneyCurve` prints its first and latest score by itself, so the heading above says what they mean ("Down from 7 to 2", from `changePhrase()`). With one entry it becomes a small composition without a plot, with none a sentence. `cursor` and `onCursor` keep a body map or a list on the same moment.
-- To run it again, put `ReplayButton` (`playing`, `onToggle`, `label?`) beside the heading and pass `playing` and `onPlayEnd`. Never a full-width bar.
+- In `CometTracks`, `place` runs from 0 to 1 and 1 is always better, so turn pain and stiffness around (`1 - value / 10`). Pain rows take `tone: 'pain'`. Take the words in `change` from `changeAmount()`, and `polarity` from the trend, so a difference too small to count has no colour of its own.
+- `JourneyCurve` prints its first and latest score by itself, so the heading above says what they mean ("Down from 7 to 2", from `changePhrase()`). With one entry it becomes a small composition without a plot, with none a sentence. `cursor` and `onCursor` keep a body map or a list on the same moment; `onTravel` gives the level under the light on every frame of the entrance, and `ready={false}` holds that entrance until the body map has loaded.
+- To run it again, put `ReplayButton` (`playing`, `onToggle`, `label?`, and `text` to print its words) beside the heading and pass `playing` and `onPlayEnd`. Never a full-width bar.
 - `AnimatedNumber` counts to a value. `useReveal` gives your own drawing the same entrance: it returns `ref`, `phase` (`waiting`, `running`, `done`) and `progress`.
 - Every chart has a spoken name and summary. Those with several values are one tab stop: arrow keys, Home and End move the reading, Escape puts it down, and finger or pointer do the same.
-- Every chart fills the width it is given, from 240px. Leave the height alone unless the layout needs it.
+- With a `summary`, the line above `ResponseStrip`, `LevelBars` and `GoalPath` says it at rest and the entry being read while there is one.
+- Every chart fills the width it is given, from 240px; `ResponseStrip`, `LevelBars` and `GoalPath` go down to 140px beside their own words. Leave the height alone unless the layout needs it.
 
 Gallery, development only: open `/gallery.html` on the dev server, or `/gallery.html?only=journey` for one section. It is not part of the build.
 

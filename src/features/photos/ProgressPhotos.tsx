@@ -50,7 +50,7 @@ export function ProgressPhotos({ client }: { client: DemoClient }) {
           </p>
           {photos.length ? (
             <p className="small muted">
-              {count} {photos.length === 1 ? 'stays' : 'stay'} hidden while it is off.
+              {count} {photos.length === 1 ? 'stays' : 'stay'} hidden while it is off, kept only in this browser.
             </p>
           ) : null}
         </div>
@@ -106,7 +106,7 @@ export function ProgressPhotos({ client }: { client: DemoClient }) {
           ))}
         </ul>
       )}
-      <p className="muted photos-local">Kept only in this browser.</p>
+      {consentOff ? null : <p className="muted photos-local">Kept only in this browser.</p>}
       {guard.allowed || guard.reason === 'fresh_authentication_required' ? (
         <Button variant="secondary" icon={<Camera size={18} aria-hidden="true" />} onClick={() => setCameraOpen(true)}>
           Take a photo

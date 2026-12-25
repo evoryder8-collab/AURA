@@ -107,7 +107,7 @@
 .past__key {
   margin-top: 4px;
   color: var(--text-dim);
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 
 /* Care given on top: the one warm colour of a gift. */

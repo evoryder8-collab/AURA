@@ -87,7 +87,7 @@ export function VisitsPage() {
           ) : (
             <Card as="section" className="visits__none" aria-label="Your next visit">
               <h2>Nothing booked yet</h2>
-              <p>Choose a therapist and a time that suits you.</p>
+              <p>Choose a therapist and a time.</p>
               <span className="visits__faces" aria-hidden="true">
                 {state.therapists.map((item) => (
                   <Portrait key={item.id} name={item.displayName} portrait={item.portrait} size="md" />

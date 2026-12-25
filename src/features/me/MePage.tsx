@@ -79,7 +79,7 @@ export function MePage() {
                         <strong>{therapist.displayName}</strong>
                         <span>{therapist.professionalTitle.replace(' · ', ', ')}</span>
                         <span className="me__shared">
-                          {visits} {visits === 1 ? 'visit' : 'visits'}
+                          {visits === 0 ? 'No visits yet' : visits === 1 ? '1 visit' : `${visits} visits`}
                           {minutes > 0 ? (
                             <>
                               , <b className="nowrap">{minutesLabel(minutes).replace('minute', 'free extra minute')}</b>

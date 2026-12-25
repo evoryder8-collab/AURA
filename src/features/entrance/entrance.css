@@ -251,7 +251,7 @@
 
 .portal__line {
   max-width: 24ch;
-  font-size: clamp(19px, 2.2vw, 26px);
+  font-size: clamp(19px, 2.9vw, 26px);
   line-height: 1.35;
   color: var(--text);
   text-wrap: balance;
@@ -344,6 +344,7 @@
   margin-top: 3px;
   font-size: 15px;
   line-height: 1.35;
+  text-wrap: balance;
   color: var(--text-soft);
 }
 

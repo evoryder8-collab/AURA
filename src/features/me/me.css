@@ -117,9 +117,19 @@
   margin-bottom: var(--s-5);
 }
 
-@media (min-width: 900px) {
+/* The line that announces a reset stays in the page for screen readers, and takes no room while empty. */
+.me .settings-done:empty {
+  margin-top: calc(-1 * var(--s-4));
+}
+
+@media (min-width: 720px) {
   .me__columns {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 900px) {
+  .me__columns {
     gap: var(--s-5);
   }
 

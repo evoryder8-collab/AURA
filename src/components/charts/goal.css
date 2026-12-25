@@ -1,0 +1,79 @@
+.goal-path__summit,
+.goal-path__floor {
+  position: absolute;
+  left: 0;
+  height: 1px;
+  background: rgba(214, 222, 255, 0.16);
+}
+
+/* Where it is easy: the line the path climbs to. */
+.goal-path__summit {
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, rgba(94, 240, 214, 0.12), rgba(94, 240, 214, 0.6));
+}
+
+/* A window that slides open over a drawing that stands still: transforms only. */
+.goal-path__window {
+  position: absolute;
+  inset: 0 auto auto 0;
+  overflow: hidden;
+}
+
+.goal-path__window,
+.goal-path__window svg {
+  display: block;
+  transition: transform 1300ms var(--glide);
+}
+
+[data-phase='waiting'] .goal-path__window {
+  transform: translateX(-100%);
+}
+
+[data-phase='waiting'] .goal-path__window svg {
+  transform: translateX(100%);
+}
+
+.goal-path__light {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  margin: -12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #fff 14%, color-mix(in srgb, var(--aqua) 55%, #fff) 44%, var(--aqua));
+  transition:
+    transform 500ms var(--ease) 1050ms,
+    opacity 300ms linear 1050ms;
+}
+
+.goal-path__light::before {
+  content: '';
+  position: absolute;
+  inset: -20px;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--aqua) 55%, transparent), transparent);
+}
+
+[data-phase='waiting'] .goal-path__light {
+  opacity: 0;
+  transform: scale(0.3);
+}
+
+.goal-path__value {
+  position: absolute;
+  inset-inline: 0;
+  margin-top: -38px;
+  font-size: 19px;
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-align: center;
+  transition: opacity 300ms linear;
+}
+
+[data-phase='waiting'] .goal-path__value,
+[data-phase='running'] .goal-path__value {
+  opacity: 0;
+}

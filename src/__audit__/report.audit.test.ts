@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
@@ -14,9 +14,10 @@ import {
   type CareObservation,
   type DoctorReport,
 } from '@/domain/care'
+import { layoutJourney } from '@/components/charts/journey-layout'
 import { ArrivalPage } from '@/features/arrival/ArrivalPage'
 import { ClientHomePage } from '@/features/client-home/ClientHomePage'
-import { findGaps, lineSegments, painSeries } from '@/features/progress/model'
+import { painSeries } from '@/features/progress/model'
 import { ProgressExplorer } from '@/features/progress/ProgressExplorer'
 import { chartLayout } from '@/features/reports/geometry'
 import { reportInputs } from '@/features/reports/inputs'
@@ -31,6 +32,10 @@ const NOA = DEMO_CLIENT_IDS.noa
 const PRATANA = DEMO_THERAPIST_IDS.amara
 const NOW = new Date('2026-11-23T15:00:00.000Z')
 const DEVICE_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone
+
+/** How many runs of line the curve on the Progress page really draws. */
+const curveRuns = (points: ReadonlyArray<{ key: string; at: number; pain: number }>) =>
+  layoutJourney({ entries: points.map(({ key, at, pain }) => ({ id: key, at, value: pain })), visits: [], now: TEST_NOW.getTime(), width: 340, height: 272 }).runs.length
 
 function homeLog(id: string, observedAt: string, pain: number, clientId = MIRA): CareObservation {
   return {
@@ -104,7 +109,7 @@ describe('report and cross-screen audit', () => {
 
     const window = { from: Date.parse(from), to: Date.parse(to), startsAtFirstEntry: false }
     const points = painSeries(observations, [], 'shoulder:left', window, [])
-    const progressRuns = lineSegments(points, findGaps(points.map((point) => point.at), window)).length
+    const progressRuns = curveRuns(points)
 
     const chart = viewFor(report({ dateFrom: from, dateTo: to }), observations).painCharts![0]!
     const reportRuns = chartLayout(chart, from, to, 507, 132).segments.length
@@ -118,10 +123,9 @@ describe('report and cross-screen audit', () => {
   it('[F2, any TZ] the progress legend names the gap rule the chart draws (GAP_DAYS), not 5 days', () => {
     resetDemoStore(TEST_NOW)
     render(createElement(ProgressExplorer, { clientId: MIRA, audience: 'therapist' }))
-    const legend = screen.getByRole('list', { name: 'Key' })
-    // Mira's shoulder has a 10-day stretch without entries, so the legend shows the gap swatch.
-    const gapItem = within(legend).getByText(/No entries/)
-    expect(gapItem.textContent?.replace(/ /g, ' ')).toContain(`${GAP_DAYS}`)
+    // Mira's shoulder has a 10-day stretch without entries, which the curve leaves open; the rule stands over the tables.
+    expect(document.querySelector('.journey__gap')).toHaveTextContent('No entries')
+    expect(screen.getByText(/passed without an entry, the curve is left open/).textContent?.replace(/ /g, ' ')).toContain(`more than ${GAP_DAYS} days`)
   })
 
   it('[F3, any TZ] the client home curve breaks across a gap the progress chart breaks', () => {
@@ -134,7 +138,7 @@ describe('report and cross-screen audit', () => {
     const state = useDemoStore.getState()
     const window = { from: TEST_NOW.getTime() - SUMMARY_DAYS * 86_400_000, to: TEST_NOW.getTime(), startsAtFirstEntry: false }
     const points = painSeries(state.observations.filter((item) => item.clientId === MIRA), [], 'shoulder:left', window, [])
-    const progressRuns = lineSegments(points, findGaps(points.map((point) => point.at), window)).length
+    const progressRuns = curveRuns(points)
     expect({ trendRuns }).toEqual({ trendRuns: progressRuns })
   })
 

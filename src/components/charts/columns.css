@@ -130,7 +130,7 @@
   content: '';
   position: absolute;
   inset: 100% 0 auto;
-  height: 150px;
+  height: 190px;
   background: var(--foot);
 }
 

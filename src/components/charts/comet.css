@@ -213,6 +213,6 @@
 
   .comets__ends {
     /* under the tracks only: the same three columns as a row */
-    margin-inline: calc((100% - 198px) * 0.254 + 24px) 174px;
+    margin-inline: calc(max(150px, (100% - 198px) * 0.254) + 24px) 174px;
   }
 }

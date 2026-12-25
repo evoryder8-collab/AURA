@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { NotebookPen } from 'lucide-react'
-import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { painRamp, painWord } from '@/components/ui/pain'
 import { Portrait } from '@/components/ui/Portrait'
 import { fmtDay } from '@/lib/formatting/time'
@@ -20,9 +20,14 @@ const outOf10 = (value: number) => `${value} out of 10`
  * draws it once; after that only a finger, a pointer or the arrow keys move anything.
  *
  * `cursor` (a time) and `onCursor` let another view show the same moment. Set `playing` to run the
- * light through the whole period again, calling `onCursor` as it goes and `onPlayEnd` at the end.
+ * light through the whole period again, calling `onCursor` with each entry it reaches and
+ * `onPlayEnd` at the end.
+ *
+ * `onTravel` gives the level under the light, a fraction between two entries, on every frame of the
+ * entrance, and null once it has landed: a body map can warm and cool in step. It renders nothing by
+ * itself, so keep `entries` and `visits` the same arrays while the data is.
  */
-export function JourneyCurve({
+export const JourneyCurve = memo(function JourneyCurve({
   label,
   entries,
   visits = NO_VISITS,
@@ -35,6 +40,9 @@ export function JourneyCurve({
   playing = false,
   onPlayEnd,
   playMs = 5200,
+  drawMs = 1700,
+  ready = true,
+  onTravel,
   className,
 }: {
   /** What the chart shows, for screen readers: "Left shoulder pain over the last 6 visits". */
@@ -51,12 +59,17 @@ export function JourneyCurve({
   playing?: boolean
   onPlayEnd?: () => void
   playMs?: number
+  /** How long the entrance takes. */
+  drawMs?: number
+  /** False holds the entrance back, for example until the figure that follows it is there. */
+  ready?: boolean
+  onTravel?: ((level: number | null) => void) | undefined
   className?: string
 }) {
   const id = useId().replace(/[^\w-]/g, '')
   const root = useRef<HTMLElement>(null)
   const width = useWidth(root, 360)
-  const tall = height ?? (width >= 640 ? 400 : 324)
+  const tall = height ?? (width >= 640 ? 440 : width >= 420 ? 340 : 272)
   const [openedAt] = useState(() => Date.now())
   const layout = useMemo(
     () => layoutJourney({ entries, visits, from, to, now: now ?? openedAt, width, height: tall }),
@@ -70,14 +83,16 @@ export function JourneyCurve({
     if (cursor === undefined) setOwn(time)
     onCursor?.(time)
   }
-  // At rest the reading snaps to the nearest entry; in playback it keeps the last one passed.
-  const index = at === null || points.length === 0 ? null : playing ? Math.max(0, points.findLastIndex((point) => point.at <= at)) : nearest(points, at)
+  const index = at === null || points.length === 0 ? null : nearest(points, at)
   const active = index === null ? null : (points[index] ?? null)
 
   const travel = useRef<HTMLDivElement>(null)
   const readout = useRef<HTMLDivElement>(null)
   const number = useRef<HTMLSpanElement>(null)
   const word = useRef<HTMLSpanElement>(null)
+
+  /** The recorded scale, 0 to 10, at a height of the plot. */
+  const levelAt = (y: number) => ((box.bottom - y) / (box.bottom - box.top)) * 10
 
   /** Moves the light, `distance` along the curve or over a gap, and all that follows it, straight on the elements: no React work per frame. */
   const paint = (x: number, distance: number | null, done: boolean) => {
@@ -86,7 +101,7 @@ export function JourneyCurve({
     const y = distance === null ? null : layout.travelled(distance).y
     element.style.setProperty('--head', `${done ? width : x}px`)
     for (const lit of element.querySelectorAll<HTMLElement | SVGElement>('[data-x]')) lit.toggleAttribute('data-lit', done || Number(lit.dataset.x) <= x + 1)
-    const value = y === null ? null : ((box.bottom - y) / (box.bottom - box.top)) * 10
+    const value = y === null ? null : levelAt(y)
     if (travel.current) {
       travel.current.style.opacity = y === null || done ? '0' : '1'
       if (distance !== null) {
@@ -107,11 +122,17 @@ export function JourneyCurve({
   }
 
   const drawKey = `${points.map((point) => `${point.id}:${point.value}`).join()}|${layout.start}|${layout.end}`
+  // A drawing that ends before its light has landed lets go of what followed it; a new one takes over right after.
+  useLayoutEffect(() => () => onTravel?.(null), [drawKey, onTravel])
   const { ref, phase, progress } = useReveal<HTMLDivElement>({
-    duration: points.length > 1 ? 1700 : 700,
+    duration: points.length > 1 ? drawMs : 700,
     ease: easeTravel,
     replay: drawKey,
-    onFrame: (p) => draw(p),
+    ready,
+    onFrame: (p) => {
+      draw(p)
+      onTravel?.(p >= 1 ? null : levelAt(layout.travelled(layout.length * p).y))
+    },
   })
   const draw = (p: number) => {
     const distance = layout.length * p
@@ -141,9 +162,12 @@ export function JourneyCurve({
       let x = (first?.x ?? 0) + ((last?.x ?? 0) - (first?.x ?? 0)) * t
       if (prefersReducedMotion()) x = points[Math.min(points.length - 1, Math.floor(t * points.length))]?.x ?? x
       played.current = x
-      paint(x, layout.distanceAt(x), t >= 1)
+      const distance = layout.distanceAt(x)
+      paint(x, distance, t >= 1)
       hold(x)
-      moveTo(t >= 1 && last ? last.at : layout.timeAt(x))
+      // The entry closest to the light is the one being read; over a gap the last recorded one stands.
+      const read = distance === null ? points.findLast((point) => point.x <= x) : points[nearest(points, x, 'x')]
+      if (read) moveTo(read.at)
     },
     () => {
       moveTo(null)
@@ -180,6 +204,7 @@ export function JourneyCurve({
   const lines = { d: runs.map((run) => run.path).join(''), fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
   const core = wide ? 8 : 6.5
   const ramp = `url(#${id}-ramp)`
+  const highest = Math.max(1, ...points.map((point) => point.value))
 
   return (
     <figure
@@ -223,28 +248,28 @@ export function JourneyCurve({
 
       {/* The bright curve sits in windows that slide open with the light: transforms only, nothing repaints. */}
       <div className="journey__window journey__window--light" aria-hidden="true">
-        <svg className="journey__svg" width={width} height={tall} style={edgeFade(layout)}>
+        <svg className="journey__svg" width={width} height={tall} style={edgeFade(layout, 0)}>
           <defs>
             <linearGradient id={`${id}-fill`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={box.top} y2={box.bottom}>
               {STOPS.map((value) => (
-                <stop key={value} offset={1 - value / 10} stopColor={ember(value)} />
+                <stop key={value} offset={1 - value / 10} stopColor={ember(value)} stopOpacity={0.05 + 0.4 * Math.min(1, value / highest) ** 1.3} />
               ))}
             </linearGradient>
-            <clipPath id={`${id}-below`}>
-              <path d={runs.map((run) => run.area).join('')} />
-            </clipPath>
           </defs>
-          <path d={runs.map((run) => run.area).join('')} fill={`url(#${id}-fill)`} fillOpacity={0.1} />
-          <g clipPath={`url(#${id}-below)`} stroke={`url(#${id}-fill)`}>
-            {UNDERLIGHT.map((size) => (
-              <path key={size} {...lines} strokeWidth={size * (wide ? 1.25 : 1)} strokeOpacity={0.0135} />
-            ))}
-          </g>
-          <g stroke={ramp}>
-            {GLOW.map((size) => (
-              <path key={size} {...lines} strokeWidth={core + size} strokeOpacity={0.036} />
-            ))}
-          </g>
+          <path d={runs.map((run) => run.area).join('')} fill={`url(#${id}-fill)`} />
+        </svg>
+        <svg className="journey__svg" width={width} height={tall} style={edgeFade(layout, 14)}>
+          <defs>
+            {/* The browser dithers a gradient, and a pile of them would show it: the pile is plain white, under one gradient. */}
+            <mask id={`${id}-glow`} maskUnits="userSpaceOnUse" x={0} y={0} width={width} height={tall}>
+              <g stroke="#fff">
+                {GLOW.map((size) => (
+                  <path key={size} {...lines} strokeWidth={core + size} strokeOpacity={0.036} />
+                ))}
+              </g>
+            </mask>
+          </defs>
+          <rect width={width} height={tall} fill={ramp} mask={`url(#${id}-glow)`} />
         </svg>
       </div>
       <div className="journey__window" aria-hidden="true">
@@ -341,7 +366,7 @@ export function JourneyCurve({
               </strong>
               <span>
                 {fmtDay(active.at)}
-                {active.source ? `, ${active.source}` : ''}
+                {active.source ? <span className="journey__source">, {active.source}</span> : null}
               </span>
             </span>
           </div>
@@ -371,11 +396,10 @@ export function JourneyCurve({
       </figcaption>
     </figure>
   )
-}
+})
 
 // Many faint strokes instead of a blur filter: the steps are too small to see and it is painted once.
 const GLOW = Array.from({ length: 14 }, (_, index) => 2 + index * 2.3)
-const UNDERLIGHT = Array.from({ length: 32 }, (_, index) => 12 + index * 4.2)
 const STOPS = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]
 
 const levelOf = (value: number) => (value <= 0 ? 'None' : painWord(value))
@@ -398,13 +422,13 @@ const washOf = (top: number, bottom: number) => {
 /** The ramp's colours as embers: dim orange and yellow turn brown over indigo, so their light leans rose. */
 const ember = (value: number) => `color-mix(in oklab, ${painRamp(value)}, #ff3f74 ${value >= 7 ? 25 : value <= 2 ? value * 8 : 46}%)`
 
-/** Lets the light melt away at both ends of every run instead of stopping at a wall. */
-function edgeFade({ runs }: JourneyLayout): CSSProperties {
+/** Lets the light melt away at both ends of every run, `beyond` pixels past them, instead of stopping at a wall. */
+function edgeFade({ runs }: JourneyLayout, beyond: number): CSSProperties {
   const stops = runs.flatMap((run) => {
     const left = run.points[0]?.x ?? 0
     const right = run.points.at(-1)?.x ?? 0
     const fade = Math.min(44, (right - left) / 2.5)
-    return [`transparent ${left - 14}px`, `#000 ${left + fade}px`, `#000 ${right - fade}px`, `transparent ${right + 14}px`]
+    return [`transparent ${left - beyond}px`, `#000 ${left + fade}px`, `#000 ${right - fade}px`, `transparent ${right + beyond}px`]
   })
   const mask = `linear-gradient(90deg, ${stops.join(', ')})`
   return { maskImage: mask, WebkitMaskImage: mask }

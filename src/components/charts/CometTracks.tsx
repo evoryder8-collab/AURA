@@ -16,6 +16,8 @@ export type CometRow = {
   /** Shown instead of the change while the row is pressed: "First on 10 Nov, latest on 15 Dec". */
   readonly detail?: string | undefined
   readonly tone?: 'pain' | 'measure'
+  /** Whether the difference counts as a change at all, for its colour; without it any difference does. */
+  readonly polarity?: 'better' | 'worse' | 'same' | undefined
 }
 
 /** "Then and now", one wide track per measure. A ghost marks the first value, the light rests on the latest, and right is always better. */
@@ -40,10 +42,11 @@ export function CometTracks({ label, rows, ends = ['Worse', 'Better'], className
 const clamp = (value: number) => Math.min(1, Math.max(0, value))
 
 function Row({ row, index, open, onToggle }: { row: CometRow; index: number; open: boolean; onToggle: () => void }) {
-  const { label, latest, first, change, detail, tone = 'measure' } = row
+  const { label, latest, first, change, detail, tone = 'measure', polarity } = row
   const to = clamp(latest.place)
   const from = clamp(first?.place ?? latest.place)
-  const direction = Math.abs(to - from) < 0.005 ? 'same' : to > from ? 'better' : 'worse'
+  const moved = first !== undefined && Math.abs(to - from) >= 0.005
+  const direction = polarity ?? (!moved ? 'same' : to > from ? 'better' : 'worse')
   const style = {
     '--i': index,
     '--from': from,
@@ -55,7 +58,7 @@ function Row({ row, index, open, onToggle }: { row: CometRow; index: number; ope
     <>
       <span className="comets__label">{label}</span>
       <span className="comets__values">
-        {first && direction !== 'same' ? (
+        {first && moved ? (
           <>
             <span className="comets__was">{first.text}</span> <span className="comets__to">to</span>{' '}
           </>
@@ -64,7 +67,7 @@ function Row({ row, index, open, onToggle }: { row: CometRow; index: number; ope
       </span>
       <span className="comets__track" aria-hidden="true">
         <span className="comets__rail">
-          {first && direction !== 'same' ? (
+          {moved ? (
             <>
               <span className="comets__stream" />
               <span className="comets__mover comets__mover--ghost">

@@ -2,10 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { CareObservation, RomMeasurement } from '@/domain/care'
 import {
   DAY_MS,
-  endsEarly,
-  findGaps,
-  lineSegments,
-  painAnswer,
+  emptyAnswer,
   painSeries,
   rangeWindow,
   romGroups,
@@ -41,27 +38,6 @@ const visit = (id: string, daysAgo: number, therapistName = 'Pratana'): Visit =>
 
 const window: TimeWindow = { from: at(30, 0), to: NOW, startsAtFirstEntry: false }
 
-describe('findGaps', () => {
-  it('marks every stretch longer than eight days, including the end of the window', () => {
-    const gaps = findGaps([at(28), at(26), at(17), at(15)], window)
-    expect(gaps.map((gap) => Math.round((gap.to - gap.from) / DAY_MS))).toEqual([9, 15])
-    expect(gaps.at(-1)?.trailing).toBe(true)
-    expect(gaps.every((gap) => gap.label === 'No entries')).toBe(true)
-  })
-
-  it('does not mark a weekly rhythm', () => {
-    expect(findGaps([at(29), at(22), at(15), at(8), at(1)], window)).toEqual([])
-  })
-})
-
-describe('lineSegments', () => {
-  it('never bridges a gap', () => {
-    const points = [at(28), at(26), at(17), at(15)].map((time) => ({ at: time }))
-    const segments = lineSegments(points, findGaps(points.map((point) => point.at), window))
-    expect(segments.map((segment) => segment.length)).toEqual([2, 2])
-  })
-})
-
 describe('rangeWindow', () => {
   const visits = [40, 33, 26, 19, 12, 5, 1].map((daysAgo, index) => visit(`v${index}`, daysAgo))
 
@@ -79,7 +55,7 @@ describe('rangeWindow', () => {
   })
 })
 
-describe('painSeries and painAnswer', () => {
+describe('painSeries and emptyAnswer', () => {
   const visits = [visit('v1', 14, 'Wassana'), visit('v2', 7)]
   const observations = [
     observation('a1', 14, 6, 'arrival', { appointmentId: 'v1' }),
@@ -96,39 +72,19 @@ describe('painSeries and painAnswer', () => {
     expect(points[1]?.confirmations[0]?.visit?.id).toBe('v2')
   })
 
-  it('answers from the same series: the score that stood at the last visit, then the latest entry', () => {
-    const points = painSeries(observations, confirmations, 'shoulder:left', window, visits)
-    const { answer, summary } = painAnswer({
-      points,
-      area: 'shoulder:left',
-      visits,
-      window,
-      phrase: 'over the last 30 days',
-      audience: 'client',
-      clientName: 'Mira',
-      now: NOW,
-    })
-    expect(answer).toMatch(/^Your left shoulder was 5\/10 at your last visit on\sMon\s16\sNov and 4\/10 on\sTue\s17\sNov in your next.day follow.up\.$/)
-    expect(summary.replace(/\s/g, ' ')).toBe('3 entries over the last 30 days, between 4/10 and 6/10.')
+  it('says what was last known when the range holds no entry', () => {
+    const recent: TimeWindow = { from: at(5, 0), to: NOW, startsAtFirstEntry: false }
+    const [, , last] = painSeries(observations, confirmations, 'shoulder:left', window, visits)
+    const said = emptyAnswer({ earlier: last!, visits, window: recent, audience: 'therapist', clientName: 'Mira', now: NOW })
+    expect(said.replace(/\s/g, ' ')).toBe('The last entry was 4/10 on Tue 17 Nov.')
   })
 
-  it('says so when nothing was recorded in the range', () => {
-    const { answer } = painAnswer({
-      points: [],
-      area: 'shoulder:left',
-      visits,
-      window,
-      phrase: 'over the last 30 days',
-      audience: 'therapist',
-      clientName: 'Mira',
-      now: NOW,
-    })
-    expect(answer).toBe('No left shoulder entries over the last 30 days.')
-  })
-
-  it('reports when the series stops before today', () => {
-    expect(endsEarly(at(6), window)?.replace(/\s/g, ' ')).toBe('No entries since Tue 17 Nov')
-    expect(endsEarly(NOW - 3_600_000, window)).toBeNull()
+  it('tells a score confirmed inside the range, with its own date, instead of plotting it', () => {
+    const recent: TimeWindow = { from: at(8, 0), to: NOW, startsAtFirstEntry: false }
+    const [, home] = painSeries(observations, confirmations, 'shoulder:left', window, visits)
+    const said = (audience: 'client' | 'therapist') => emptyAnswer({ earlier: home!, visits, window: recent, audience, clientName: 'Mira', now: NOW }).replace(/\s/g, ' ')
+    expect(said('client')).toBe('You confirmed the 5/10 from Fri 13 Nov as still accurate at your visit on Mon 16 Nov.')
+    expect(said('therapist')).toBe('Mira confirmed the 5/10 from Fri 13 Nov as still accurate at the visit on Mon 16 Nov.')
   })
 })
 

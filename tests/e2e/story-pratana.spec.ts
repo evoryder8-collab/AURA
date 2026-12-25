@@ -15,11 +15,11 @@ test('a 90-minute booking with Pratana crosses zero, finishes at 102 minutes and
   const slotText = (await slot.textContent())?.trim() ?? ''
   await slot.click()
   await page.getByRole('button', { name: 'Book this visit' }).click()
-  await expect(page.getByRole('heading', { name: /You're booked with Pratana/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^You’re booked with Pratana today at/ })).toBeVisible()
 
   // She checks in on the day.
   await page.goto('/AURA/#/client/visits')
-  const checkIn = page.getByRole('link', { name: /Check in for this visit/ }).first()
+  const checkIn = page.getByRole('link', { name: 'Check in', exact: true }).first()
   const href = (await checkIn.getAttribute('href')) ?? ''
   const appointmentId = href.split('/').pop() ?? ''
   expect(appointmentId).toMatch(/^appointment-/)

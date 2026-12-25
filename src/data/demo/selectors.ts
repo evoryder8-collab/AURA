@@ -6,6 +6,7 @@ import {
   ATTENTION_ORDER,
   attentionReason,
   bonusSummary,
+  CHANGE_POINTS,
   classifyVisits,
   finishSummary,
   getRegion,
@@ -275,6 +276,21 @@ export type PracticeOverview = {
   readonly clients: readonly ClientSummary[]
   /** Clients by their main area, then against now. `noComparison`: fewer than two entries, or not shared. */
   readonly counts: { readonly better: number; readonly same: number; readonly higher: number; readonly noComparison: number }
+}
+
+/** The practice in words. The rule stands in the sentence, so no row below can seem to contradict it. */
+export function practiceWords({ better, same, higher, noComparison }: PracticeOverview['counts']) {
+  const compared = better + same + higher
+  const be = (count: number) => (count === 1 ? 'is' : 'are')
+  return {
+    compared,
+    better: `of ${compared} ${be(better)} ${CHANGE_POINTS} or more points lower`,
+    rest: [
+      same ? `${same} within ${CHANGE_POINTS - 1} point` : '',
+      higher ? `${higher} higher by ${CHANGE_POINTS} or more` : '',
+      noComparison ? `${noComparison} without a comparison yet` : '',
+    ].filter(Boolean),
+  }
 }
 
 const attentionRank = ({ attention }: ClientSummary) => (attention ? ATTENTION_ORDER.indexOf(attention.kind) : ATTENTION_ORDER.length)

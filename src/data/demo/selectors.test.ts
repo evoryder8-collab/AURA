@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { attentionText, changePhrase, parseAreaKey, type AreaKey, type CareObservation } from '@/domain/care'
+import { attentionText, changeAmount, changePhrase, parseAreaKey, type AreaKey, type CareObservation } from '@/domain/care'
 import { zonedTimeToUtc } from '@/features/visits/slots'
 import { PRACTICE_TIME_ZONE } from '@/lib/formatting/time'
 import { createDemoState, DEMO_CLIENT_IDS, DEMO_THERAPIST_IDS } from './fixtures'
 import type { DemoState } from './model'
-import { clientSummary, mainArea, practiceOverview } from './selectors'
+import { clientSummary, mainArea, practiceOverview, practiceWords } from './selectors'
 
 const { mira, noa, sage, theo, elias, lena, amina, jonas } = DEMO_CLIENT_IDS
 const now = zonedTimeToUtc('2026-11-23', 8 * 60 + 30, PRACTICE_TIME_ZONE)
@@ -41,7 +41,7 @@ describe('clientSummary', () => {
         "lena": [
           "Right shoulder blade",
           "Up from 4 to 6",
-          "Right shoulder blade recorded at 6, 3 points higher since the last visit",
+          "Right shoulder blade recorded at 6, 3 points higher than at the last visit",
         ],
         "mira": [
           "Left shoulder",
@@ -93,6 +93,16 @@ describe('clientSummary', () => {
     const quiet = { ...state, observations: state.observations.filter((item) => item.clientId !== lena || item.source === 'arrival') }
     expect(summary(lena, quiet)).toMatchObject({ sinceVisit: null })
     expect(summary(lena, quiet).lastVisit).not.toBeNull()
+  })
+
+  it('counts as lower or higher only what the line beside each client says is 2 or more points', () => {
+    for (const { id } of state.therapists) {
+      const { clients, counts } = practiceOverview(state, id, now)
+      const lines = clients.flatMap(({ trend }) => (trend && trend.count > 1 ? [changeAmount(trend)] : []))
+      const said = (direction: string) => lines.filter((line) => Number(/^(\d+) points? /.exec(line)?.[1] ?? 0) >= 2 && line.endsWith(direction)).length
+      expect([counts.better, counts.higher]).toEqual([said('lower'), said('higher')])
+      expect(practiceWords(counts)).toMatchObject({ compared: lines.length, better: expect.stringContaining('2 or more points lower') })
+    }
   })
 
   it('returns null for someone unknown, and leaves everything recorded out while health details are private', () => {

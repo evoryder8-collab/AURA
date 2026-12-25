@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import type { DemoAppointment, DemoState } from '@/data/demo/model'
-import { clientSummary, preVisitUpdates, sessionPointsFor } from '@/data/demo/selectors'
+import { arrivalWords, clientSummary, preVisitUpdates, sessionPointsFor } from '@/data/demo/selectors'
 import { areaLabel } from '@/domain/care'
 import type { BodyMarker } from '@/features/body/BodyStage'
 import { BodyFocus } from '@/features/clients/BodyFocus'
@@ -26,7 +26,8 @@ export function NextVisit({ appointment, state, now }: { appointment: DemoAppoin
       Full record
     </Link>
   )
-  const words = healthShared ? preVisitUpdates(state, appointment).find((update) => update.note) : undefined
+  // What was written for the therapist at arrival comes first; words from home need the client's consent.
+  const words = arrivalWords(appointment) ?? (healthShared ? preVisitUpdates(state, appointment).find((update) => update.note) : undefined)
   return (
     <section className="next card card--hero rise" aria-labelledby="next-name">
       <div className="next__grid">

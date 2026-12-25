@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import { PainChip } from '@/components/ui/PainChip'
 import type { DemoAppointment, DemoState } from '@/data/demo/model'
-import { clientSummary } from '@/data/demo/selectors'
+import { arrivalWords, clientSummary } from '@/data/demo/selectors'
 import { areaLabel, type SessionPainPoint } from '@/domain/care'
 import { Fact, LastNoteFact, LastVisitFact } from '@/features/clients/Facts'
 import { unbroken, whenPhrase } from '@/lib/formatting/time'
@@ -11,8 +11,8 @@ export const TableNotes = memo(function TableNotes({ appointment, points, state,
   const summary = clientSummary(state, appointment.clientId, now)
   if (!summary) return null
   const strongest = [...points].sort((a, b) => b.pain - a.pain)
-  // One entry can cover several areas; its words are quoted once.
-  const quotes = [...new Map(strongest.flatMap((point) => (point.note ? [[point.note, point.observedAt] as const] : [])))]
+  // What they wrote for today leads. One entry can cover several areas; its words are quoted once.
+  const quotes = [...new Map([arrivalWords(appointment), ...strongest].flatMap((entry) => (entry?.note ? [[entry.note, entry.observedAt] as const] : [])))]
   return (
     // Scrolls on its own beside the body, so the keyboard needs a way in.
     // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex

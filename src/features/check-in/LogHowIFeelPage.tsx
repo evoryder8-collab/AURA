@@ -1,6 +1,6 @@
 import { Plus, RefreshCw, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/design-system/Button'
 import { clientObservations, getClient } from '@/data/demo/selectors'
 import { useDemoStore } from '@/data/demo/store'
@@ -32,6 +32,7 @@ function observedAtFor(when: When, now: Date) {
 export function LogHowIFeelPage() {
   const clientId = useAuth().demoClientId ?? ''
   const handed = useLocation().state as { from?: string; preset?: readonly string[]; pain?: number } | null
+  const navigate = useNavigate()
   const state = useDemoStore()
   const client = getClient(state, clientId)
   const figure = client?.figure ?? 'female'
@@ -66,6 +67,11 @@ export function LogHowIFeelPage() {
   useEffect(() => {
     keepDraft(clientId, saved ? NO_DRAFT : draft, Date.now())
   }, [clientId, draft, saved])
+
+  // The choice handed over from Home is in the draft now. Left in the page's history, a reload would apply it again.
+  useEffect(() => {
+    if (handed?.preset) void navigate('.', { replace: true, state: handed.from ? { from: handed.from } : null })
+  }, [handed, navigate])
 
   if (!client) return null
 

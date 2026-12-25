@@ -1,8 +1,10 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEMO_CLIENT_IDS } from '@/data/demo/fixtures'
 import { useDemoStore } from '@/data/demo/store'
+import { AuthContext } from '@/features/auth/auth-context'
 import { demoAuth, renderPage, resetDemoStore } from '@/test/renderWithDemo'
 import { LogHowIFeelPage } from './LogHowIFeelPage'
 
@@ -48,6 +50,28 @@ describe('Log how I feel', () => {
       entries: [{ region: 'shoulder', side: 'left', pain: 7 }],
       note: 'Turning to look behind the car still hurts.',
     })
+  })
+
+  it('takes the score handed over from Home once, so a reload keeps what was changed since', async () => {
+    const handedOver = vi.fn()
+    const Handed = () => {
+      handedOver(useLocation().state)
+      return <LogHowIFeelPage />
+    }
+    const { unmount } = render(
+      <AuthContext.Provider value={demoAuth('client', mira)}>
+        <MemoryRouter initialEntries={[{ pathname: '/client/log', state: { from: '/client/home', preset: ['shoulder:left'], pain: 6 } }]}>
+          <Handed />
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    )
+    const user = userEvent.setup()
+    expect(screen.getByRole('slider', { name: 'Pain in Left shoulder, 0 to 10' })).toHaveValue('6')
+    await score(user, 'Left shoulder', '3')
+    expect(handedOver).toHaveBeenLastCalledWith({ from: '/client/home' })
+    unmount()
+    open()
+    expect(screen.getByRole('slider', { name: 'Pain in Left shoulder, 0 to 10' })).toHaveValue('3')
   })
 
   it('makes zero a one-tap answer for a previously painful area', async () => {

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEMO_CLIENT_IDS, DEMO_THERAPIST_IDS } from '@/data/demo/fixtures'
@@ -60,6 +60,7 @@ describe('ClientProfilePage', () => {
     const user = userEvent.setup()
     open(noa)
     expect(screen.getByRole('link', { name: 'Begin arrival' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Prepare report for a doctor' })).toBeNull()
     for (const tab of ['Overview', 'History', 'Progress']) {
       await user.click(screen.getByRole('button', { name: tab }))
       const page = document.body.textContent ?? ''
@@ -67,6 +68,24 @@ describe('ClientProfilePage', () => {
       expect(page).not.toContain(goal.wording)
       for (const quote of quotes) expect(page).not.toContain(quote)
     }
+  })
+
+  it('offers a report for a doctor only while the client allows them', () => {
+    const view = open(DEMO_CLIENT_IDS.noa)
+    expect(screen.getByRole('link', { name: 'Prepare report for a doctor' })).toBeInTheDocument()
+    act(() => void useDemoStore.getState().updateConsent(DEMO_CLIENT_IDS.noa, 'handoff', false))
+    expect(screen.queryByRole('link', { name: 'Prepare report for a doctor' })).toBeNull()
+    expect(view.container).toHaveTextContent('out of 10')
+  })
+
+  it('says how far back it looked when a client with past visits has recorded nothing lately', () => {
+    const elias = DEMO_CLIENT_IDS.elias
+    useDemoStore.setState((state) => ({
+      observations: state.observations.filter((item) => item.clientId !== elias),
+      confirmations: state.confirmations.filter((item) => item.clientId !== elias),
+    }))
+    open(elias, DEMO_THERAPIST_IDS.sora)
+    expect(document.body).toHaveTextContent('Elias has not marked anything in the last 90 days.')
   })
 
   it('gives a goal score that moved by one point no colour of its own', () => {

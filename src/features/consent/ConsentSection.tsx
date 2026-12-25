@@ -13,7 +13,7 @@ const CONSENT_CHOICES: ReadonlyArray<{ key: ConsentKey; title: string; allows: s
   {
     key: 'healthData',
     title: 'Health details',
-    allows: 'Keeps your pain scores, notes and measurements where you and your therapists can see them. Turned off, your therapists cannot.',
+    allows: 'Lets your therapists see your pain scores, your own words and your measurements. Turned off, only you can. Working notes they wrote themselves stay with them.',
   },
   {
     key: 'reminders',
@@ -28,7 +28,7 @@ const CONSENT_CHOICES: ReadonlyArray<{ key: ConsentKey; title: string; allows: s
   {
     key: 'handoff',
     title: 'Reports for your doctor',
-    allows: 'Your therapist can prepare a summary for a doctor or other professional. You still agree to each one before it is shared.',
+    allows: 'Your therapist can prepare a summary for a doctor or other professional. You still agree to each one before it is shared. Turned off, they can neither prepare nor open one.',
   },
   {
     key: 'aiProcessing',

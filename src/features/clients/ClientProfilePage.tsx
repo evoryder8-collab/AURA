@@ -13,6 +13,7 @@ import { canRunSession } from '@/features/session/sessionAccess'
 import { serviceName } from '@/features/visits/slots'
 import { VisitAction } from '@/features/visits/VisitAction'
 import { fmtTime, minutesLabel, relativeDay, unbroken } from '@/lib/formatting/time'
+import { reportRefusal } from '@/lib/security/demoConsent'
 import { useNow } from '@/lib/useNow'
 import { ProfileHistory } from './ProfileHistory'
 import { ProfileNotes } from './ProfileNotes'
@@ -88,9 +89,11 @@ export function ClientProfilePage() {
           </p>
           <div className="profile__actions">
             {nextVisit && own ? <VisitAction appointment={nextVisit} now={now} /> : null}
-            <Link className="button button--secondary button--lg" to={`/therapist/clients/${client.id}/report`}>
-              <Stethoscope size={20} aria-hidden="true" /> Prepare report for a doctor
-            </Link>
+            {reportRefusal(client) ? null : (
+              <Link className="button button--secondary button--lg" to={`/therapist/clients/${client.id}/report`}>
+                <Stethoscope size={20} aria-hidden="true" /> Prepare report for a doctor
+              </Link>
+            )}
           </div>
         </div>
       </header>

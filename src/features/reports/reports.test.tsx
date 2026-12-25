@@ -78,6 +78,20 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('report builder', () => {
+  it.each([
+    ['healthData', 'Mira keeps health details private, so there is nothing to put in a report.'],
+    ['handoff', 'Mira has turned off reports for a doctor.'],
+  ] as const)('stays closed, saved reports included, while the client has turned off %s', (choice, reason) => {
+    const id = awaitingReport()
+    useDemoStore.getState().updateConsent(MIRA, choice, false)
+    for (const path of [`/therapist/clients/${MIRA}/report`, `/therapist/clients/${MIRA}/report/${id}`]) {
+      const view = renderAt(path, asWassana)
+      expect(screen.getByRole('status')).toHaveTextContent(reason)
+      expect(view.container).not.toHaveTextContent(/shoulder|out of 10/i)
+      view.unmount()
+    }
+  })
+
   it('offers only notes written for a report; private notes appear nowhere', () => {
     renderAt(`/therapist/clients/${MIRA}/report`, asWassana)
     const notes = screen.getByRole('radiogroup', { name: /choose a note/i })

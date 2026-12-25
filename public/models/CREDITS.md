@@ -19,3 +19,7 @@ Built by `scripts/body/` (see its README):
 - Shape: the sculpted muscle relief is raised so it reads at phone size; eyeballs and eye sockets are removed.
 - Added: fitted shorts for both, a racer-back sports top for the female figure, hair, brows and lash line.
 - Web model: decimated, with normals and occlusion baked from the sculpt.
+
+## Kept for one release
+
+`public/models/aura-body.glb`, `public/body/front.png`, `back.png`, `front-thumb.webp`, `back-thumb.webp` and `views.json` are the earlier figure (MakeHuman base mesh, MakeHuman team, CC0 1.0). Nothing in this version uses them. A browser that still runs the earlier version from its cache asks for them until it updates. Delete them, and this section, with the release after this one.

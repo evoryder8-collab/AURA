@@ -40,18 +40,26 @@ const dbPromise =
       }).catch(() => null)
 
 const memory = new Map<string, string>()
+/** After a failed read this page writes to the mirror only, so the photographs in IndexedDB are not overwritten. */
+let readFailed = false
 
 const indexedDbStorage: StateStorage = {
   async getItem(name) {
     const db = dbPromise ? await dbPromise : null
-    const indexed = db ? (((await db.get(STORE_NAME, name)) as string | undefined) ?? null) : (memory.get(name) ?? null)
+    const read = async () => ((await db?.get(STORE_NAME, name)) as string | undefined) ?? null
+    const indexed = db
+      ? await read().catch(() => {
+          readFailed = true
+          return null
+        })
+      : (memory.get(name) ?? null)
     return newerRecord(indexed, mirrorStorage.read(name))
   },
   async setItem(name, value) {
     // Synchronous first, so a page closed right after an action keeps it.
     mirrorStorage.write(name, value)
     const db = dbPromise ? await dbPromise : null
-    if (!db) {
+    if (!db || readFailed) {
       memory.set(name, value)
       return
     }
@@ -152,7 +160,11 @@ function loadRecord(persisted: unknown, current: DemoStore): DemoStore {
  * activity log, and for every client who is still in the story their photographs and consent choices.
  */
 function carryOver(saved: Persisted, current: DemoStore): DemoStore {
-  const consentsOf = (clientId: string) => saved.clients?.find((client) => client.id === clientId)?.consents
+  const consentsOf = (clientId: string) => {
+    const consents = saved.clients?.find((client) => client.id === clientId)?.consents
+    // In older builds the choice about doctor's reports stood off for everyone and changed nothing, so it is no answer.
+    return consents && { ...consents, handoff: true }
+  }
   const known = new Set(current.clients.map((client) => client.id))
   return {
     ...current,
@@ -683,7 +695,8 @@ export const useDemoStore = create<DemoStore>()(
         photos: state.photos,
       }),
       merge: loadRecord,
-      onRehydrateStorage: () => (state) => state?.setHydrated(true),
+      // No state means loading threw. The app still opens, on whatever was loaded before that or on the fresh story.
+      onRehydrateStorage: () => (state) => (state ?? useDemoStore.getState()).setHydrated(true),
     },
   ),
 )

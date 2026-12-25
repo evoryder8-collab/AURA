@@ -4,6 +4,7 @@ import { CometField, type FieldComet } from '@/components/charts'
 import type { ClientSummary, PracticeOverview } from '@/data/demo/selectors'
 import { practiceOverview, practiceWords, SUMMARY_DAYS } from '@/data/demo/selectors'
 import { useDemoStore } from '@/data/demo/store'
+import { looksFirst } from '@/domain/care'
 import { useAuth } from '@/features/auth/auth-context'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { useNow } from '@/lib/useNow'
@@ -25,8 +26,8 @@ export function ClientsPage() {
   const words = practiceWords(practice.counts)
   const needle = query.trim().toLocaleLowerCase()
   const results = needle ? clients.filter(({ client }) => client.displayName.toLocaleLowerCase().includes(needle)) : clients
-  const first = results.filter((item) => item.attention)
-  const then = results.filter((item) => !item.attention)
+  const first = results.filter((item) => looksFirst(item.attention))
+  const then = results.filter((item) => !looksFirst(item.attention))
   const list = (items: readonly ClientSummary[]) => (
     <ul className="client-list">
       {items.map((summary) => (

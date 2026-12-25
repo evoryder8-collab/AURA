@@ -3,7 +3,7 @@ import {
   areaKeyLabel,
   areaPoints,
   areaSeries,
-  ATTENTION_ORDER,
+  attentionRank,
   attentionReason,
   bonusSummary,
   CHANGE_POINTS,
@@ -131,6 +131,9 @@ export function sessionPointsFor(state: DemoState, appointment: DemoAppointment)
     ...(previous ? { previousVisitAt: previous.session?.finishedAt ?? previous.startsAt } : {}),
   }).filter((point) => point.pain > 0)
 }
+
+/** What the client wrote for their therapist at this arrival, with or without a score. */
+export const arrivalWords = ({ arrival }: DemoAppointment) => (arrival?.note ? { note: arrival.note, observedAt: arrival.completedAt } : undefined)
 
 export function clientBonus(state: Pick<DemoState, 'bonusCredits'>, clientId: string) {
   return bonusSummary(state.bonusCredits, clientId)
@@ -311,7 +314,6 @@ export function practiceWords({ better, same, higher, noComparison }: PracticeOv
   }
 }
 
-const attentionRank = ({ attention }: ClientSummary) => (attention ? ATTENTION_ORDER.indexOf(attention.kind) : ATTENTION_ORDER.length)
 const nextVisitTime = ({ nextVisit }: ClientSummary) => (nextVisit ? time(nextVisit.startsAt) : Number.MAX_SAFE_INTEGER)
 
 /** The therapist's clients, ordered by attention reason, then by who comes next, then by name. */
@@ -320,7 +322,7 @@ export function practiceOverview(state: DemoState, therapistId: string, now: num
     .flatMap((client) => clientSummary(state, client.id, now) ?? [])
     .sort(
       (a, b) =>
-        attentionRank(a) - attentionRank(b) || nextVisitTime(a) - nextVisitTime(b) || a.client.displayName.localeCompare(b.client.displayName),
+        attentionRank(a.attention) - attentionRank(b.attention) || nextVisitTime(a) - nextVisitTime(b) || a.client.displayName.localeCompare(b.client.displayName),
     )
   const counts = { better: 0, same: 0, higher: 0, noComparison: 0 }
   for (const { trend } of clients) {

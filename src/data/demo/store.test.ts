@@ -287,6 +287,16 @@ describe('persistence', () => {
     })
   })
 
+  it('opens on the fresh story when the saved record cannot be read, instead of waiting for it forever', async () => {
+    const { appointments: _lost, ...damaged } = createDemoState()
+    await useDemoStore.persist.clearStorage()
+    useDemoStore.setState({ ...createDemoState(), hydrated: false })
+    localStorage.setItem(mirrorKey(DEMO_STORAGE_KEY), JSON.stringify({ state: { ...damaged, version: STATE_VERSION, savedAt: Date.now() + 1_000 }, version: STATE_VERSION }))
+    await useDemoStore.persist.rehydrate()
+    expect(useDemoStore.getState().hydrated).toBe(true)
+    expect(useDemoStore.getState().appointments).toHaveLength(createDemoState().appointments.length)
+  })
+
   it('restores saved records and refreshes portraits from the current build', () => {
     const current = { ...useDemoStore.getState(), ...createDemoState() }
     const saved = createDemoState()

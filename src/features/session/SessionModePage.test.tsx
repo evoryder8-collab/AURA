@@ -119,6 +119,22 @@ describe('The body in Session Mode', () => {
     expect(view.container).toHaveTextContent(/left knee/i)
     expect(view.container).not.toHaveTextContent('Neck')
   })
+
+  it('keeps a score confirmed at arrival, but not the words written at home, once health details are private', () => {
+    const id = book()
+    let observationId = ''
+    act(() => {
+      observationId = useDemoStore.getState().logObservation({ clientId: DEMO_CLIENT_IDS.jonas, source: 'home', selections: [{ region: 'neck', side: 'centre', pain: 7 }], note: 'Argued at home and slept badly.' })
+      useDemoStore.getState().completeArrival({ appointmentId: id, confirm: [{ observationId, area: 'neck:centre' }], updates: [], note: 'Please avoid scented oil.' })
+    })
+    const view = open(id)
+    expect(view.container).toHaveTextContent('Argued at home and slept badly.')
+    expect(view.container).toHaveTextContent('Please avoid scented oil.')
+    act(() => void useDemoStore.getState().updateConsent(DEMO_CLIENT_IDS.jonas, 'healthData', false))
+    expect(view.container).toHaveTextContent('Neck')
+    expect(view.container).not.toHaveTextContent('Argued at home and slept badly.')
+    expect(view.container).toHaveTextContent('Please avoid scented oil.')
+  })
 })
 
 describe('Resetting the session timer', () => {

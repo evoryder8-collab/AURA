@@ -175,7 +175,7 @@ export function createDemoClients(created: string, joined: string): DemoClient[]
     intakeStatus: id === C.jonas ? 'pending' : 'complete',
     active: true,
     assignedTherapistIds: [...therapistIds],
-    consents: { healthData: true, photography: false, reminders: true, handoff: false, aiProcessing: false },
+    consents: { healthData: true, photography: false, reminders: true, handoff: true, aiProcessing: false },
     createdAt: id === C.jonas ? joined : created,
   }))
 }

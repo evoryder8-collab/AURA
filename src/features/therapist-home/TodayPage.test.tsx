@@ -102,6 +102,24 @@ describe('Today at a glance', () => {
     expect(screen.queryByText(new RegExp(`${summary.client.preferredName} felt`))).not.toBeInTheDocument()
   })
 
+  it('shows what the client wrote for today at arrival, even when no score came with it', () => {
+    const { visit, summary } = nextUp()
+    act(() => void useDemoStore.getState().completeArrival({ appointmentId: visit.id, confirm: [], updates: [], note: 'Please go easy on my left side.' }))
+    today(pratana)
+    expect(screen.getByRole('region', { name: summary.client.displayName })).toHaveTextContent('Please go easy on my left side.')
+  })
+
+  it('looks first at what changed for the worse, and leaves a merely quiet client with their next visit', () => {
+    today(wassana)
+    const first = within(screen.getByRole('region', { name: /to look at first$/ }))
+    const names = first.getAllByRole('link').map((link) => link.textContent ?? '')
+    const elias = names.findIndex((name) => name.includes('Elias'))
+    const then = first.getByRole('heading', { name: 'Then, by next visit' })
+    expect(elias).toBeGreaterThan(0)
+    expect(then.compareDocumentPosition(first.getAllByRole('link')[elias] as HTMLElement) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(first.getByText(/^No entries for \d+ days, with a visit coming up$/)).toBeInTheDocument()
+  })
+
   it('shows the next day with visits when today has none, and says so', () => {
     const { visit } = nextUp()
     useDemoStore.setState((state) => ({ appointments: state.appointments.filter((item) => item.therapistId !== pratana || dayKey(item.startsAt) !== dayKey(visit.startsAt)) }))

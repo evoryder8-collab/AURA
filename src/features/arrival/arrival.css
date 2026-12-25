@@ -200,7 +200,8 @@
   }
 
   .arrival__figure {
-    height: max(420px, calc(100dvh - 270px));
+    /* With the title above and the button below, the whole page stands on one screen. */
+    height: max(420px, calc(100dvh - 338px));
   }
 
   /* Alone in its column: the page shows through beside the button. */

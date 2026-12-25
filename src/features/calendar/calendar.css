@@ -1,6 +1,7 @@
 /* ---------- Week navigation ---------- */
 
 .calendar {
+  width: min(100%, 1520px);
   gap: var(--s-4);
 }
 

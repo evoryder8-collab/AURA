@@ -185,9 +185,10 @@
   max-width: 180px;
   height: 84px;
   margin-inline: auto;
+  padding-inline: 0;
   text-align: center;
   font-family: var(--font-display);
-  font-size: 60px;
+  font-size: clamp(48px, 15.5vw, 60px);
   font-weight: 700;
   letter-spacing: -0.04em;
   color: var(--lantern);
@@ -233,12 +234,14 @@
 
 .finish__measures {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--s-6);
 }
 
 .finish__measure {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-3);
   min-width: 0;
   margin: 0;

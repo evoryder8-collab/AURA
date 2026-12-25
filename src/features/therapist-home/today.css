@@ -140,4 +140,8 @@
   .today__news {
     grid-template-columns: auto minmax(0, 1fr);
   }
+
+  .today__news ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

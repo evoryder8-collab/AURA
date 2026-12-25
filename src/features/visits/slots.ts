@@ -33,9 +33,12 @@ export type ZonedParts = {
   readonly minutes: number
 }
 
+const MINUTE_MS = 60_000
+const DAY_MS = 24 * 60 * MINUTE_MS
 const partFormatters = new Map<string, Intl.DateTimeFormat>()
 
-export function zonedParts(at: number | string, timeZone: string): ZonedParts {
+/** How far the zone is ahead of UTC at this instant, in milliseconds. */
+function zoneOffset(at: number, timeZone: string): number {
   let format = partFormatters.get(timeZone)
   if (!format) {
     format = new Intl.DateTimeFormat('en-CA', {
@@ -51,13 +54,34 @@ export function zonedParts(at: number | string, timeZone: string): ZonedParts {
   }
   const parts = format.formatToParts(new Date(at))
   const get = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((part) => part.type === type)?.value ?? 0)
-  const [year, month, day] = [get('year'), get('month'), get('day')]
+  return Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute')) - Math.floor(at / MINUTE_MS) * MINUTE_MS
+}
+
+/**
+ * The zone's offset on a whole UTC day, or null on a day its clocks change. Formatting a date is slow, and
+ * placing the demo's visits asks thousands of times; this way each day is formatted twice and remembered.
+ */
+const dayOffsets = new Map<string, number | null>()
+function dayOffset(utcDay: number, timeZone: string): number | null {
+  const key = `${timeZone} ${utcDay}`
+  let offset = dayOffsets.get(key)
+  if (offset === undefined) {
+    const start = zoneOffset(utcDay * DAY_MS, timeZone)
+    offset = start === zoneOffset((utcDay + 1) * DAY_MS, timeZone) ? start : null
+    dayOffsets.set(key, offset)
+  }
+  return offset
+}
+
+export function zonedParts(at: number | string, timeZone: string): ZonedParts {
+  const instant = new Date(at).getTime()
+  const local = new Date(instant + (dayOffset(Math.floor(instant / DAY_MS), timeZone) ?? zoneOffset(instant, timeZone)))
   return {
-    year,
-    month,
-    day,
-    dayKey: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
-    minutes: get('hour') * 60 + get('minute'),
+    year: local.getUTCFullYear(),
+    month: local.getUTCMonth() + 1,
+    day: local.getUTCDate(),
+    dayKey: local.toISOString().slice(0, 10),
+    minutes: local.getUTCHours() * 60 + local.getUTCMinutes(),
   }
 }
 

@@ -96,11 +96,13 @@
   color: var(--text-dim);
 }
 
-@container (max-width: 879px) {
+@container (max-width: 519px) {
   .client-row__with {
     display: block;
   }
+}
 
+@container (max-width: 879px) {
   .client-row__with[data-own] {
     position: absolute;
     width: 1px;

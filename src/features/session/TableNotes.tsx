@@ -40,7 +40,7 @@ export function TableNotes({ appointment, points, state, now }: { appointment: D
         </Fact>
       ) : null}
       <LastNoteFact clientId={appointment.clientId} state={state} therapistId={appointment.therapistId} />
-      <LastVisitFact summary={summary} state={state} therapistId={appointment.therapistId} now={now} />
+      <LastVisitFact summary={summary} state={state} therapistId={appointment.therapistId} now={now} quoted={quotes.map(([note]) => note)} />
     </section>
   )
 }

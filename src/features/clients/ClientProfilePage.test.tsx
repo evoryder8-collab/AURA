@@ -38,6 +38,17 @@ describe('ClientProfilePage', () => {
     expect(screen.getByText('Slept better than usual')).toBeInTheDocument()
   })
 
+  it('quotes the client once and draws the curve once', () => {
+    const latest = [...useDemoStore.getState().observations]
+      .filter((entry) => entry.clientId === DEMO_CLIENT_IDS.mira && entry.note)
+      .sort((a, b) => b.observedAt.localeCompare(a.observedAt))[0]
+    expect(latest?.source).toBe('follow_up')
+    open(DEMO_CLIENT_IDS.mira)
+    expect(document.body.textContent?.split(latest?.note ?? '')).toHaveLength(2)
+    expect(document.querySelector('.spark')).toBeNull()
+    expect(screen.getByRole('heading', { name: /entries and \d+ visits since/ })).toBeInTheDocument()
+  })
+
   it('shows nothing the client recorded once they stop sharing health details, and still shows the visit', async () => {
     const noa = DEMO_CLIENT_IDS.noa
     const quotes = useDemoStore.getState().observations.flatMap((entry) => (entry.clientId === noa && entry.note ? [entry.note] : []))

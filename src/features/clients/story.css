@@ -43,6 +43,10 @@
   text-wrap: pretty;
 }
 
+.story__answer + .story__since {
+  margin-top: 14px;
+}
+
 .story h3 + .story__since {
   margin-top: 8px;
   font-size: 17px;

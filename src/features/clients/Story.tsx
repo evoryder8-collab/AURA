@@ -15,12 +15,15 @@ export function Story({
   points,
   now,
   className,
+  curve = true,
   children,
 }: {
   summary: ClientSummary
   points: ReadonlyArray<Pick<AreaPoint, 'region' | 'side' | 'pain'>>
   now: number
   className?: string
+  /** The profile draws the same scores large below, so it leaves the small curve out. */
+  curve?: boolean
   /** Stands under the story, such as the client's own words. */
   children?: ReactNode
 }) {
@@ -55,7 +58,7 @@ export function Story({
           {trend.count > 1 ? <span> since {unbroken(fmtShortDate(trend.first.at))}</span> : <span>, {relativeDay(trend.latest.at, now).toLocaleLowerCase()}</span>}
         </p>
       </div>
-      {trend.count > 1 ? (
+      {curve && trend.count > 1 ? (
         <Spark label={`${label} pain`} points={series} ends={[fmtShortDate(trend.first.at), relativeDay(trend.latest.at, now)]} className="story__spark" />
       ) : null}
       <p className="story__since">

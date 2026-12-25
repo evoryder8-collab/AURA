@@ -28,6 +28,8 @@ const REPORT_STATUS = {
 export function ProfileOverview({ summary, state, therapistId, now, onHistory }: { summary: ClientSummary; state: DemoState; therapistId: string; now: number; onHistory: () => void }) {
   const { client, healthShared, areaLabel: storyLabel, trend, series } = summary
   const wide = useMediaQuery('(min-width: 1000px)')
+  // Narrower than this, L and R would stand on the hands.
+  const roomy = useMediaQuery('(min-width: 1360px)')
   const setFigure = useDemoStore((store) => store.setFigure)
   const observations = healthShared ? clientObservations(state, client.id) : []
   // Recent means recorded or confirmed as still accurate in the last 30 days; the score keeps its own date.
@@ -52,17 +54,18 @@ export function ProfileOverview({ summary, state, therapistId, now, onHistory }:
     <div className="profile__overview">
       <section className="card card--hero brief" aria-label={`${client.preferredName} in brief`}>
         <div className="brief__grid">
-          <Story className="brief__story" summary={summary} points={latest} now={now}>
+          <Story className="brief__story" summary={summary} points={latest} now={now} curve={false}>
             {words ? <Words name={client.preferredName} entry={words} now={now} /> : null}
           </Story>
           <div className="brief__body">
+            {/* The scores stand on the body; the words beside it and the list below name the areas. */}
             {wide ? (
-              <BodyStage figure={client.figure} face={strongestFace(client.figure, markers)} variant="compact" markers={markers} label={bodyLabel} />
+              <BodyStage figure={client.figure} face={strongestFace(client.figure, markers)} variant="compact" markers={markers} label={bodyLabel} callouts={false} showSides={roomy} />
             ) : (
               <BodyFocus figure={client.figure} markers={markers} label={bodyLabel} live={false} />
             )}
           </div>
-          <Facts summary={summary} state={state} therapistId={therapistId} now={now} />
+          <Facts summary={summary} state={state} therapistId={therapistId} now={now} quoted={words?.note ? [words.note] : []} />
         </div>
       </section>
 
@@ -161,7 +164,7 @@ export function ProfileOverview({ summary, state, therapistId, now, onHistory }:
 }
 
 /** The goal, the last visit and the latest private note: what the body cannot show. */
-function Facts({ summary, state, therapistId, now }: { summary: ClientSummary; state: DemoState; therapistId: string; now: number }) {
+function Facts({ summary, state, therapistId, now, quoted }: { summary: ClientSummary; state: DemoState; therapistId: string; now: number; quoted: readonly string[] }) {
   const { client, healthShared } = summary
   const goal = healthShared ? state.goals.filter((item) => item.clientId === client.id && item.status !== 'paused').sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] : undefined
   const scores = goal ? state.goalScores.filter((item) => item.goalId === goal.id) : []
@@ -189,7 +192,7 @@ function Facts({ summary, state, therapistId, now }: { summary: ClientSummary; s
           )}
         </Fact>
       ) : null}
-      <LastVisitFact summary={summary} state={state} therapistId={therapistId} now={now} />
+      <LastVisitFact summary={summary} state={state} therapistId={therapistId} now={now} quoted={quoted} />
       <LastNoteFact clientId={client.id} state={state} therapistId={therapistId} />
     </div>
   )

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useState, type CSSProperties } fro
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/design-system/Button'
 import { Modal } from '@/components/design-system/Modal'
+import { painRamp } from '@/components/ui/pain'
 import { env } from '@/config/env'
 import {
   areaLabel,
@@ -18,7 +19,6 @@ import { useDemoStore } from '@/data/demo/store'
 import { useAuth } from '@/features/auth/auth-context'
 import { BodyStage, type BodyMarker } from '@/features/body/BodyStage'
 import { anchorFor, anchorVisible, type FigureFace } from '@/features/body/anchors'
-import { painHex } from '@/features/body/colors'
 import { fmtDay, fmtTime, minutesLabel, relativeDay, relativeWhen, spanLabel, whenPhrase } from '@/lib/formatting/time'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { canRunSession } from './sessionAccess'
@@ -181,6 +181,7 @@ export function SessionModePage() {
       <section className="session__stage" aria-label="Pain points on the body">
         <div className="session__figure">
           <BodyStage
+            figure={client.figure}
             face={face}
             rotation={rotation}
             markers={markers}
@@ -195,13 +196,13 @@ export function SessionModePage() {
           // Sighted reading only: the figure's own description already names every point for screen readers.
           <ul className="session__points" aria-hidden="true">
             {markers.map((marker) => {
-              const anchor = anchorFor(marker.area)
+              const anchor = anchorFor(client.figure, marker.area)
               const hidden = anchor ? !anchorVisible(anchor, face) : false
               return (
                 <li
                   key={marker.area}
                   className={hidden ? 'is-hidden-side' : undefined}
-                  style={{ '--pain': painHex(marker.pain) } as CSSProperties}
+                  style={{ '--pain': painRamp(marker.pain) } as CSSProperties}
                 >
                   <b className="num">{marker.scoreLabel ?? marker.pain}</b>
                   <span>{marker.label}</span>

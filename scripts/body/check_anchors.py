@@ -1,9 +1,9 @@
-"""Self-check for src/features/body/anchors.json against public/models/aura-body.glb.
+"""Self-check of both figures: src/features/body/anchors-<figure>.json against public/models/body-<figure>.glb.
 
   python3 scripts/body/check_anchors.py        (needs numpy; exits 1 on any failure)
 
 Asserts: every required region/side exists once; anatomical left is +X and right is -X;
-each anchor lies on the GLB surface; its normal agrees with the surface; and nothing hides it
+the figure stands on y = 0, centred and facing +Z; each anchor lies on the GLB surface; its normal agrees with the surface; and nothing hides it
 from the view(s) its "surface" field promises (front = seen from +Z, back = from -Z,
 edge = from both; glTF coordinates).
 """
@@ -16,8 +16,8 @@ import sys
 import numpy as np
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-GLB = os.path.join(ROOT, "public", "models", "aura-body.glb")
-ANCHORS = os.path.join(ROOT, "src", "features", "body", "anchors.json")
+FIGURES = ("female", "male")
+MAX_BYTES = 2_600_000     # a phone on a slow connection waits for this
 
 REQUIRED = {
     ("head", "centre", "front"), ("neck", "centre", "back"), ("neck", "left", "edge"), ("neck", "right", "edge"),
@@ -118,11 +118,17 @@ def first_hit(origin, direction, T):
     return t[hit].min() if hit.any() else np.inf
 
 
-def main():
-    T = read_glb(GLB)
-    with open(ANCHORS) as fh:
+def check(figure):
+    path = os.path.join(ROOT, "public", "models", f"body-{figure}.glb")
+    T = read_glb(path)
+    with open(os.path.join(ROOT, "src", "features", "body", f"anchors-{figure}.json")) as fh:
         anchors = json.load(fh)
     errors = []
+    if os.path.getsize(path) > MAX_BYTES:
+        errors.append(f"model is {os.path.getsize(path):,} bytes")
+    lo, hi = T.reshape(-1, 3).min(0), T.reshape(-1, 3).max(0)
+    if abs(lo[1]) > 0.005 or not 1.55 < hi[1] < 1.85 or abs(lo[0] + hi[0]) > 0.01:
+        errors.append(f"figure is not standing centred on the ground in metres: {lo.round(3)} to {hi.round(3)}")
     keys = [(a["region"], a["side"], a["surface"]) for a in anchors]
     if sorted(keys) != sorted(REQUIRED):
         errors.append(f"region set mismatch: missing {sorted(REQUIRED - set(keys))}, extra {sorted(set(keys) - REQUIRED)}")
@@ -151,11 +157,11 @@ def main():
                 errors.append(f"{name}: covered in the {view} view (surface {t * 1000:.0f} mm in front of it)")
         if a["surface"] == "front" and n[2] < 0.2 or a["surface"] == "back" and n[2] > -0.2:
             errors.append(f"{name}: normal does not face its {a['surface']} view")
-    if errors:
-        print("\n".join(errors))
-        sys.exit(1)
-    print(f"ok: {len(anchors)} anchors on {len(T)} triangles")
+    print(f"{figure}: {len(anchors)} anchors on {len(T):,} triangles, {'FAILED' if errors else 'ok'}")
+    return [f"{figure} {e}" for e in errors]
 
 
 if __name__ == "__main__":
-    main()
+    problems = [e for figure in FIGURES for e in check(figure)]
+    print("\n".join(problems))
+    sys.exit(bool(problems))

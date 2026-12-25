@@ -1,90 +1,28 @@
-import {
-  ACESFilmicToneMapping,
-  AdditiveBlending,
-  CanvasTexture,
-  Color,
-  DirectionalLight,
-  Group,
-  HemisphereLight,
-  Mesh,
-  MeshPhysicalMaterial,
-  OrthographicCamera,
-  PMREMGenerator,
-  Raycaster,
-  Scene,
-  SRGBColorSpace,
-  Sprite,
-  SpriteMaterial,
-  Vector2,
-  Vector3,
-  WebGLRenderer,
-  type Material,
-  type Object3D,
-  type Texture,
-} from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { anatomicalLeftScreenDirection, type AreaKey, type TableRotation } from '@/domain/care'
-import { isSoftwareRenderer } from '@/lib/webgl/renderer'
-import { BODY_ANCHORS, anchorFor, anchorVisible, nearestAnchor, type BodyAnchor, type FigureFace } from './anchors'
-import type { ProjectedMarker } from './BodyStage'
-import type { Point } from './layout'
+import { Group, Mesh, OrthographicCamera, Raycaster, Scene, Vector2, Vector3 } from 'three'
+import type { BodyFigure, TableRotation } from '@/domain/care'
+import { BODY_ANCHORS, anchorFor, anchorVisible, nearestAnchor, type BodyAnchor, type FigureFace, type Vec3 } from './anchors'
+import { painRamp } from '@/components/ui/pain'
+import { placeFigure, type Room } from './projection'
+import { acquireGpu } from './gpu'
+import { MAX_SPOTS, easeHeat, heatIntensity, heatRadius, type HeatMarker, type HeatSpot } from './heat'
+import { loadBodyModel } from './model'
+import { createSkin } from './skin'
 
 export type BodyRuntime = {
-  update: (state: {
-    face: FigureFace
-    rotation: TableRotation
-    markers: ReadonlyArray<{ area: AreaKey; pain: number; emphasis: number }>
-  }) => void
+  update: (state: BodyState) => void
   dispose: () => void
 }
 
-type Projection = {
-  markers: ProjectedMarker[]
-  center: Point
-  axis: Point
-  width: number
-  height: number
-  leftDirection: Point
-}
+export type BodyState = { face: FigureFace; rotation: TableRotation; markers: readonly HeatMarker[] }
 
-const MODEL_URL = `${import.meta.env.BASE_URL}models/aura-body.glb`
-let modelPromise: Promise<Object3D> | null = null
+const TURN_MS = 720
+const RIPPLE_MS = 900
+/** One slow breath of the warm areas, drawn at a low frame rate: the change per frame is far below what the eye can count. */
+const BREATH_MS = 6200
+const BREATH_FRAME_MS = 80
+const MAX_DRAG = 0.95
 
-function loadModel(): Promise<Object3D> {
-  modelPromise ??= new GLTFLoader().loadAsync(MODEL_URL).then((gltf) => gltf.scene)
-  modelPromise.catch(() => {
-    modelPromise = null
-  })
-  return modelPromise
-}
-
-const reducedMotion = () =>
-  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-function glowTexture(): Texture {
-  const size = 128
-  const canvas = document.createElement('canvas')
-  canvas.width = size
-  canvas.height = size
-  const context = canvas.getContext('2d')
-  if (context) {
-    const gradient = context.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
-    gradient.addColorStop(0, 'rgba(255,255,255,1)')
-    gradient.addColorStop(0.25, 'rgba(255,255,255,0.55)')
-    gradient.addColorStop(0.6, 'rgba(255,255,255,0.12)')
-    gradient.addColorStop(1, 'rgba(255,255,255,0)')
-    context.fillStyle = gradient
-    context.fillRect(0, 0, size, size)
-  }
-  const texture = new CanvasTexture(canvas)
-  texture.colorSpace = SRGBColorSpace
-  return texture
-}
-
-const PAIN_COLORS = ['#8fdcc6', '#e8d58c', '#f3a35f', '#f0705d', '#e2476d'] as const
-const painColor = (score: number) =>
-  new Color(PAIN_COLORS[score <= 0 ? 0 : score <= 3 ? 1 : score <= 6 ? 2 : score <= 8 ? 3 : 4])
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 
@@ -96,323 +34,347 @@ const angleDelta = (from: number, to: number) => {
   return delta
 }
 
-const LEFT_DIRECTIONS: Record<'right' | 'down' | 'left' | 'up', Point> = {
-  right: { x: 1, y: 0 },
-  down: { x: 0, y: 1 },
-  left: { x: -1, y: 0 },
-  up: { x: 0, y: -1 },
-}
-
 export async function createBodyRuntime(
   canvas: HTMLCanvasElement,
   options: {
-    interactive: boolean
+    figure: BodyFigure
+    room: Room
+    /** A mouse may turn the figure a little and let go; never where the figure must match the real table. */
+    draggable: boolean
+    pickable: () => boolean
     onPick: (anchor: BodyAnchor) => void
-    onProject: (projection: Projection) => void
-    /** Space around the figure; larger leaves room for controls over the stage. */
-    pad?: number
+    /** True while the figure is on its way to another position: labels have nothing to point at yet. */
+    onTurning: (turning: boolean) => void
+    /** The graphics context went away or came back. */
+    onContext: (available: boolean) => void
   },
 ): Promise<BodyRuntime> {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' })
-  if (isSoftwareRenderer(renderer.getContext())) {
-    // No usable GPU: the print renders of the same model are shown instead (see BodyStage).
-    renderer.dispose()
-    renderer.forceContextLoss()
-    throw new Error('Software WebGL renderer')
-  }
-  renderer.outputColorSpace = SRGBColorSpace
-  renderer.toneMapping = ACESFilmicToneMapping
-  renderer.toneMappingExposure = 0.86
-  renderer.setClearColor(0x000000, 0)
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-
-  const scene = new Scene()
-  const pmrem = new PMREMGenerator(renderer)
-  const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
-  scene.environment = environment
-  scene.environmentIntensity = 0.34
-
-  // Lights live in camera space so the figure is always lit like a calm room, whichever way it turns.
-  // A low, grazing key light brings out muscle relief; the fill stays low so forms keep their shadows.
-  const key = new DirectionalLight(0xffdfb4, 3.4)
-  key.position.set(-2.6, 1.6, 0.85)
-  const rim = new DirectionalLight(0x7fe3d2, 3.2)
-  rim.position.set(2.6, 0.5, -1.1)
-  const rimWarm = new DirectionalLight(0xf3c27e, 1.7)
-  rimWarm.position.set(-2.6, -0.9, -0.9)
-  const fill = new HemisphereLight(0xbcd8e4, 0x0a181b, 0.26)
-  scene.add(key, rim, rimWarm, fill)
-
-  const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 20)
-  camera.position.set(0, 0, 6)
-  camera.lookAt(0, 0, 0)
-
-  const table = new Group() // in-plane rotation: head towards the head of the real table
+  const host = canvas.parentElement
+  const target = canvas.getContext('2d')
+  if (!host || !target) throw new Error('No canvas to draw on')
+  let redraw = () => {}
+  const gpu = acquireGpu({
+    lost: () => options.onContext(false),
+    restored: () => {
+      options.onContext(true)
+      redraw()
+    },
+  })
+  const { figure } = options
+  const model = await loadBodyModel(figure).catch((error: unknown) => {
+    gpu.release()
+    throw error
+  })
+  const { material, uniforms } = createSkin(model)
+  const mesh = new Mesh(model.geometry, material)
+  mesh.position.copy(model.centre).negate()
   const turn = new Group() // face up / face down: rotation about the body's long axis
-  const centred = new Group() // shifts the model so its centre sits at the origin
+  turn.add(mesh)
+  const table = new Group() // in-plane rotation: head towards the head of the real table
   table.add(turn)
-  turn.add(centred)
+  const scene = new Scene()
   scene.add(table)
+  const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 20)
+  camera.position.z = 6
 
-  const model = (await loadModel()).clone(true)
-  const material = new MeshPhysicalMaterial({
-    color: 0xd4c6b4,
-    roughness: 0.6,
-    metalness: 0,
-    sheen: 0.45,
-    sheenColor: new Color(0xffc796),
-    sheenRoughness: 0.5,
-    clearcoat: 0.06,
-    clearcoatRoughness: 0.65,
-    envMapIntensity: 0.32,
-  })
-  const meshes: Mesh[] = []
-  model.traverse((node) => {
-    if (node instanceof Mesh) {
-      const original = node.material as Material & { map?: Texture | null; aoMap?: Texture | null; normalMap?: Texture | null }
-      const own = material.clone()
-      if (original.map) own.map = original.map
-      if (original.aoMap) {
-        own.aoMap = original.aoMap
-        own.aoMapIntensity = 1
-      }
-      if (original.normalMap) own.normalMap = original.normalMap
-      node.material = own
-      meshes.push(node)
-    }
-  })
-  centred.add(model)
-  model.updateMatrixWorld(true)
-
-  // Body extents in model space.
-  const min = new Vector3(Infinity, Infinity, Infinity)
-  const max = new Vector3(-Infinity, -Infinity, -Infinity)
-  for (const mesh of meshes) {
-    mesh.geometry.computeBoundingBox()
-    const box = mesh.geometry.boundingBox
-    if (!box) continue
-    const worldBox = box.clone().applyMatrix4(mesh.matrixWorld)
-    min.min(worldBox.min)
-    max.max(worldBox.max)
-  }
-  const size = new Vector3().subVectors(max, min)
-  const centre = new Vector3().addVectors(min, max).multiplyScalar(0.5)
-  centred.position.set(-centre.x, -centre.y, -centre.z)
-
-  const glowMap = glowTexture()
-  const glows = new Group()
-  centred.add(glows)
-
-  let width = 1
-  let height = 1
-  let state: Parameters<BodyRuntime['update']>[0] = { face: 'front', rotation: 0, markers: [] }
+  let state: BodyState = { face: 'front', rotation: 0, markers: [] }
+  let started = false
+  let width = 0
+  let height = 0
   let tableAngle = 0
   let turnAngle = 0
+  /** Pixels per metre, and how far the figure's middle stands from the stage's, in pixels. */
+  let view = { scale: 1, x: 0, y: 0 }
+  let turning: { start: number; table: number; turn: number; view: typeof view } | null = null
+  let drag = 0
+  let dragFrom: number | null = null
+  const spots: HeatSpot[] = []
+  let warming = false
+  let ripple = -1
+  let hoverWanted: BodyAnchor | null = null
+  let last = 0
   let frame = 0
-  let animating = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let onScreen = true
 
-  const targetTable = () => (-state.rotation * Math.PI) / 180
-  const targetTurn = () => (state.face === 'back' ? Math.PI : 0)
-
-  function fitCamera() {
-    const vertical = state.rotation === 0 || state.rotation === 180
-    const bodyW = vertical ? size.x : size.y
-    const bodyH = vertical ? size.y : size.x
-    const aspect = width / height
-    const pad = options.pad ?? 1.12
-    let halfH = (bodyH / 2) * pad
-    let halfW = halfH * aspect
-    if (halfW < (bodyW / 2) * pad) {
-      halfW = (bodyW / 2) * pad
-      halfH = halfW / aspect
-    }
-    camera.left = -halfW
-    camera.right = halfW
-    camera.top = halfH
-    camera.bottom = -halfH
-    camera.updateProjectionMatrix()
+  const limbs = new Map<BodyAnchor, readonly [number, number]>()
+  const limbOf = (anchor: BodyAnchor) => {
+    const known = limbs.get(anchor) ?? model.limbAt(anchor.position)
+    limbs.set(anchor, known)
+    return known
   }
 
-  function rebuildGlows() {
-    for (const child of [...glows.children]) {
-      glows.remove(child)
-      ;(child as Sprite).material.dispose()
-    }
-    for (const marker of state.markers) {
-      const anchor = anchorFor(marker.area)
-      if (!anchor || marker.pain <= 0) continue
-      const sprite = new Sprite(
-        new SpriteMaterial({
-          map: glowMap,
-          color: painColor(marker.pain),
-          blending: AdditiveBlending,
-          depthWrite: false,
-          depthTest: false,
-          transparent: true,
-          opacity: 0.85 * marker.emphasis,
-        }),
-      )
-      const [x, y, z] = anchor.position
-      const [nx, ny, nz] = anchor.normal
-      sprite.position.set(x + nx * 0.02, y + ny * 0.02, z + nz * 0.02)
-      const scale = (0.09 + marker.pain * 0.012) * Math.max(size.y / 1.72, 0.5)
-      sprite.scale.set(scale, scale, 1)
-      sprite.userData = { anchor }
-      glows.add(sprite)
-    }
-    updateGlowVisibility()
+  const wake = () => {
+    if (frame) return
+    clearTimeout(timer)
+    frame = requestAnimationFrame(tick)
   }
+  redraw = wake
 
-  function updateGlowVisibility() {
-    const face: FigureFace = Math.cos(turnAngle) >= 0 ? 'front' : 'back'
-    for (const child of glows.children) {
-      const anchor = (child.userData as { anchor: BodyAnchor }).anchor
-      child.visible = anchorVisible(anchor, face)
-    }
+  const size = { width: model.size.x, height: model.size.y }
+  const wantedView = () => {
+    const { scale, centre } = placeFigure(size, { width, height }, state.rotation, options.room)
+    return { scale, x: centre.x - width / 2, y: centre.y - height / 2 }
   }
+  const wantedTable = () => (-state.rotation * Math.PI) / 180
+  const wantedTurn = () => (state.face === 'back' ? Math.PI : 0)
 
-  function project() {
-    scene.updateMatrixWorld(true)
-    const toScreen = (vector: Vector3): Point => {
-      const v = vector.clone().project(camera)
-      return { x: ((v.x + 1) / 2) * width, y: ((1 - v.y) / 2) * height }
-    }
-    const markers: ProjectedMarker[] = state.markers.flatMap((marker) => {
-      const anchor = anchorFor(marker.area)
-      if (!anchor) return []
-      const world = new Vector3(...anchor.position).applyMatrix4(model.matrixWorld)
-      const point = toScreen(world)
-      return [{ area: marker.area, x: point.x, y: point.y, visible: anchorVisible(anchor, state.face) }]
-    })
-    const centrePoint = toScreen(new Vector3(0, 0, 0))
-    const head = toScreen(new Vector3(0, 1, 0).applyMatrix4(table.matrixWorld))
-    const axisLength = Math.hypot(head.x - centrePoint.x, head.y - centrePoint.y) || 1
-    options.onProject({
-      markers,
-      center: centrePoint,
-      axis: { x: (head.x - centrePoint.x) / axisLength, y: (head.y - centrePoint.y) / axisLength },
-      width,
-      height,
-      leftDirection: LEFT_DIRECTIONS[anatomicalLeftScreenDirection(state.face === 'front' ? 'face_up' : 'face_down', state.rotation)],
-    })
-  }
-
-  function render() {
-    table.rotation.z = tableAngle
-    turn.rotation.y = turnAngle
-    updateGlowVisibility()
-    renderer.render(scene, camera)
-  }
-
-  function animateTo() {
-    cancelAnimationFrame(frame)
-    const fromTable = tableAngle
-    const fromTurn = turnAngle
-    const deltaTable = angleDelta(fromTable, targetTable())
-    const deltaTurn = angleDelta(fromTurn, targetTurn()) || 0
-    fitCamera()
-    if (reducedMotion() || (Math.abs(deltaTable) < 1e-4 && Math.abs(deltaTurn) < 1e-4)) {
-      tableAngle = fromTable + deltaTable
-      turnAngle = fromTurn + deltaTurn
-      render()
-      project()
-      return
-    }
-    animating = true
-    const start = performance.now()
-    const duration = 720
-    const step = (now: number) => {
-      const t = Math.min(1, (now - start) / duration)
+  function advance(now: number, elapsed: number): boolean {
+    let moving = false
+    if (turning) {
+      const t = Math.min(1, (now - turning.start) / TURN_MS)
       const eased = easeInOut(t)
-      tableAngle = fromTable + deltaTable * eased
-      // A flip turns the figure about its long axis, like a client turning over.
-      turnAngle = fromTurn + (deltaTurn === 0 ? 0 : Math.sign(deltaTurn || 1) * Math.abs(deltaTurn)) * eased
-      render()
-      if (t < 1) {
-        frame = requestAnimationFrame(step)
-      } else {
-        animating = false
-        project()
+      tableAngle = turning.table + angleDelta(turning.table, wantedTable()) * eased
+      turnAngle = turning.turn + angleDelta(turning.turn, wantedTurn()) * eased
+      const [from, to] = [turning.view, wantedView()]
+      view = { scale: from.scale + (to.scale - from.scale) * eased, x: from.x + (to.x - from.x) * eased, y: from.y + (to.y - from.y) * eased }
+      moving = true
+      if (t === 1) {
+        turning = null
+        options.onTurning(false)
+      }
+    } else {
+      view = wantedView()
+    }
+    if (dragFrom === null && drag !== 0) {
+      drag *= Math.exp(-elapsed / 110)
+      moving = true
+      if (Math.abs(drag) < 0.002) {
+        drag = 0
+        options.onTurning(false)
       }
     }
-    frame = requestAnimationFrame(step)
+    if (warming) {
+      warming = easeHeat(spots, state.markers, elapsed)
+      moving ||= warming
+    }
+    if (ripple >= 0) {
+      ripple = ripple + elapsed / RIPPLE_MS
+      if (ripple >= 1) ripple = -1
+      moving = true
+    }
+    uniforms.uRipple.value.w = ripple
+    const hover = uniforms.uHover.value
+    const k = 1 - Math.exp(-elapsed / 90)
+    if (hoverWanted) {
+      const [x, y, z] = hoverWanted.position
+      const [nx, ny, nz] = hoverWanted.normal
+      const glide = hover.w < 0.05 ? 1 : k
+      const before = hover.x + hover.y + hover.z
+      hover.set(hover.x + (x - hover.x) * glide, hover.y + (y - hover.y) * glide, hover.z + (z - hover.z) * glide, hover.w + (1 - hover.w) * k)
+      const normal = uniforms.uHoverNormal.value
+      normal.set(normal.x + (nx - normal.x) * glide, normal.y + (ny - normal.y) * glide, normal.z + (nz - normal.z) * glide)
+      if (hover.w < 0.99 || Math.abs(hover.x + hover.y + hover.z - before) > 1e-4) moving = true
+    } else if (hover.w > 0) {
+      hover.w = hover.w < 0.01 ? 0 : hover.w * (1 - k)
+      moving = true
+    }
+    return moving
+  }
+
+  function light(now: number) {
+    const shown = spots.slice(0, MAX_SPOTS)
+    uniforms.uCount.value = shown.length
+    shown.forEach((spot, index) => {
+      const anchor = anchorFor(figure, spot.area)
+      if (!anchor) return
+      const radius = heatRadius(spot.pain)
+      uniforms.uSpot.value[index]?.set(...anchor.position, radius)
+      uniforms.uSpotNormal.value[index]?.set(...anchor.normal, heatIntensity(spot.pain) * spot.strength * (1 - 0.42 * spot.muted) * (1 + 0.25 * spot.selected))
+      uniforms.uSpotLimb.value[index]?.set(...limbOf(anchor), spot.selected, spot.muted)
+      uniforms.uSpotColor.value[index]?.set(painRamp(spot.pain))
+    })
+    uniforms.uBreath.value = breathing() ? Math.sin((now / BREATH_MS) * Math.PI * 2) : 0
+  }
+
+  const breathing = () => spots.length > 0 && !reducedMotion()
+
+  function draw() {
+    if (!target || width < 2 || height < 2) return
+    camera.left = (-width / 2 - view.x) / view.scale
+    camera.right = (width / 2 - view.x) / view.scale
+    camera.top = (height / 2 + view.y) / view.scale
+    camera.bottom = (-height / 2 + view.y) / view.scale
+    camera.updateProjectionMatrix()
+    table.rotation.z = tableAngle
+    turn.rotation.y = turnAngle + drag
+    uniforms.uTurn.value.set(Math.cos(turn.rotation.y), 0, Math.sin(turn.rotation.y), 0, 1, 0, -Math.sin(turn.rotation.y), 0, Math.cos(turn.rotation.y))
+    // Two samples per screen pixel at least, on top of MSAA: edges stay smooth on a plain 1x monitor too.
+    gpu.draw(scene, camera, target, Math.max(1, 2 / (canvas.width / width)))
+  }
+
+  function tick(now: number) {
+    frame = 0
+    const elapsed = Math.min(64, Math.max(0, now - last))
+    last = now
+    const moving = advance(now, elapsed)
+    light(now)
+    draw()
+    if (moving) wake()
+    else if (breathing() && onScreen && !document.hidden) timer = setTimeout(wake, BREATH_FRAME_MS)
   }
 
   const resize = () => {
-    const rect = canvas.parentElement?.getBoundingClientRect()
-    if (!rect || rect.width < 2 || rect.height < 2) return
+    const rect = host.getBoundingClientRect()
+    if (rect.width < 2 || rect.height < 2) return
     width = rect.width
     height = rect.height
-    renderer.setSize(width, height, false)
-    canvas.style.width = `${width}px`
-    canvas.style.height = `${height}px`
-    fitCamera()
-    render()
-    if (!animating) project()
+    const ratio = Math.min(window.devicePixelRatio || 1, 2.5)
+    canvas.width = Math.round(width * ratio)
+    canvas.height = Math.round(height * ratio)
+    // Drawn in the same task as the resize, so the stage never blinks.
+    view = wantedView()
+    light(last)
+    draw()
+    wake()
   }
-  const observer = new ResizeObserver(resize)
-  if (canvas.parentElement) observer.observe(canvas.parentElement)
-  resize()
+  const resizing = new ResizeObserver(resize)
+  resizing.observe(host)
+  const seeing = new IntersectionObserver(([entry]) => {
+    onScreen = entry?.isIntersecting ?? true
+    if (onScreen) wake()
+  })
+  seeing.observe(host)
+  document.addEventListener('visibilitychange', wake)
 
-  // Picking: a tap (not a drag) chooses the nearest anchor visible from this side.
   const raycaster = new Raycaster()
+  /** The spot on the figure under the pointer, or null beside it. */
+  const touch = (event: PointerEvent): Vec3 | null => {
+    const rect = canvas.getBoundingClientRect()
+    scene.updateMatrixWorld(true)
+    raycaster.setFromCamera(
+      new Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((event.clientY - rect.top) / rect.height) * 2),
+      camera,
+    )
+    const hit = raycaster.intersectObject(mesh, false)[0]
+    if (!hit) return null
+    const local = mesh.worldToLocal(hit.point.clone())
+    return [local.x, local.y, local.z]
+  }
+
+  /** A near miss on a small figure still counts: the closest visible area within a fingertip. */
+  const nearMiss = (event: PointerEvent): BodyAnchor | undefined => {
+    const rect = canvas.getBoundingClientRect()
+    let best: BodyAnchor | undefined
+    let nearest = 30
+    for (const anchor of BODY_ANCHORS[figure]) {
+      if (!anchorVisible(anchor, state.face)) continue
+      const point = new Vector3(...anchor.position).applyMatrix4(mesh.matrixWorld).project(camera)
+      const distance = Math.hypot(
+        ((point.x + 1) / 2) * rect.width - (event.clientX - rect.left),
+        ((1 - point.y) / 2) * rect.height - (event.clientY - rect.top),
+      )
+      if (distance < nearest) {
+        nearest = distance
+        best = anchor
+      }
+    }
+    return best
+  }
+
   let down: { x: number; y: number } | null = null
+  let looking = 0
   const onDown = (event: PointerEvent) => {
     down = { x: event.clientX, y: event.clientY }
   }
-  const onUp = (event: PointerEvent) => {
-    if (!options.interactive || !down) return
-    const moved = Math.hypot(event.clientX - down.x, event.clientY - down.y)
-    down = null
-    if (moved > 10) return
-    const rect = canvas.getBoundingClientRect()
-    const ndc = new Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1)
-    raycaster.setFromCamera(ndc, camera)
-    const hit = raycaster.intersectObjects(meshes, false)[0]
-    if (hit) {
-      const local = model.worldToLocal(hit.point.clone())
-      const anchor = nearestAnchor([local.x, local.y, local.z], state.face)
-      if (anchor) options.onPick(anchor)
+  const onMove = (event: PointerEvent) => {
+    if (event.pointerType !== 'mouse') return
+    if (down && options.draggable && event.buttons === 1) {
+      const across = event.clientX - down.x
+      if (dragFrom === null && Math.abs(across) > 8) {
+        dragFrom = drag
+        canvas.setPointerCapture(event.pointerId)
+        hoverWanted = null
+        options.onTurning(true)
+      }
+      if (dragFrom !== null) {
+        // Resistance grows with the turn, like something held by a spring.
+        drag = MAX_DRAG * Math.tanh((dragFrom + across * 0.0062) / MAX_DRAG)
+        wake()
+      }
       return
     }
-    // A near miss on a small figure still counts: take the closest visible area within a fingertip.
-    const x = event.clientX - rect.left
-    const y = event.clientY - rect.top
-    let best: { anchor: BodyAnchor; distance: number } | null = null
-    for (const anchor of BODY_ANCHORS) {
-      if (!anchorVisible(anchor, state.face)) continue
-      const v = new Vector3(...anchor.position).applyMatrix4(model.matrixWorld).project(camera)
-      const distance = Math.hypot(((v.x + 1) / 2) * rect.width - x, ((1 - v.y) / 2) * rect.height - y)
-      if (distance < 30 && (!best || distance < best.distance)) best = { anchor, distance }
+    if (!options.pickable() || looking) return
+    looking = requestAnimationFrame(() => {
+      looking = 0
+      if (dragFrom !== null || turning) return
+      const point = touch(event)
+      hoverWanted = (point ? nearestAnchor(figure, point, state.face) : nearMiss(event)) ?? null
+      canvas.style.cursor = hoverWanted ? 'pointer' : ''
+      wake()
+    })
+  }
+  const release = () => {
+    down = null
+    if (dragFrom === null) return
+    dragFrom = null
+    if (reducedMotion()) {
+      drag = 0
+      options.onTurning(false)
     }
-    if (best) options.onPick(best.anchor)
+    wake()
+  }
+  const onUp = (event: PointerEvent) => {
+    const start = down
+    const dragged = dragFrom !== null
+    release()
+    if (!start || dragged || !options.pickable() || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) return
+    const point = touch(event)
+    const anchor = point ? nearestAnchor(figure, point, state.face) : nearMiss(event)
+    if (!anchor) return
+    if (!reducedMotion()) {
+      uniforms.uRipple.value.set(...(point ?? anchor.position), 0)
+      ripple = 0
+      last = performance.now()
+    }
+    wake()
+    options.onPick(anchor)
+  }
+  const onLeave = () => {
+    hoverWanted = null
+    wake()
   }
   canvas.addEventListener('pointerdown', onDown)
+  canvas.addEventListener('pointermove', onMove)
   canvas.addEventListener('pointerup', onUp)
+  canvas.addEventListener('pointercancel', release)
+  canvas.addEventListener('pointerleave', onLeave)
+  resize()
 
   return {
     update(next) {
-      const geometryChanged = next.face !== state.face || next.rotation !== state.rotation
+      const moved = next.face !== state.face || next.rotation !== state.rotation
       state = next
-      rebuildGlows()
-      if (geometryChanged) animateTo()
-      else {
-        render()
-        project()
+      // The first state is where the figure starts, not somewhere it travels to.
+      const still = !started || reducedMotion()
+      started = true
+      if (moved && !still) {
+        turning = { start: performance.now(), table: tableAngle, turn: turnAngle, view }
+        options.onTurning(true)
+      } else if (moved) {
+        turning = null
+        tableAngle = wantedTable()
+        turnAngle = wantedTurn()
       }
+      warming = easeHeat(spots, state.markers, still ? Infinity : 0) || !still
+      // Mid-flight the clock runs on, so markers that change every frame keep easing.
+      if (!frame) last = performance.now()
+      wake()
     },
     dispose() {
       cancelAnimationFrame(frame)
-      observer.disconnect()
+      cancelAnimationFrame(looking)
+      clearTimeout(timer)
+      resizing.disconnect()
+      seeing.disconnect()
+      document.removeEventListener('visibilitychange', wake)
       canvas.removeEventListener('pointerdown', onDown)
+      canvas.removeEventListener('pointermove', onMove)
       canvas.removeEventListener('pointerup', onUp)
-      for (const child of glows.children) (child as Sprite).material.dispose()
-      glowMap.dispose()
-      for (const mesh of meshes) (mesh.material as Material).dispose()
-      environment.dispose()
-      pmrem.dispose()
-      renderer.dispose()
-      renderer.forceContextLoss()
+      canvas.removeEventListener('pointercancel', release)
+      canvas.removeEventListener('pointerleave', onLeave)
+      material.dispose()
+      gpu.release()
     },
   }
 }

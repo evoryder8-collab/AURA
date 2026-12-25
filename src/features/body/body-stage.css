@@ -9,21 +9,14 @@
   border-radius: inherit;
 }
 
+/* The light the figure stands in: warm behind the shoulders, night blue around it. */
 .body-stage__pool {
   position: absolute;
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(38% 46% at 50% 50%, rgba(243, 207, 142, 0.13), transparent 70%),
-    radial-gradient(60% 70% at 50% 55%, rgba(63, 181, 163, 0.12), transparent 72%);
-  animation: pool-breathe 9s var(--ease-soft) infinite alternate;
-}
-
-@keyframes pool-breathe {
-  to {
-    opacity: 0.72;
-    transform: scale(1.04);
-  }
+    radial-gradient(36% 40% at 50% 40%, rgba(255, 190, 138, 0.17), transparent 74%),
+    radial-gradient(64% 66% at 50% 52%, rgba(96, 124, 236, 0.22), transparent 76%);
 }
 
 .body-stage__canvas {
@@ -32,7 +25,8 @@
   width: 100%;
   height: 100%;
   opacity: 0;
-  transition: opacity 900ms var(--ease);
+  transition: opacity 420ms var(--ease-soft);
+  /* The page still scrolls and zooms under a finger; only a tap picks. */
   touch-action: manipulation;
 }
 
@@ -40,209 +34,184 @@
   opacity: 1;
 }
 
-.body-stage__canvas.is-pickable {
-  cursor: pointer;
-}
-
-.body-stage__loading {
+/* The same figure as a still picture, exactly where the live one stands. */
+.body-stage__picture {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 22%;
-  aspect-ratio: 1 / 3;
-  transform: translate(-50%, -50%);
-  border-radius: 40% 40% 30% 30%;
-  background: radial-gradient(closest-side, rgba(241, 232, 220, 0.14), transparent);
-  animation: pool-breathe 1.6s var(--ease-soft) infinite alternate;
-}
-
-.body-stage__render {
-  position: absolute;
-  left: 50%;
-  top: 50%;
   max-width: none;
-  opacity: 0.92;
-  filter: sepia(0.18) brightness(0.92);
   pointer-events: none;
+  user-select: none;
 }
 
-.body-stage__leaders {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: visible;
+.body-stage.is-ready .body-stage__picture {
+  opacity: 0;
+  transition: opacity 1ms linear 420ms;
 }
 
-.body-stage__leaders line {
-  stroke: rgba(238, 245, 242, 0.45);
-  stroke-width: 1;
-}
-
-.body-stage__leaders line.is-hidden-side {
-  stroke-dasharray: 3 4;
-  stroke: rgba(238, 245, 242, 0.32);
-}
-
+.body-stage__leaders,
 .body-stage__markers,
 .body-stage__sides {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  transition: opacity 260ms var(--ease-soft);
 }
 
+/* While the figure turns there is nothing for a label to point at. */
+.body-stage.is-turning :is(.body-stage__leaders, .body-stage__markers, .body-stage__sides) {
+  opacity: 0;
+  transition: none;
+}
+
+.body-stage__leaders {
+  overflow: visible;
+}
+
+.body-stage__leaders line {
+  stroke: rgba(246, 247, 255, 0.42);
+  stroke-width: 1;
+}
+
+.body-stage__leaders line.is-hidden-side {
+  stroke-dasharray: 3 4;
+  stroke: rgba(246, 247, 255, 0.3);
+}
+
+/* Where a label's line meets the skin. The heat itself is drawn in the figure. */
 .body-dot {
-  --pain: #f3a35f;
+  --pain: #ffad5c;
+  --dot: 8px;
   position: absolute;
-  width: 14px;
-  height: 14px;
-  margin: -7px 0 0 -7px;
+  width: var(--dot);
+  height: var(--dot);
+  margin: calc(var(--dot) / -2) 0 0 calc(var(--dot) / -2);
   border-radius: 50%;
-  background: var(--pain);
-  box-shadow:
-    0 0 0 3px rgba(8, 21, 26, 0.65),
-    0 0 18px var(--pain);
+  background: color-mix(in srgb, var(--pain) 30%, #fff);
+}
+
+/* Without the live figure the point has to carry the heat itself. */
+.body-stage:not(.is-ready) .body-dot:not(.is-hidden-side) {
+  box-shadow: 0 0 22px 10px color-mix(in srgb, var(--pain) 62%, transparent);
 }
 
 .body-dot.is-hidden-side {
-  background: transparent;
-  border: 2px dashed var(--pain);
-  box-shadow: 0 0 0 3px rgba(8, 21, 26, 0.5);
+  background: rgba(9, 12, 29, 0.7);
+  border: 2px solid var(--pain);
+  --dot: 10px;
 }
 
 .body-dot.is-muted {
-  opacity: 0.6;
+  opacity: 0.7;
 }
 
 .body-label {
-  --pain: #f3a35f;
+  --pain: #ffad5c;
+  --badge: 28px;
   position: absolute;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   transform: translate(-50%, -50%);
-  padding: 6px 12px 6px 6px;
-  border-radius: 16px;
-  border: 1px solid color-mix(in srgb, var(--pain) 45%, transparent);
-  background: rgba(8, 21, 26, 0.82);
+  padding: 4px 11px 4px 4px;
+  border-radius: 13px;
+  background: rgba(9, 12, 29, 0.72);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 8px 24px rgba(2, 4, 18, 0.4);
   white-space: nowrap;
+}
+
+/* No room for labels: kept in place, unseen, to notice when they fit again. */
+.body-label.is-measured-only {
+  visibility: hidden;
 }
 
 .body-label b {
   display: grid;
   place-items: center;
-  min-width: 38px;
-  height: 38px;
-  padding: 0 6px;
-  border-radius: 12px;
+  min-width: var(--badge);
+  height: var(--badge);
+  padding: 0 5px;
+  border-radius: 9px;
   background: var(--pain);
-  color: #10161a;
-  font-size: 22px;
-  font-weight: 800;
+  color: #12101a;
+  font-size: calc(var(--badge) * 0.6);
+  font-weight: 750;
   line-height: 1;
 }
 
 .body-label__text {
   display: grid;
-  line-height: 1.2;
-  font-weight: 650;
+  line-height: 1.22;
+  font-weight: 600;
   font-size: 15px;
   color: var(--text);
 }
 
-.body-label__text em {
+.body-label__text :is(em, small) {
   font-style: normal;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--lantern);
-  letter-spacing: 0.02em;
-}
-
-.body-label__text small {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
-  color: var(--text-dim);
-}
-
-.body-label.is-hidden-side {
-  border-style: dashed;
+  color: var(--text-soft);
 }
 
 .body-label.is-hidden-side b {
   background: transparent;
-  color: var(--pain);
+  color: var(--text);
   box-shadow: inset 0 0 0 2px var(--pain);
 }
 
-.body-label.is-muted {
-  opacity: 0.75;
+.body-label.is-muted b {
+  opacity: 0.72;
 }
 
 .body-label.is-selected {
-  box-shadow:
-    0 0 0 2px var(--lantern),
-    0 10px 28px rgba(0, 0, 0, 0.4);
+  background: rgba(30, 38, 78, 0.88);
 }
 
 .body-stage__sides span {
   position: absolute;
   transform: translate(-50%, -50%);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  color: var(--text-faint);
-}
-
-/* Session Mode: legible from across the room */
-.body-stage--session .body-label {
-  padding: 8px 16px 8px 8px;
-  border-radius: 20px;
-}
-
-.body-stage--session .body-label b {
-  min-width: 54px;
-  height: 54px;
-  font-size: 32px;
-  border-radius: 16px;
-}
-
-.body-stage--session .body-label__text {
-  font-size: 19px;
-}
-
-.body-stage--session .body-label__text small,
-.body-stage--session .body-label__text em {
   font-size: 14px;
+  font-weight: 650;
+  color: var(--text-dim);
 }
 
-.body-stage--session .body-dot {
-  width: 20px;
-  height: 20px;
-  margin: -10px 0 0 -10px;
-}
-
-/* Labels listed elsewhere: the point itself carries its score */
+/* The areas are listed beside the figure: the heart of the heat carries the score. */
 .body-stage .body-dot--score {
+  --dot: 34px;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  margin: -15px 0 0 -15px;
-  color: #10161a;
-  font-size: 17px;
-  font-weight: 800;
+  background: radial-gradient(closest-side, var(--pain) 52%, transparent);
+  color: #12101a;
+  font-size: 16px;
+  font-weight: 750;
   line-height: 1;
 }
 
 .body-stage .body-dot--score.is-hidden-side {
-  background: rgba(8, 21, 26, 0.82);
-  color: var(--pain);
+  --dot: 26px;
+  background: rgba(9, 12, 29, 0.82);
+  color: var(--text);
 }
 
 .body-stage .body-dot--score.is-muted {
-  opacity: 0.85;
+  opacity: 0.88;
+}
+
+/* Session Mode: legible from across the room */
+.body-stage--session .body-label {
+  --badge: 44px;
+  gap: 11px;
+  padding: 6px 16px 6px 6px;
+  border-radius: 17px;
+}
+
+.body-stage--session .body-label b {
+  border-radius: 12px;
+}
+
+.body-stage--session .body-label__text {
+  font-size: 18px;
 }
 
 .body-stage--session .body-stage__sides span {
@@ -255,64 +224,56 @@
 }
 
 .body-stage--compact .body-label {
-  gap: 6px;
-  padding: 3px 8px 3px 3px;
-  border-radius: 10px;
+  --badge: 24px;
+  gap: 7px;
+  padding: 3px 9px 3px 3px;
+  border-radius: 11px;
 }
 
 .body-stage--compact .body-label b {
-  min-width: 26px;
-  height: 26px;
-  font-size: 15px;
   border-radius: 8px;
 }
 
 .body-stage--compact .body-label__text {
-  font-size: 12px;
+  font-size: 14px;
 }
 
-.body-stage--compact .body-dot {
-  width: 10px;
-  height: 10px;
-  margin: -5px 0 0 -5px;
-}
-
-/* Session Mode on a phone, read at arm's length: a smaller label gives the body its room back */
+/* A phone, read at arm's length: smaller labels give the body its room back */
 @media (max-width: 480px) {
   .body-stage--session .body-label {
+    --badge: 32px;
     gap: 8px;
-    padding: 5px 12px 5px 5px;
-    border-radius: 14px;
+    padding: 4px 12px 4px 4px;
+    border-radius: 13px;
   }
+
   .body-stage--session .body-label b {
-    min-width: 36px;
-    height: 36px;
-    font-size: 21px;
+    border-radius: 10px;
+  }
+
+  .body-stage--session .body-label__text {
+    font-size: 15px;
+  }
+
+  .body-stage--picker .body-label {
+    --badge: 24px;
+    gap: 7px;
+    padding: 3px 9px 3px 3px;
     border-radius: 11px;
   }
-  .body-stage--session .body-label__text {
-    font-size: 14.5px;
+
+  .body-stage--picker .body-label b {
+    border-radius: 8px;
   }
-  .body-stage--session .body-label__text small,
-  .body-stage--session .body-label__text em {
-    font-size: 12px;
+
+  .body-stage--picker .body-label__text {
+    font-size: 14px;
   }
 }
 
-/* Check-in on phones: small labels beside the figure, never over the face */
-@media (max-width: 480px) {
-  .body-stage--picker .body-label {
-    gap: 6px;
-    padding: 3px 10px 3px 3px;
-    border-radius: 10px;
-  }
-  .body-stage--picker .body-label b {
-    min-width: 28px;
-    height: 28px;
-    font-size: 16px;
-    border-radius: 8px;
-  }
-  .body-stage--picker .body-label__text {
-    font-size: 13px;
+@media (prefers-reduced-motion: reduce) {
+  .body-stage *,
+  .body-stage.is-ready .body-stage__picture {
+    transition: none;
   }
 }

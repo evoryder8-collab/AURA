@@ -1,4 +1,4 @@
-import { buildReportContent, type DoctorReport } from '@/domain/care'
+import { buildReportContent, type BodyFigure, type DoctorReport } from '@/domain/care'
 import { hasActiveConsent } from '@/domain/rules'
 import type { DemoReport, DemoState, ReportSnapshot } from '@/data/demo/model'
 import { demoConsentRecords } from '@/lib/security/demoConsent'
@@ -21,6 +21,9 @@ export function photosInPeriod(state: DemoState, clientId: string, from: string,
 const reportPhotos = (state: DemoState, report: DoctorReport) =>
   report.includePhotos ? photosInPeriod(state, report.clientId, report.dateFrom, report.dateTo) : []
 
+const figureOf = (state: DemoState, clientId: string): BodyFigure =>
+  state.clients.find((item) => item.id === clientId)?.figure ?? 'female'
+
 /**
  * Collects one client's records for a report. A report sent to the client reads the copy taken
  * when it was sent, so later logs and note edits cannot change what the client agreed to.
@@ -32,6 +35,7 @@ export function reportInputs(state: DemoState, report: DemoReport): ReportInputs
   const { photoIds, ...frozen } = report.snapshot
   return {
     ...frozen,
+    figure: figureOf(state, report.clientId),
     content: { ...frozen.content, report },
     photos: reportPhotos(state, report).filter((photo) => photoIds.includes(photo.id)),
   }
@@ -41,6 +45,7 @@ export function reportInputs(state: DemoState, report: DemoReport): ReportInputs
 export function freezeReport(state: DemoState, report: DoctorReport): ReportSnapshot {
   const {
     content: { report: _live, ...content },
+    figure: _figure,
     photos,
     ...frozen
   } = liveInputs(state, report)
@@ -70,6 +75,7 @@ function liveInputs(state: DemoState, report: DoctorReport): ReportInputs {
   return {
     content,
     client: { name: client?.displayName ?? 'Client', ...(client ? { dateOfBirth: client.dateOfBirth } : {}) },
+    figure: figureOf(state, clientId),
     preparedBy: { name: preparerName, title: preparer?.professionalTitle ?? 'Massage therapist' },
     therapistNames,
     visits: mine(state.appointments)

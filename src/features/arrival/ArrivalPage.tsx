@@ -169,7 +169,7 @@ export function ArrivalPage() {
           </p>
           <h1 className="title-lg">Welcome, {client.preferredName}. Is this still how you feel?</h1>
           <div className="arrival__figure">
-            <BodyStage face={face} variant="picker" markers={markers} label={`${client.preferredName}'s areas to confirm`} onPick={
+            <BodyStage figure={client.figure} face={face} variant="picker" markers={markers} label={`${client.preferredName}'s areas to confirm`} onPick={
               adding
                 ? (anchor) => {
                     const region = getRegion(anchor.region)

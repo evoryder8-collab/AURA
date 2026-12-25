@@ -1,15 +1,17 @@
 import { clsx } from 'clsx'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import type { AreaKey, TableRotation } from '@/domain/care'
+import { painRamp } from '@/components/ui/pain'
+import type { AreaKey, BodyFigure, TableRotation } from '@/domain/care'
 import { anchorFor, anchorVisible, type BodyAnchor, type FigureFace } from './anchors'
-import { clearOfLabels, layoutLabels, type PlacedLabel, type Point } from './layout'
+import { clearOfLabels, labelsCollide, layoutLabels, type PlacedLabel } from './layout'
+import { projectFigure, type Room } from './projection'
 import type { BodyRuntime } from './runtime'
-import { painHex } from './colors'
-import { isBodyViews, projectOnRender, type BodyViews } from './fallback'
+import { bodyPicture, useBodyViews } from './views'
 import './body-stage.css'
 
 export type BodyMarker = {
   readonly area: AreaKey
+  /** 0 to 10. May be a fraction while a curve is scrubbed: the heat follows it, the number shown stays whole. */
   readonly pain: number
   /** Short visible label, e.g. "Left shoulder". */
   readonly label: string
@@ -20,32 +22,43 @@ export type BodyMarker = {
   readonly scoreLabel?: string
 }
 
-export type ProjectedMarker = { area: AreaKey; x: number; y: number; visible: boolean }
+type Variant = 'session' | 'picker' | 'compact'
 
 type Props = {
+  /** The client's recorded figure: which body stands on the stage. */
+  figure: BodyFigure
   /** Which side of the client faces the viewer: face up on the table shows the front. */
   face: FigureFace
   /** Head direction on screen, in quarter turns clockwise from "head up". */
   rotation?: TableRotation
   markers: readonly BodyMarker[]
-  variant?: 'session' | 'picker' | 'compact'
+  variant?: Variant
   onPick?: ((anchor: BodyAnchor) => void) | undefined
   /** Accessible description of what the figure shows. */
   label: string
   showSides?: boolean
-  /** False when the labels are shown elsewhere (a list under the figure): each point then carries its score instead. */
+  /**
+   * False when the areas are listed beside the figure: each point then carries its score instead of a label.
+   * The stage does the same by itself where labels would lie over each other.
+   */
   callouts?: boolean
   className?: string
 }
 
-const sideWord = (marker: BodyMarker) => marker.label
+/** Session Mode keeps the head clear of the "head of table" mark; the picker keeps the feet clear of the Front/Back switch. */
+const ROOM: Record<Variant, Room> = {
+  session: { head: 44, foot: 14, side: 12 },
+  picker: { head: 16, foot: 64, side: 12 },
+  compact: { head: 10, foot: 10, side: 8 },
+}
 
 /**
- * The AURA body: a lit 3D anatomical figure with pain markers anchored to anatomical sides.
- * Rendering lives in ./runtime (three.js, loaded on demand); this component owns layout,
- * labels and accessibility, so the figure stays readable even before WebGL is ready.
+ * The AURA body: the client's own figure, lit like a studio photograph, with pain glowing in the skin.
+ * Rendering lives in ./runtime (three.js, loaded on demand); this component owns layout, labels and
+ * accessibility. A still picture of the same figure stands in until WebGL is ready, and for good without it.
  */
 export function BodyStage({
+  figure,
   face,
   rotation = 0,
   markers,
@@ -56,113 +69,83 @@ export function BodyStage({
   callouts = true,
   className,
 }: Props) {
-  const hostRef = useRef<HTMLDivElement>(null)
+  const hostRef = useRef<HTMLElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const markersLayerRef = useRef<HTMLDivElement>(null)
   const runtimeRef = useRef<BodyRuntime | null>(null)
   const onPickRef = useRef(onPick)
-  const [projected, setProjected] = useState<{
-    markers: ProjectedMarker[]
-    center: Point
-    axis: Point
-    width: number
-    height: number
-    leftDirection: Point
-  } | null>(null)
-  const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading')
-
-  const markersRef = useRef(markers)
   useEffect(() => {
     onPickRef.current = onPick
-    markersRef.current = markers
-  }, [onPick, markers])
+  }, [onPick])
 
-  const markerKey = markers.map((marker) => `${marker.area}:${marker.pain}:${marker.tone ?? ''}`).join('|')
+  const room = ROOM[variant]
+  const views = useBodyViews(figure)
+  const [stage, setStage] = useState<{ width: number; height: number } | null>(null)
+  const [live, setLive] = useState<{ figure: BodyFigure; ready: boolean } | null>(null)
+  const [turning, setTurning] = useState(false)
+  const [labelSizes, setLabelSizes] = useState<Record<string, { width: number; height: number }>>({})
+  const ready = live?.figure === figure && live.ready
+
+  useLayoutEffect(() => {
+    const host = hostRef.current
+    if (!host) return
+    const measure = () => {
+      const { width, height } = host.getBoundingClientRect()
+      if (width > 1 && height > 1) setStage((current) => (current?.width === width && current.height === height ? current : { width, height }))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(host)
+    return () => observer.disconnect()
+  }, [])
 
   useEffect(() => {
     const canvas = canvasRef.current
-    const host = hostRef.current
-    if (!canvas || !host) return
+    if (!canvas) return
     let disposed = false
     let runtime: BodyRuntime | null = null
     import('./runtime')
       .then(async ({ createBodyRuntime }) => {
         if (disposed) return
         runtime = await createBodyRuntime(canvas, {
-          interactive: true,
-          pad: variant === 'picker' ? 1.3 : variant === 'compact' ? 1.14 : 1.1,
+          figure,
+          room,
+          draggable: variant !== 'session',
+          pickable: () => Boolean(onPickRef.current),
           onPick: (anchor) => onPickRef.current?.(anchor),
-          onProject: (value) => {
-            if (!disposed) setProjected(value)
-          },
+          onTurning: (value) => !disposed && setTurning(value),
+          onContext: (available) => !disposed && setLive({ figure, ready: available }),
         })
         if (disposed) {
           runtime.dispose()
           return
         }
         runtimeRef.current = runtime
-        setStatus('ready')
+        setLive({ figure, ready: true })
       })
       .catch(() => {
-        if (!disposed) setStatus('unavailable')
+        // No WebGL or no model: the picture stays.
       })
     return () => {
       disposed = true
       runtime?.dispose()
       runtimeRef.current = null
+      setTurning(false)
     }
-  }, [variant])
+  }, [figure, room, variant])
 
-  useEffect(() => {
-    runtimeRef.current?.update({
-      face,
-      rotation,
-      markers: markersRef.current.map((marker) => ({
-        area: marker.area,
-        pain: marker.pain,
-        emphasis: marker.tone === 'muted' ? 0.45 : marker.tone === 'selected' ? 1.25 : 1,
-      })),
-    })
-  }, [face, rotation, markerKey, status]) // markerKey captures every marker change that affects the render
+  const markerKey = markers.map((marker) => `${marker.area}:${marker.pain}:${marker.tone ?? ''}`).join('|')
+  useLayoutEffect(() => {
+    if (!ready) return
+    runtimeRef.current?.update({ face, rotation, markers: markers.map(({ area, pain, tone = 'default' }) => ({ area, pain, tone })) })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- markerKey stands for every marker change the figure shows
+  }, [face, rotation, markerKey, ready])
 
-  // Without WebGL (or the model), project onto the print renders of the same model instead.
-  const [fallbackImage, setFallbackImage] = useState<{ width: number; height: number; angle: number } | null>(null)
-  const markersLayerRef = useRef<HTMLDivElement>(null)
-  const [labelSizes, setLabelSizes] = useState<Record<string, { width: number; height: number }>>({})
-  useEffect(() => {
-    if (status !== 'unavailable') return
-    const host = hostRef.current
-    if (!host) return
-    let views: BodyViews | null = null
-    let cancelled = false
-    const update = () => {
-      const rect = host.getBoundingClientRect()
-      if (!views || rect.width < 2 || rect.height < 2) return
-      const projection = projectOnRender({
-        views,
-        face,
-        rotation,
-        width: rect.width,
-        height: rect.height,
-        areas: markersRef.current.map((marker) => marker.area),
-      })
-      setProjected(projection)
-      setFallbackImage(projection.image)
-    }
-    fetch(`${import.meta.env.BASE_URL}body/views.json`)
-      .then((response) => (response.ok ? response.json() : null))
-      .then((value: unknown) => {
-        if (cancelled || !isBodyViews(value)) return
-        views = value
-        update()
-      })
-      .catch(() => undefined)
-    const observer = new ResizeObserver(update)
-    observer.observe(host)
-    return () => {
-      cancelled = true
-      observer.disconnect()
-    }
-  }, [status, face, rotation, markerKey]) // markerKey captures marker changes
+  const projected = useMemo(
+    () =>
+      views && stage ? projectFigure({ figure, views, face, rotation, ...stage, room, areas: markers.map((marker) => marker.area) }) : null,
+    [face, figure, markers, room, rotation, stage, views],
+  )
 
   const placed = useMemo<Array<PlacedLabel & { data: BodyMarker; visible: boolean }>>(() => {
     if (!projected) return []
@@ -196,6 +179,8 @@ export function BodyStage({
     })
   }, [labelSizes, markers, projected, variant])
 
+  const labelled = callouts && !labelsCollide(placed, labelSizes)
+
   // Labels differ in width ("Knee" vs "Right hand and wrist"); measure them so each stays inside the stage.
   useLayoutEffect(() => {
     const layer = markersLayerRef.current
@@ -217,7 +202,7 @@ export function BodyStage({
   const sideLabels = useMemo(() => {
     if (!projected || !showSides) return null
     const reach = Math.min(projected.width, projected.height) * (variant === 'compact' ? 0.42 : 0.44)
-    const labels = placed.flatMap((item) => {
+    const labels = (labelled ? placed : []).flatMap((item) => {
       const size = labelSizes[item.id]
       return size ? [{ ...item.label, ...size }] : []
     })
@@ -232,29 +217,32 @@ export function BodyStage({
         projected,
       )
     return { left: at(1), right: at(-1) }
-  }, [labelSizes, placed, projected, showSides, variant])
+  }, [labelSizes, labelled, placed, projected, showSides, variant])
 
   return (
     <figure
       ref={hostRef}
-      className={clsx('body-stage', `body-stage--${variant}`, status === 'ready' && 'is-ready', className)}
+      className={clsx('body-stage', `body-stage--${variant}`, ready && 'is-ready', turning && 'is-turning', className)}
+      data-figure={figure}
       aria-label={label}
     >
       <div className="body-stage__pool" aria-hidden="true" />
-      <canvas ref={canvasRef} className={clsx('body-stage__canvas', onPick && 'is-pickable')} aria-hidden="true" />
-      {status === 'unavailable' && fallbackImage ? (
+      {projected ? (
         <img
-          className="body-stage__render"
-          src={`${import.meta.env.BASE_URL}body/${face}.png`}
+          className="body-stage__picture"
+          src={bodyPicture(figure, `${face}.webp`)}
           alt=""
+          draggable={false}
           style={{
-            width: fallbackImage.width,
-            height: fallbackImage.height,
-            transform: `translate(-50%, -50%) rotate(${fallbackImage.angle}deg)`,
+            left: projected.image.x,
+            top: projected.image.y,
+            width: projected.image.width,
+            height: projected.image.height,
+            transform: `translate(-50%, -50%) rotate(${projected.image.angle}deg)`,
           }}
         />
       ) : null}
-      {status === 'loading' ? <span className="body-stage__loading" aria-hidden="true" /> : null}
+      <canvas ref={canvasRef} className={clsx('body-stage__canvas', onPick && 'is-pickable')} aria-hidden="true" />
 
       {sideLabels ? (
         <div className="body-stage__sides" aria-hidden="true">
@@ -263,7 +251,7 @@ export function BodyStage({
         </div>
       ) : null}
 
-      {projected && callouts ? (
+      {projected && labelled ? (
         <svg className="body-stage__leaders" width={projected.width} height={projected.height} aria-hidden="true">
           {placed.map((item) => (
             <line
@@ -285,25 +273,25 @@ export function BodyStage({
             data-area={item.id}
             className={clsx(
               'body-dot',
-              !callouts && 'body-dot--score num',
+              !labelled && 'body-dot--score num',
               !item.visible && 'is-hidden-side',
               item.data.tone && `is-${item.data.tone}`,
             )}
-            style={{ left: item.marker.x, top: item.marker.y, '--pain': painHex(item.data.pain) } as CSSProperties}
+            style={{ left: item.marker.x, top: item.marker.y, '--pain': painRamp(item.data.pain) } as CSSProperties}
           >
-            {callouts ? null : (item.data.scoreLabel ?? item.data.pain)}
+            {labelled ? null : (item.data.scoreLabel ?? Math.round(item.data.pain))}
           </span>
         ))}
         {(callouts ? placed : []).map((item) => (
           <span
             key={`label-${item.id}`}
             data-area={item.id}
-            className={clsx('body-label', !item.visible && 'is-hidden-side', item.data.tone && `is-${item.data.tone}`)}
-            style={{ left: item.label.x, top: item.label.y, '--pain': painHex(item.data.pain) } as CSSProperties}
+            className={clsx('body-label', !labelled && 'is-measured-only', !item.visible && 'is-hidden-side', item.data.tone && `is-${item.data.tone}`)}
+            style={{ left: item.label.x, top: item.label.y, '--pain': painRamp(item.data.pain) } as CSSProperties}
           >
-            <b className="num">{item.data.scoreLabel ?? item.data.pain}</b>
+            <b className="num">{item.data.scoreLabel ?? Math.round(item.data.pain)}</b>
             <span className="body-label__text">
-              <span>{sideWord(item.data)}</span>
+              <span>{item.data.label}</span>
               {!item.visible ? <em>{face === 'front' ? 'on the back' : 'on the front'}</em> : null}
               {item.data.detail && variant !== 'compact' ? <small>{item.data.detail}</small> : null}
             </span>
@@ -316,9 +304,9 @@ export function BodyStage({
         {markers.length
           ? markers
               .map((marker) => {
-                const anchor = anchorFor(marker.area)
+                const anchor = anchorFor(figure, marker.area)
                 const hidden = anchor ? !anchorVisible(anchor, face) : false
-                return `${marker.label}, ${marker.scoreLabel ? 'no score yet' : `${marker.pain} out of 10`}${hidden ? `, on the ${face === 'front' ? 'back' : 'front'} of the body` : ''}${marker.detail ? `, ${marker.detail}` : ''}`
+                return `${marker.label}, ${marker.scoreLabel ? 'no score yet' : `${Math.round(marker.pain)} out of 10`}${hidden ? `, on the ${face === 'front' ? 'back' : 'front'} of the body` : ''}${marker.detail ? `, ${marker.detail}` : ''}`
               })
               .join('; ')
           : 'No areas marked.'}

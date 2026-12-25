@@ -69,6 +69,7 @@ function viewFor(doc: DoctorReport, observations: readonly CareObservation[]) {
   const inputs: ReportInputs = {
     content: buildReportContent({ report: doc, observations, confirmations: [], rom: [], goals: [], goalScores: [] }),
     client: { name: 'Mira Ellison' },
+    figure: 'female',
     preparedBy: { name: 'Pratana Halstrick', title: 'Massage therapist' },
     therapistNames: {},
     visits: [],
@@ -79,7 +80,7 @@ function viewFor(doc: DoctorReport, observations: readonly CareObservation[]) {
 
 /** The body illustration loads over fetch; jsdom has no server, so serve the real file. */
 function serveBodyViews() {
-  const json = readFileSync(`${process.cwd()}/public/body/views.json`, 'utf8')
+  const json = readFileSync(`${process.cwd()}/public/body/female/views.json`, 'utf8')
   vi.stubGlobal('fetch', async () => new Response(json, { status: 200, headers: { 'content-type': 'application/json' } }))
 }
 
@@ -354,6 +355,7 @@ describe('report and cross-screen audit', () => {
       const reportCount = reports.buildReportView({
         content,
         client: { name: 'Mira' },
+        figure: 'female',
         preparedBy: { name: 'P', title: 'T' },
         therapistNames: {},
         visits: [],

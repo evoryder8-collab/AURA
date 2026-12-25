@@ -3,14 +3,16 @@ import {
   isRegionId,
   type AnatomicalSide,
   type AreaKey,
+  type BodyFigure,
   type BodySurface,
   type RegionId,
 } from '@/domain/care'
-import raw from './anchors.json'
+import female from './anchors-female.json'
+import male from './anchors-male.json'
 
 export type Vec3 = readonly [number, number, number]
 
-/** A surface point on the body model. Model space: +Y up, figure faces +Z, anatomical left is +X. */
+/** A surface point on a body model. Model space: +Y up, figure faces +Z, anatomical left is +X. */
 export type BodyAnchor = {
   readonly region: RegionId
   readonly side: AnatomicalSide
@@ -37,12 +39,19 @@ function parseAnchors(input: unknown): BodyAnchor[] {
   })
 }
 
-export const BODY_ANCHORS: readonly BodyAnchor[] = parseAnchors(raw)
+/** Both figures carry the same areas on the same surfaces; only the positions differ. */
+export const BODY_ANCHORS: Readonly<Record<BodyFigure, readonly BodyAnchor[]>> = {
+  female: parseAnchors(female),
+  male: parseAnchors(male),
+}
 
-const byArea = new Map(BODY_ANCHORS.map((anchor) => [anchor.area, anchor]))
+const byArea = {
+  female: new Map(BODY_ANCHORS.female.map((anchor) => [anchor.area, anchor])),
+  male: new Map(BODY_ANCHORS.male.map((anchor) => [anchor.area, anchor])),
+}
 
-export function anchorFor(area: AreaKey): BodyAnchor | undefined {
-  return byArea.get(area)
+export function anchorFor(figure: BodyFigure, area: AreaKey): BodyAnchor | undefined {
+  return byArea[figure].get(area)
 }
 
 export type FigureFace = 'front' | 'back'
@@ -53,10 +62,10 @@ export function anchorVisible(anchor: Pick<BodyAnchor, 'surface'>, face: FigureF
 }
 
 /** The anchor nearest to a point on the model, among anchors visible from this face. */
-export function nearestAnchor(point: Vec3, face: FigureFace): BodyAnchor | undefined {
+export function nearestAnchor(figure: BodyFigure, point: Vec3, face: FigureFace): BodyAnchor | undefined {
   let best: BodyAnchor | undefined
   let bestDistance = Infinity
-  for (const anchor of BODY_ANCHORS) {
+  for (const anchor of BODY_ANCHORS[figure]) {
     if (!anchorVisible(anchor, face)) continue
     const dx = anchor.position[0] - point[0]
     const dy = anchor.position[1] - point[1]

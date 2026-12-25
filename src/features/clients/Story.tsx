@@ -48,17 +48,21 @@ export function Story({
   return (
     <div className={clsx('story', className)}>
       <h3>{label}</h3>
-      <ThenNowFigure trend={trend} size="lg" />
-      <p className="story__change">
-        {changeAmount(trend)}
-        {trend.count > 1 ? <span> since {unbroken(fmtShortDate(trend.first.at))}</span> : <span>, {relativeDay(trend.latest.at, now).toLocaleLowerCase()}</span>}
-      </p>
-      {trend.count > 1 ? <Spark label={`${label} pain`} points={series} className="story__spark" /> : null}
+      <div className="story__answer">
+        <ThenNowFigure trend={trend} size="lg" />
+        <p className="story__change">
+          {changeAmount(trend)}
+          {trend.count > 1 ? <span> since {unbroken(fmtShortDate(trend.first.at))}</span> : <span>, {relativeDay(trend.latest.at, now).toLocaleLowerCase()}</span>}
+        </p>
+      </div>
+      {trend.count > 1 ? (
+        <Spark label={`${label} pain`} points={series} ends={[fmtShortDate(trend.first.at), relativeDay(trend.latest.at, now)]} className="story__spark" />
+      ) : null}
       <p className="story__since">
         {attention && attention.kind !== 'higher_since_visit'
           ? attentionText(attention)
           : lastVisit
-            ? `${sinceVisit ? changeAmount(sinceVisit) : 'No new entries'} since the last visit ${unbroken(dayPhrase(lastVisit.startsAt, now))}`
+            ? `${sinceVisit ? changeAmount(sinceVisit) : 'No new entries'} since the last visit ${dayPhrase(lastVisit.startsAt, now)}`
             : 'No visits yet'}
       </p>
       {others.length ? <p className="story__also">Also {list.format(others.map(unbroken))}</p> : null}

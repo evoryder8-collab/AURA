@@ -67,9 +67,10 @@ describe('ClientsPage', () => {
     renderClients()
     const { counts } = practiceOverview(useDemoStore.getState(), 'demo-therapist-amara', Date.now())
     const compared = counts.better + counts.same + counts.higher
-    expect(screen.getByRole('heading', { name: `${counts.better} of ${compared} lower than at first` })).toBeInTheDocument()
+    const answer = `${counts.better} of ${compared} are 2 or more points lower`
+    expect(screen.getByRole('heading', { name: answer })).toBeInTheDocument()
     expect(screen.getByText(new RegExp(`${counts.noComparison} without a comparison yet`))).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: new RegExp(`^${counts.better} clients lower, ${counts.same} about the same, ${counts.higher} higher`) })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: new RegExp(`^${answer}, ${counts.same} within 1 point, ${counts.higher} higher by 2 or more`) })).toBeInTheDocument()
   })
 
   it('says so when a first visit is still to come and nothing is recorded', () => {

@@ -14,11 +14,12 @@
 .client-row {
   position: relative;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  /* The third column only lends its width: to the name above, to the next visit below. */
+  grid-template-columns: auto minmax(0, 1fr) 40px auto;
   grid-template-areas:
-    'face name scores'
-    'face line line'
-    'face next spark';
+    'face name name scores'
+    'face line line line'
+    'spark spark next next';
   align-items: center;
   gap: 2px var(--s-3);
   min-height: 84px;
@@ -75,14 +76,15 @@
 
 .client-row .client-row__spark {
   grid-area: spark;
-  width: 88px;
-  height: 30px;
+  width: 100%;
+  height: 44px;
 }
 
 .client-row__next {
   grid-area: next;
   font-size: 15px;
   line-height: 1.35;
+  text-align: right;
 }
 
 .client-row__day {
@@ -95,6 +97,10 @@
 }
 
 @container (max-width: 879px) {
+  .client-row__with {
+    display: block;
+  }
+
   .client-row__with[data-own] {
     position: absolute;
     width: 1px;
@@ -124,8 +130,11 @@
   }
 
   .client-row .client-row__spark {
-    width: 100%;
-    height: 48px;
+    height: 56px;
+  }
+
+  .client-row__next {
+    text-align: left;
   }
 
   .client-row__change {

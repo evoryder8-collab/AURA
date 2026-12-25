@@ -4,7 +4,7 @@ import { Portrait } from '@/components/ui/Portrait'
 import type { DemoState } from '@/data/demo/model'
 import { getTherapist, type ClientSummary } from '@/data/demo/selectors'
 import { attentionText, changeAmount } from '@/domain/care'
-import { dayPhrase, fmtShortDate, fmtTime, relativeDay, unbroken } from '@/lib/formatting/time'
+import { dayPhrase, fmtTime, relativeDay, unbroken } from '@/lib/formatting/time'
 import { ThenNowFigure } from './ThenNowFigure'
 import './client-row.css'
 
@@ -33,8 +33,7 @@ export function ClientRow({ summary, state, therapistId, now }: { summary: Clien
           <span className="client-row__scores">
             <ThenNowFigure trend={trend} />
             <span className="client-row__change" aria-hidden="true">
-              {/* The reason beside it already counts points, from the last visit; two counts in one row would read as a contradiction. */}
-              {attention?.kind === 'higher_since_visit' ? `since ${fmtShortDate(trend.first.at)}` : changeAmount(trend)}
+              {changeAmount(trend)}
             </span>
           </span>
         </>

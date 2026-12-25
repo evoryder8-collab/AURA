@@ -2,7 +2,7 @@ import { Search } from 'lucide-react'
 import { useId, useState } from 'react'
 import { CometField, type FieldComet } from '@/components/charts'
 import type { ClientSummary, PracticeOverview } from '@/data/demo/selectors'
-import { practiceOverview, SUMMARY_DAYS } from '@/data/demo/selectors'
+import { practiceOverview, practiceWords, SUMMARY_DAYS } from '@/data/demo/selectors'
 import { useDemoStore } from '@/data/demo/store'
 import { useAuth } from '@/features/auth/auth-context'
 import { useNow } from '@/lib/useNow'
@@ -103,24 +103,19 @@ function Practice({ practice: { clients, counts } }: { practice: PracticeOvervie
           : [],
       )
       .sort((a, b) => a.latest - a.first - (b.latest - b.first) || a.latest - b.latest)
-  const compared = counts.better + counts.same + counts.higher
+  const { compared, better, rest } = practiceWords(counts)
   if (!compared) return null
-  const rest = [
-    counts.same ? `${counts.same} about the same` : '',
-    counts.higher ? `${counts.higher} higher` : '',
-    counts.noComparison ? `${counts.noComparison} without a comparison yet` : '',
-  ].filter(Boolean)
   return (
     <section className="card card--hero practice rise" aria-labelledby="practice-title">
       <div>
         <h2 id="practice-title" className="practice__answer">
-          <strong>{counts.better}</strong> of {compared} lower than at first
+          <strong>{counts.better}</strong> {better}
         </h2>
         {rest.length ? <p className="practice__rest">{rest.join(', ')}</p> : null}
         <p className="practice__basis">Pain in each client’s main area, first entry to latest, last {SUMMARY_DAYS} days</p>
       </div>
       <CometField
-        label={`${counts.better} clients lower, ${counts.same} about the same, ${counts.higher} higher. Each client’s scores are in the list below.`}
+        label={`${[`${counts.better} ${better}`, ...rest].join(', ')}. Each client’s scores are in the list below.`}
         groups={[group('better'), group('same'), group('worse')]}
       />
     </section>

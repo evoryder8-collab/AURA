@@ -677,7 +677,9 @@
     font-size: 15px;
   }
 
+  /* A row of their own, so the range and the replay button always share the next one. */
   .journey-hero__areas {
+    flex: 1 0 100%;
     flex-wrap: wrap;
     gap: var(--s-2);
     max-width: none;
@@ -887,6 +889,10 @@
 
   .journey-hero:not(.journey-hero--quiet) .journey-hero__head {
     padding-right: 150px;
+  }
+
+  .journey-hero__areas {
+    flex: none;
   }
 
   .journey-hero__bar > .button {

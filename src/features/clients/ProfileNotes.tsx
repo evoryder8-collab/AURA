@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { Badge } from '@/components/design-system/Badge'
 import { Button } from '@/components/design-system/Button'
 import { Textarea } from '@/components/design-system/FormField'
+import { Ranges } from '@/components/ui/Ranges'
 import { Segmented } from '@/components/ui/Segmented'
 import { getTherapist } from '@/data/demo/selectors'
 import type { DemoStore } from '@/data/demo/store'
@@ -125,7 +126,9 @@ export function ProfileNotes({
                   </div>
                 </div>
               ) : (
-                <p className="profile__note-body">{note.body}</p>
+                <p className="profile__note-body">
+                  <Ranges text={note.body} />
+                </p>
               )}
               {mine && editing !== note.id ? (
                 <Button

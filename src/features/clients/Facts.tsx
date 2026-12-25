@@ -1,5 +1,6 @@
 import { Lock } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { Ranges } from '@/components/ui/Ranges'
 import type { DemoState } from '@/data/demo/model'
 import { getTherapist, type ClientSummary } from '@/data/demo/selectors'
 import { SESSION_RESPONSE_LABEL } from '@/domain/care'
@@ -44,7 +45,9 @@ export function LastNoteFact({ clientId, ...props }: Props & { clientId: string 
   if (!note) return null
   return (
     <Fact title="Last note">
-      <p>{note.body}</p>
+      <p>
+        <Ranges text={note.body} />
+      </p>
       <p className="fact__private">
         <Lock size={15} aria-hidden="true" /> Private, never shared. {unbroken(`By ${byWhom(props, note.therapistId)}`)}, {unbroken(fmtShortDate(note.createdAt))}.
       </p>

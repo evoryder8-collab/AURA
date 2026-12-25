@@ -3,6 +3,7 @@ import { useState, type CSSProperties } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/design-system/Button'
 import { Input, Select, Textarea } from '@/components/design-system/FormField'
+import { Ranges } from '@/components/ui/Ranges'
 import { ScoreScale } from '@/components/ui/ScoreScale'
 import { Segmented } from '@/components/ui/Segmented'
 import {
@@ -185,7 +186,7 @@ export function FinishSessionPage() {
         <p>
           {client?.displayName}, {serviceName(appointment.sessionType).toLocaleLowerCase()},{' '}
           <span className="num">
-            {abandoned ? `started ${fmtDay(startedAt)} at ${fmtTime(startedAt)}` : `${fmtTime(startedAt)}–${fmtTime(finishedAt)}`}
+            <Ranges text={abandoned ? `started ${fmtDay(startedAt)} at ${fmtTime(startedAt)}` : `${fmtTime(startedAt)}–${fmtTime(finishedAt)}`} />
           </span>
         </p>
       </header>

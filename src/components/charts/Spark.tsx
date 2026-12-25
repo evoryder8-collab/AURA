@@ -7,6 +7,8 @@ import { useReveal } from './motion'
 import './spark.css'
 
 const RAMP = [10, 8, 5.5, 3, 1, 0]
+/** How far in from each end of a stretch the light under it reaches full strength, in hundredths of the width. */
+const FADE = 14
 
 /**
  * A pain curve small enough for a list row, always on the whole 0 to 10 scale. It fills whatever box it is given
@@ -47,6 +49,12 @@ export function Spark({
   const lines = runs.map((run) => samplePath(drawnCurve(run, 3, 1)))
   const path = lines.join('')
   const fill = lines.map((line, index) => (line ? `${line}L${runs[index]?.at(-1)?.x} 100L${runs[index]?.[0]?.x} 100Z` : '')).join('')
+  // The light under a stretch fades out at both its ends, so a stop in the entries is never a wall.
+  const shade = runs.flatMap((run) => {
+    const [left, right] = [run[0]?.x ?? 0, run.at(-1)?.x ?? 0]
+    const reach = Math.min(FADE, (right - left) / 2)
+    return [[left, 0], [left + reach, 1], [right - reach, 1], [right, 0]] as const
+  })
   const bridges = runs
     .slice(1)
     .map((run, index) => `M${runs[index]?.at(-1)?.x} ${runs[index]?.at(-1)?.y}L${run[0]?.x} ${run[0]?.y}`)
@@ -70,11 +78,19 @@ export function Spark({
             </linearGradient>
             <linearGradient id={`${id}-fill`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="100">
               {RAMP.map((value) => (
-                <stop key={value} offset={1 - value / 10} stopColor={painRamp(value)} stopOpacity={Math.sqrt(value / 10) * 0.5} />
+                <stop key={value} offset={1 - value / 10} stopColor={painRamp(value)} stopOpacity={(value / 10) * 0.6} />
               ))}
             </linearGradient>
+            <linearGradient id={`${id}-shade`} gradientUnits="userSpaceOnUse" x1="0" x2="100" y1="0" y2="0">
+              {shade.map(([x, light], index) => (
+                <stop key={index} offset={x / 100} stopColor="#fff" stopOpacity={light} />
+              ))}
+            </linearGradient>
+            <mask id={`${id}-soft`} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+              <rect width="100" height="100" fill={`url(#${id}-shade)`} />
+            </mask>
           </defs>
-          <path d={fill} className="spark__fill" style={{ fill: `url(#${id}-fill)` }} />
+          <path d={fill} className="spark__fill" style={{ fill: `url(#${id}-fill)` }} mask={`url(#${id}-soft)`} />
           <path d={bridges} className="spark__bridge" />
           <path d={path} stroke={`url(#${id})`} />
         </svg>
